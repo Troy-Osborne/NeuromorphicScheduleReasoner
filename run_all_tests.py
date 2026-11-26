@@ -21,6 +21,7 @@ def main(argv):
     results["substrate tests"] = run("substrate tests", [py, "test_substrate_fixes.py"])
     results["filter characterization"] = run("filter characterization", [py, "test_step2_filter.py"])
     results["onset detector tests"] = run("onset detector tests", [py, "test_onset_detectors.py"])
+    results["frequency task tests"] = run("frequency task tests", [py, "test_frequency_shift_task.py"])
     results["compiled organism smoke"] = run("compiled organism smoke", [py, "compiled_organism.py"])
     swipl = shutil.which("swipl")
     if swipl:
