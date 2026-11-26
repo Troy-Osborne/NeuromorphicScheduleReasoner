@@ -55,6 +55,7 @@ def _reset_probe_state(substrate):
     substrate.dev_tick_spike_ring.zero_()
     substrate.dev_tick_had_spike.zero_()
     substrate.refract_ticks.zero_()
+    substrate.spike_ring.zero_()
 
 
 def decode_frequency(amplitudes, carrier_hz, alpha, caste, targets=(45.0, 54.0)):
