@@ -1,18 +1,14 @@
-:- module(transpiler, [
-    compile_to_pytorch/2,
-    plan_and_pitch/2,
-    run_all_demos/0
-]).
+ :- module(transpiler, [
+     compile_to_pytorch/2,
+     plan_and_pitch/2,
+     run_all_demos/0
+ ]).
 
 :- reexport(morpho_kernel, [run_kernel_demo/0]).
 :- reexport(auditor, [run_auditor_demo/0]).
 :- use_module(library(lists)).
 :- use_module(morpho_kernel).
 :- use_module(auditor).
-
-%% ============================================================================
-%% 1. PROVENANCE-WEIGHTED DOMAIN PLANNER & JUSTIFICATION GENERATOR
-%% ============================================================================
 
 :- dynamic rule_weight/2.
 rule_weight(fractional_power_encoding, 0.85).
@@ -35,10 +31,6 @@ plan_and_pitch(Domain, Traits) :-
     planner_bias(Bias),
     format("* [Calibrated Planner Bias Adjustment: ~3f]~n", [Bias]).
 
-%% ============================================================================
-%% 2. DCG META-COMPILER
-%% ============================================================================
-
 compile_to_pytorch(OutFile, TelemetryMode) :-
     member(TelemetryMode, [lazy_provenance, eager_telemetry]),
     (   verify_invariants(ok)
@@ -49,11 +41,10 @@ compile_to_pytorch(OutFile, TelemetryMode) :-
     macro_clone(delay_integrator_50ms, 3, clone_manifest(MacroName, Clones, TotalNodes, TotalEnergy, TestSet, Tol)),
     planner_bias(Bias),
     AdjustedBudget is max(0.5, (TotalEnergy * 100.0) + (Bias * 10.0)),
-    phrase(py_module(LatMax, FLo, FHi, MacroName, Clones, TotalNodes, AdjustedBudget, TestSet, Tol, TelemetryMode), Codes),
+    phrase(py_module(LatMax, FLo, FHi, MacroName, Clones, TotalNodes, AdjustedBudget,
+                     TestSet, Tol, TelemetryMode), Codes),
     string_codes(PySource, Codes),
-    open(OutFile, write, Stream),
-    write(Stream, PySource),
-    close(Stream),
+    setup_call_cleanup(open(OutFile, write, Stream), write(Stream, PySource), close(Stream)),
     format("[TRANSPILER] Emitted V2.5 PyTorch organism to '~w' (mode: ~w)~n", [OutFile, TelemetryMode]).
 
 py_module(LatMax, FLo, FHi, MacroName, Clones, TotalNodes, AdjustedBudget, TestSet, Tol, TelemetryMode) -->
@@ -78,6 +69,10 @@ py_module(LatMax, FLo, FHi, MacroName, Clones, TotalNodes, AdjustedBudget, TestS
     "        'verified_test_set': '", atom_dcg(TestSet), "',\n",
     "        'verification_tolerance': ", float_dcg(Tol), ",\n",
     "        'telemetry_mode': '", atom_dcg(TelemetryMode), "',\n",
+    "        'snr_mode': 'input',\n",
+    "        'onset_mode': 'zgate',\n",
+    "        'input_routing': 'anchors',\n",
+    "        'anchor_layout': 'per_clone',\n",
     "    }\n",
     "    substrate = MorphogeneticSubstrate(config, device=device)\n",
     "    substrate.instantiate_macro_clones(num_clones=", int_dcg(Clones), ", nodes_per_clone=8)\n",

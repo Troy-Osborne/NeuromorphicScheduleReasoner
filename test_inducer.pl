@@ -1,9 +1,9 @@
-:- use_module(library(plunit)).
+ :- use_module(library(plunit)).
 :- use_module(library(readutil)).
 :- use_module(meta_inducer).
 :- use_module(auditor).
+:- use_module(morpho_kernel).
 
-% Tests read a FROZEN fixture, never the live telemetry_facts.pl that the smoke test overwrites.
 fixture('telemetry_fixture.pl').
 
 :- begin_tests(inducer).
@@ -20,22 +20,55 @@ test(anchors_never_targets) :-
 
 test(one_motif_per_target) :-
     fixture(F), once(ingest_telemetry(F)), once(extract_grounded_motifs(Ms)),
-    length(Ms, N),
-    findall(T, member(motif(T, _, _), Ms), Ts), sort(Ts, Unique), length(Unique, N).
+    length(Ms, N), findall(T, member(motif(T, _, _), Ms), Ts), sort(Ts, Unique), length(Unique, N).
 
 test(shortest_path_chosen) :-
     fixture(F), once(ingest_telemetry(F)), once(extract_grounded_motifs(Ms)),
-    once(member(motif(17, Path, _), Ms)),
-    length(Path, 2).          % 17 is reached directly from anchor 0 in the fixture
+    once(member(motif(17, Path, _), Ms)), length(Path, 2).
 
-test(unknown_onset_terms_are_ignored) :-
-    fixture(F), once(ingest_telemetry(F)),
-    aggregate_all(count, meta_inducer:traj_report(_, _), N0),
-    tmp_file(tel, Tmp), read_file_to_string(F, S, []),
-    string_concat(S, "onset_mode(zgate).\nonset_report(3, confirmed, 7.5).\n", S2),
-    setup_call_cleanup(open(Tmp, write, O), write(O, S2), close(O)),
+test(onset_telemetry_is_ingested) :-
+    tmp_file(tel, Tmp),
+    setup_call_cleanup(open(Tmp, write, O),
+        (write(O, 'onset_mode(zgate).\nonset_report(7, confirmed, 7.5).\n'), close(O)),
+        (catch(close(O), _, true))),
     once(ingest_telemetry(Tmp)),
-    aggregate_all(count, meta_inducer:traj_report(_, _), N1),
-    N0 == N1.
+    auditor:onset_mode(zgate), auditor:onset_report(7, confirmed, 7.5).
+
+test(zgate_confirmation_replaces_only_ols_shape_gate) :-
+    retractall(auditor:onset_mode(_)), retractall(auditor:onset_report(_, _, _)),
+    assertz(auditor:onset_mode(zgate)), assertz(auditor:onset_report(7, confirmed, 7.5)),
+    Stats = traj(0.0, 0.0, 0.0, 8.0, 0.9, 0.3, 0.01),
+    passes_4d_epistemic_gate(7, Stats),
+    \+ passes_4d_epistemic_gate(8, Stats),
+    retractall(auditor:onset_mode(_)), retractall(auditor:onset_report(_, _, _)).
+
+test(emergent_lease_renewal_is_target_scoped) :-
+    setup_call_cleanup(
+        (assertz(morpho_kernel:blackbox(emergent_motif_7, ports(in([]), out([])),
+              guarantees([band_hz(42, 48)]), lifecycle(lease(vitality(0.50), decay(0.05), min_prevalence(0.15))))),
+         assertz(meta_inducer:traj_report(8, traj(0,0,0,0,0,0.3,0.1)))),
+        (meta_inducer:decay_and_prune_leases,
+         morpho_kernel:blackbox(emergent_motif_7, _, _, lifecycle(lease(vitality(V), _, _))),
+         assertion(abs(V - 0.45) < 0.00001)),
+        (retractall(morpho_kernel:blackbox(emergent_motif_7, _, _, _)),
+         retractall(meta_inducer:traj_report(8, _)))).
+
+test(builtin_macro_without_band_activity_decays) :-
+    setup_call_cleanup(
+        retractall(meta_inducer:active_band_report(_, _, _, _)),
+        (meta_inducer:decay_and_prune_leases,
+         morpho_kernel:blackbox(bandpass_45hz, _, _, lifecycle(lease(vitality(V), _, _))),
+         assertion(V < 0.95)),
+        true).
+
+test(transpiler_emits_v25_runtime_defaults) :-
+    tmp_file(py, Tmp),
+    setup_call_cleanup(
+        (compile_to_pytorch(Tmp, lazy_provenance), read_file_to_string(Tmp, Source, [])),
+        (sub_string(Source, _, _, _, "'snr_mode': 'input'"),
+         sub_string(Source, _, _, _, "'onset_mode': 'zgate'"),
+         sub_string(Source, _, _, _, "'input_routing': 'anchors'"),
+         sub_string(Source, _, _, _, "'anchor_layout': 'per_clone'")),
+        catch(delete_file(Tmp), _, true)).
 
 :- end_tests(inducer).
