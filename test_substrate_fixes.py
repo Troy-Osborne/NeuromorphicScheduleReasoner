@@ -128,6 +128,72 @@ def test_unallocated_and_police_nodes_stay_inert_under_noise():
     inert = (s.caste != CASTE_CON)
     assert s.y[inert].abs().max().item() < 1e-6, "non-CON nodes must not integrate external input"
 
+def _dev_ticks(s, t0, n_ticks, amp=0.85, reward=0.5):
+    for t in range(n_ticks):
+        for k in range(100):
+            s.step_oscillators(amp * math.sin(2 * math.pi * 45.0 * (t0 + t * 100 + k) * s.dt))
+        s.step_metabolism_and_rewrites(s._err_accum / max(1, s._err_count), reward_rebate=reward)
+        s._err_accum.zero_(); s._err_count = 0
+
+def test_fork_does_not_blind_other_nodes():
+    """A fork resets only the child. Other nodes keep valid per-node metrics; the child stays in warm-up."""
+    s = fresh(); _dev_ticks(s, 0, 15)
+    con = (s.caste == CASTE_CON)
+    src = int(torch.where(con)[0][5]); tgt = int(torch.where(s.alpha <= 0.05)[0][0])
+    others = con.clone(); others[src] = False
+    s._fork_node(src, tgt)
+    for t in range(3):
+        _dev_ticks(s, 1500 + t * 100, 1)
+        nz = int(((s._last_metrics['r2'] != 0) & others).sum())
+        assert nz == int(others.sum()), f"tick {t}: fork zeroed other nodes' metrics ({nz}/{int(others.sum())})"
+    assert int(s.node_age[tgt]) < s.node_warmup_ticks, "child must still be in warm-up"
+
+def test_anchors_survive_starvation():
+    s = fresh(); s.energy[:] = 0.0; anc = torch.where(s.sensory_mask)[0]
+    for _ in range(10): s.step_metabolism_and_rewrites(torch.full((s.N,), 0.5), reward_rebate=0.0)
+    assert bool((s.alpha[anc] > 0.99).all()) and bool((s.caste[anc] == CASTE_CON).all()), "anchors must be immune to apoptosis"
+    assert int((s.caste == 3).sum()) > 0, "non-anchor nodes should starve to ERA"
+
+def test_smoke_rejects_silent_substrate():
+    s = fresh()
+    try:
+        s.run_smoke_test(steps_ms=300, input_amp=0.0)
+    except AssertionError as e:
+        assert "silent" in str(e).lower(); return
+    raise AssertionError("smoke test passed on a silent substrate")
+
+def _snr_after(mode, drive):
+    torch.manual_seed(0)
+    s = MorphogeneticSubstrate(dict(CFG, snr_mode=mode)); s.instantiate_macro_clones(3, 8); g = torch.Generator().manual_seed(5)
+    for k in range(1500):
+        if drive == 'tone': e = 0.85 * math.sin(2 * math.pi * 45.0 * k * s.dt)
+        elif drive == 'noise': e = 0.6 * torch.randn(1, generator=g).item()
+        else: e = 0.001 * torch.randn(1, generator=g).item()
+        s.step_oscillators(e)
+    con = (s.caste == CASTE_CON); hz = s.omega * 1000.0 / (2 * math.pi); v = s._snr()
+    return v[con & ((hz - 45).abs() < 0.5)].mean().item(), v[con].mean().item()
+
+def test_snr_modes():
+    tone45, _ = _snr_after('input', 'tone');   assert 35 < tone45 < 55, f"input SNR on a 45 Hz tone should be ~50, got {tone45:.1f}"
+    _, noise = _snr_after('input', 'noise');   assert 0.4 < noise < 2.5, f"input SNR on white noise should be ~1, got {noise:.2f}"
+    _, tiny = _snr_after('input', 'tiny');     assert 0.4 < tiny < 2.5, f"input SNR must not depend on drive amplitude, got {tiny:.2f}"
+    _, tiny_x = _snr_after('x_analytic', 'tiny'); assert tiny_x > 10, f"characterization: SNR on x cannot see the input ({tiny_x:.1f})"
+    tone_l, _ = _snr_after('legacy', 'tone');  assert tone_l >= 99.9, f"characterization: legacy SNR saturates ({tone_l:.1f})"
+
+def test_anchor_layouts():
+    torch.manual_seed(0); s = MorphogeneticSubstrate(CFG); s.instantiate_macro_clones(3, 8)
+    hz = lambda i: round(float(s.omega[i]) * 1000.0 / (2 * math.pi))
+    a = torch.where(s.sensory_mask)[0].tolist()
+    assert a == [0, 1, 2] and [hz(i) for i in a] == [42, 45, 48], f"first_n anchors {a}"
+    s = MorphogeneticSubstrate(dict(CFG, anchor_layout='per_clone')); s.instantiate_macro_clones(3, 8)
+    a = torch.where(s.sensory_mask)[0].tolist()
+    assert a == [1, 9, 17] and all(hz(i) == 45 for i in a), f"per_clone anchors {a}"
+
+def test_energy_is_capped():
+    s = fresh()
+    for _ in range(120): s.step_metabolism_and_rewrites(torch.zeros(s.N), reward_rebate=0.5)
+    assert float(s.energy.max()) <= s.energy_cap + 1e-6
+
 if __name__ == "__main__":
     tests = [test_equilibrium_undefined_without_patterns,
              test_equilibrium_finite_when_patterns_solved,
@@ -136,7 +202,13 @@ if __name__ == "__main__":
              test_damped_modes_do_not_self_oscillate,
              test_fork_recomputes_damping_and_respects_octave_cap,
              test_damping_selectivity_across_3hz_comb,
-             test_unallocated_and_police_nodes_stay_inert_under_noise]
+             test_unallocated_and_police_nodes_stay_inert_under_noise,
+             test_fork_does_not_blind_other_nodes,
+             test_anchors_survive_starvation,
+             test_smoke_rejects_silent_substrate,
+             test_snr_modes,
+             test_anchor_layouts,
+             test_energy_is_capped]
     failed = 0
     for t in tests:
         try:

@@ -2,14 +2,26 @@
 symplectic_rf.py — Tier 2 Sub-Symbolic Oscillatory Substrate (V2.5)
 Contract target: compiled_organism.py, morpho_kernel.pl, auditor.pl.
 
-Notes on spec deltas (flagged before M3):
-  (1) b_damp sign: spec formula b_damp*y with b_damp=-15 produces *decay*.
-      "Negative damping" intended as pumping -> pump = -b_damp/1000 per step.
-  (2) Fork omega shift: spec says *1.25, which takes children off the
-      orthogonal harmonic comb. Shift by +3 Hz (=Δω0) instead, so FDM holds.
-  (3) effective_spectral_rank explicitly defined below.
-  (4) err_history uses only filled entries (err_fill_count), avoiding bias
-      from zero padding during the first dev ticks.
+Design notes / spec deltas
+  (1) Resonator damping, config 'damping_mode' (BRF convention: b<0 decays; update uses pump = b*dt):
+        'bandwidth' (default) b = -pi * resonance_bw_hz [1/s]. Sets comb selectivity AND latency:
+                    tau = 1/(pi*BW)  (3 Hz -> 106 ms, 1 Hz -> 318 ms).
+        'brf'       b = p(omega) - b_margin (Higuchi 2024 boundary for EXPLICIT Euler). This code is a symplectic
+                    split with |lambda| = 1 + b*dt, so 'brf' is far more damped than needed.
+        'legacy'    b = +legacy_pump (anti-damping; nodes self-oscillate from tiny seeds).
+      This scheme is stable for -2 < b*dt < 0 (enforced).
+  (2) Fork omega shift: +BAND_SHIFT_HZ (next comb slot), capped below 2x band floor (one octave).
+  (3) effective_spectral_rank excludes POLICE / zero-omega nodes.
+  (4) Trajectory metrics are fitted PER NODE over each node's own valid history, and a node cannot pass the gate
+      until it is node_warmup_ticks dev ticks old. (A shared window length made one fork blind the whole network.)
+  (5) Energy has a proportional drain and a cap. Sensory anchors are immune to apoptosis.
+  (6) Sensory anchors, config 'anchor_layout': 'first_n' (default; nodes 0..n_anchors-1, one per comb frequency)
+      or 'per_clone' (one per clone, at comb slot 'anchor_slot'; slot 1 = 45 Hz).
+  (7) SNR, config 'snr_mode': 'legacy' (power_in/(total-in), saturates at 100), 'x_analytic' (in-band/total on the
+      node state x), 'input' (in-band/total on the node's INPUT current). Analytic forms are ~1 for white noise
+      (exponentially distributed per draw) and ~N/2 for a coherent tone. A resonator narrows any input, so only
+      'input' can tell coherent drive from noise.
+  (8) PLV ignores low-amplitude nodes (constant phase would otherwise give PLV = 1).
 """
 import torch
 import math
@@ -22,7 +34,7 @@ CASTE_ERA        = 3
 CASTE_POLICE     = 4
 
 Z32 = 32
-BAND_SHIFT_HZ = 3.0  # harmonic comb spacing
+BAND_SHIFT_HZ = 3.0
 
 
 class MorphogeneticSubstrate:
@@ -41,43 +53,49 @@ class MorphogeneticSubstrate:
         self.verified_test_set = str(config.get('verified_test_set', 'temporal_hold_suite_v1'))
         self.verification_tolerance = float(config.get('verification_tolerance', 0.05))
         self.telemetry_mode = str(config.get('telemetry_mode', 'lazy_provenance'))
-        # 'broadcast': external input drives every CON node (legacy, default).
-        # 'anchors': external input reaches only sensory anchors; others get it via synapses.
         self.input_routing = str(config.get('input_routing', 'broadcast'))
-        # Resonator damping (BRF convention: b < 0 decays, b > 0 grows; update uses pump = b*dt).
-        #  'legacy'    : b = +legacy_pump (anti-damping; nodes self-oscillate, bounded only by reset/clamp)
-        #  'brf'       : b = p(omega) - b_margin, p = BRF divergence boundary for explicit Euler (Higuchi 2024)
-        #  'bandwidth' : b = -pi * resonance_bw_hz (half-power bandwidth). Stable for any b < 0 in THIS
-        #                symplectic scheme (|lambda| = 1 + b*dt), so damping is a selectivity/latency choice.
+        assert self.input_routing in ('broadcast', 'anchors')
+        assert self.telemetry_mode in ('lazy_provenance', 'eager_telemetry')
+
         self.damping_mode = str(config.get('damping_mode', 'bandwidth'))
         assert self.damping_mode in ('legacy', 'brf', 'bandwidth')
         self.legacy_pump = float(config.get('legacy_pump', 15.0))
         self.b_margin = float(config.get('b_margin', 15.0))
         self.resonance_bw_hz = float(config.get('resonance_bw_hz', 3.0))
-        # Forks may not climb past one octave above the band floor (avoids harmonic aliasing).
         self.fork_freq_cap_hz = float(config.get('fork_freq_cap_hz', 2.0 * self.band_lo))
         self.state_clamp = 50.0
-        assert self.input_routing in ('broadcast', 'anchors')
-        assert self.telemetry_mode in ('lazy_provenance', 'eager_telemetry')
 
-        self.dt = 1e-3                 # seconds, nominal
-        self.steps_per_dev_tick = 100  # 100 ms developmental tick
+        self.anchor_layout = str(config.get('anchor_layout', 'first_n'))
+        assert self.anchor_layout in ('first_n', 'per_clone')
+        self.n_anchors = int(config.get('n_anchors', 3))
+        self.anchor_slot = int(config.get('anchor_slot', 1))
+
+        self.snr_mode = str(config.get('snr_mode', 'legacy'))
+        assert self.snr_mode in ('legacy', 'x_analytic', 'input')
+
+        self.energy_drain_frac = float(config.get('energy_drain_frac', 0.01))
+        self.energy_cap = float(config.get('energy_cap', 50.0))
+        self.node_warmup_ticks = int(config.get('node_warmup_ticks', 10))
+        self.min_fit_ticks = 4
+
+        self.dt = 1e-3
+        self.steps_per_dev_tick = 100
         self.tick_count = 0
         self.dev_tick_count = 0
-
-        self.W_win = 10     # dev-tick rolling window for slope/r2/accel
-        self.SNR_win = 100  # fast-loop window for SNR and PLV
+        self.W_win = 10
+        self.SNR_win = 100
 
         # --- Core state ---
-        self.ports       = torch.full((n, 4), -1, dtype=torch.int32, device=self.device)
-        self.caste       = torch.zeros(n, dtype=torch.int32, device=self.device)
-        self.alpha       = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.ports        = torch.full((n, 4), -1, dtype=torch.int32, device=self.device)
+        self.caste        = torch.zeros(n, dtype=torch.int32, device=self.device)
+        self.alpha        = torch.zeros(n, dtype=torch.float32, device=self.device)
         self.morph_coords = torch.zeros((n, 3), dtype=torch.float32, device=self.device)
-        self.x           = torch.zeros(n, dtype=torch.float32, device=self.device)
-        self.y           = torch.zeros(n, dtype=torch.float32, device=self.device)
-        self.omega       = torch.zeros(n, dtype=torch.float32, device=self.device)  # rad/ms
-        self.b_damp      = torch.full((n,), -15.0, dtype=torch.float32, device=self.device)
-        self.thresh      = torch.ones(n, dtype=torch.float32, device=self.device)
+        self.x            = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.y            = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.omega        = torch.zeros(n, dtype=torch.float32, device=self.device)   # rad/ms
+        self.b_damp       = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.thresh       = torch.ones(n, dtype=torch.float32, device=self.device)
+        self.node_age     = torch.zeros(n, dtype=torch.int32, device=self.device)     # dev ticks lived
 
         # --- Synaptic ---
         self.W    = torch.zeros((n, n), dtype=torch.float32, device=self.device)
@@ -89,15 +107,16 @@ class MorphogeneticSubstrate:
         self.refract_ticks = torch.zeros(n, dtype=torch.int32, device=self.device)
 
         # --- Trajectory histories ---
-        self.err_history     = torch.zeros((n, self.W_win), dtype=torch.float32, device=self.device)
-        self.err_fill_count  = torch.zeros(n, dtype=torch.int32, device=self.device)
-        self.x_history       = torch.zeros((n, self.SNR_win), dtype=torch.float32, device=self.device)
-        self.phase_history   = torch.zeros((n, self.SNR_win), dtype=torch.float32, device=self.device)
+        self.err_history    = torch.zeros((n, self.W_win), dtype=torch.float32, device=self.device)
+        self.err_fill_count = torch.zeros(n, dtype=torch.int32, device=self.device)
+        self.x_history      = torch.zeros((n, self.SNR_win), dtype=torch.float32, device=self.device)
+        self.I_history      = torch.zeros((n, self.SNR_win), dtype=torch.float32, device=self.device)
+        self.phase_history  = torch.zeros((n, self.SNR_win), dtype=torch.float32, device=self.device)
 
         # --- Prevalence / confidence ---
-        self.dev_tick_had_spike   = torch.zeros(n, dtype=torch.float32, device=self.device)
-        self.dev_tick_spike_ring  = torch.zeros((n, 10), dtype=torch.float32, device=self.device)
-        self.conf_ewma            = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.dev_tick_had_spike  = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.dev_tick_spike_ring = torch.zeros((n, 10), dtype=torch.float32, device=self.device)
+        self.conf_ewma           = torch.zeros(n, dtype=torch.float32, device=self.device)
 
         # --- Sensory / phasor ---
         self.sensory_mask = torch.zeros(n, dtype=torch.bool, device=self.device)
@@ -105,17 +124,16 @@ class MorphogeneticSubstrate:
         k = torch.arange(32, dtype=torch.float32, device=self.device)
         self.cos_lut = torch.cos(2 * math.pi * k / 32.0)
 
-        # --- Local predictive error (per node, see step_oscillators) ---
-        self.eta_demod   = 0.005                                   # per ms, tau = 200 ms
-        self.ref_phase   = torch.zeros(n, dtype=torch.float32, device=self.device)  # node-local carrier phase
-        self.demod_c     = torch.zeros(n, dtype=torch.float32, device=self.device)  # low-passed I*cos
-        self.demod_s     = torch.zeros(n, dtype=torch.float32, device=self.device)  # low-passed I*sin
+        # --- Local predictive error (carrier-aware demodulation) ---
+        self.eta_demod   = 0.005
+        self.ref_phase   = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.demod_c     = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.demod_s     = torch.zeros(n, dtype=torch.float32, device=self.device)
         self.local_error = torch.zeros(n, dtype=torch.float32, device=self.device)
         self._err_accum  = torch.zeros(n, dtype=torch.float32, device=self.device)
         self._err_count  = 0
 
-        # --- Equilibrium / telemetry ---
-        # NaN = undefined (no solved patterns yet). Reported as 'undefined', never as a number.
+        # --- Equilibrium / telemetry (NaN = undefined: no solved patterns yet) ---
         self.prev_eq_ratio = float('nan')
         self.eq_ratio = float('nan')
         self.energy_spent_this_dev_tick = 0.0
@@ -129,7 +147,6 @@ class MorphogeneticSubstrate:
         total = num_clones * nodes_per_clone
         assert total <= self.N
         freqs_hz = self._harmonic_comb_freqs()
-
         n_police = 1 if nodes_per_clone >= 2 else 0
         n_con    = nodes_per_clone - n_police
 
@@ -138,7 +155,9 @@ class MorphogeneticSubstrate:
             for i in range(n_con):
                 idx = base + i
                 self._init_con_node(idx, freqs_hz[i % len(freqs_hz)])
-                if idx < 3:
+                if self.anchor_layout == 'first_n' and idx < self.n_anchors:
+                    self.sensory_mask[idx] = True
+                elif self.anchor_layout == 'per_clone' and i == self.anchor_slot:
                     self.sensory_mask[idx] = True
             for j in range(n_police):
                 self._init_police_node(base + n_con + j)
@@ -162,12 +181,16 @@ class MorphogeneticSubstrate:
     def _damping_rate(self, omega_rad_ms):
         """b in 1/s for a node with carrier omega (rad/ms), per self.damping_mode."""
         if self.damping_mode == 'legacy':
-            return +self.legacy_pump
-        if self.damping_mode == 'brf':
-            dwo = self.dt * float(omega_rad_ms) * 1000.0            # delta*omega, dimensionless
+            b = +self.legacy_pump
+        elif self.damping_mode == 'brf':
+            dwo = self.dt * float(omega_rad_ms) * 1000.0
             p_w = (-1.0 + math.sqrt(max(0.0, 1.0 - dwo * dwo))) / self.dt
-            return p_w - self.b_margin
-        return -math.pi * self.resonance_bw_hz
+            b = p_w - self.b_margin
+        else:
+            b = -math.pi * self.resonance_bw_hz
+        if b * self.dt <= -2.0:
+            raise ValueError(f"b*dt={b*self.dt:.3f} <= -2: unstable for this integrator")
+        return b
 
     def _fork_freq_ok(self):
         new_hz = (self.omega + 2.0 * math.pi * BAND_SHIFT_HZ / 1000.0) * 1000.0 / (2.0 * math.pi)
@@ -177,7 +200,7 @@ class MorphogeneticSubstrate:
         self.ports[idx, 3] = CASTE_CON
         self.caste[idx] = CASTE_CON
         self.alpha[idx] = 1.0
-        self.omega[idx] = 2.0 * math.pi * freq_hz / 1000.0  # rad/ms
+        self.omega[idx] = 2.0 * math.pi * freq_hz / 1000.0
         self.thresh[idx] = 1.0
         self.b_damp[idx] = self._damping_rate(self.omega[idx])
         self.energy[idx] = self.initial_energy_budget / max(1, self.seed_nodes)
@@ -211,21 +234,17 @@ class MorphogeneticSubstrate:
         # Anti-phase policing (sync guardrail)
         n_alive = alive.sum().clamp(min=1)
         sync_ratio = spikes.sum().float() / n_alive.float()
+        police_current = torch.zeros_like(self.x)
         police_mask = (self.caste == CASTE_POLICE) & alive
         if sync_ratio.item() > 0.85 and police_mask.sum().item() > 0:
-            con_alive = (self.caste == CASTE_CON) & alive
-            police_current = torch.zeros_like(self.x)
-            police_current[con_alive] = -1.5
-        else:
-            police_current = torch.zeros_like(self.x)
-        # Only CON nodes receive drive: POLICE and unallocated slots are inert (they would otherwise
-        # integrate the input undamped and unreset until they hit the clamp).
-        I_total = torch.where(self.caste == CASTE_CON, I_syn + police_current, torch.zeros_like(I_syn))
+            police_current[(self.caste == CASTE_CON) & alive] = -1.5
 
-        # Local predictive error eps_i via carrier-aware demodulation (Step 1).
-        # The node's own phase accumulator (advances at its omega) supplies the carrier
-        # reference. Predict BEFORE updating with I(t), so the error is causal.
-        # An EWMA of raw input averages a 45 Hz carrier to ~0 and cannot see frequency shifts.
+        # Only CON nodes receive drive: POLICE / unallocated slots are inert.
+        I_total = torch.where(self.caste == CASTE_CON, I_syn + police_current, torch.zeros_like(I_syn))
+        self.I_history = torch.roll(self.I_history, -1, dims=1)
+        self.I_history[:, -1] = I_total
+
+        # Local predictive error: carrier-aware demodulation (predict BEFORE updating)
         is_con_f = (self.caste == CASTE_CON).float() * alive.float()
         cos_r = torch.cos(self.ref_phase)
         sin_r = torch.sin(self.ref_phase)
@@ -237,12 +256,9 @@ class MorphogeneticSubstrate:
         self._err_accum += self.local_error
         self._err_count += 1
 
-        # Symplectic Euler (semi-implicit).
-        # pump = -b_damp/1000  (per-step anti-damping; see module docstring note 1)
-        # Pump is applied to CON nodes only. POLICE nodes are inert by design
-        # (thresh=inf, omega=0); pumping them grows y exponentially to the clamp.
+        # Symplectic split; pump = b*dt (b<0 decays, b>0 grows), CON nodes only
         is_con = (self.caste == CASTE_CON).float()
-        pump = self.b_damp * self.dt * is_con        # b>0 grows (legacy), b<0 decays
+        pump = self.b_damp * self.dt * is_con
         y_new = self.y + (pump * self.y + self.omega * self.x + I_total)
         x_new = self.x + (pump * self.x - self.omega * y_new)
         y_new = torch.where(spikes, torch.zeros_like(y_new), y_new)
@@ -263,9 +279,8 @@ class MorphogeneticSubstrate:
             delta = 0.01 * float(dopamine) * self.elig
             self.W = torch.where(edge_mask, self.W + delta, self.W)
 
-        # Fast histories
         phase = torch.atan2(self.y, self.x)
-        self.x_history     = torch.roll(self.x_history, -1, dims=1)
+        self.x_history = torch.roll(self.x_history, -1, dims=1)
         self.x_history[:, -1] = self.x
         self.phase_history = torch.roll(self.phase_history, -1, dims=1)
         self.phase_history[:, -1] = phase
@@ -281,16 +296,16 @@ class MorphogeneticSubstrate:
         alive = self.alpha > 0.1
         le = local_error if torch.is_tensor(local_error) else torch.full_like(self.x, float(local_error))
 
-        # Retrograde metabolic flow
+        # Retrograde metabolic flow, proportional drain, cap. Only live nodes have metabolism.
         direct_gain = float(reward_rebate) * (1.0 - torch.tanh(le)) * alive.float()
-        retro_flow  = 0.4 * ((self.elig * self.G).T @ direct_gain)
-        self.energy = self.energy - 0.02 + direct_gain + retro_flow
-        self.energy_spent_this_dev_tick += (0.02 * alive.float()).sum().item()
+        retro_flow = 0.4 * ((self.elig * self.G).T @ direct_gain)
+        drain = self.energy_drain_frac * self.energy.clamp(min=0)
+        new_energy = (self.energy - 0.02 - drain + direct_gain + retro_flow).clamp(max=self.energy_cap)
+        self.energy = torch.where(alive, new_energy, self.energy)
+        self.energy_spent_this_dev_tick += ((0.02 + drain) * alive.float()).sum().item()
 
-        # Metrics (also rolls err_history and dev_tick_spike_ring)
+        # 4D trajectory and spectral metrics (per-node fits)
         metrics = self._compute_dev_tick_metrics(le)
-
-        # Sub-gates (5 of the 7 components)
         pre_quality = (
             (metrics['beta1'] > 0.01) &
             (metrics['r2'] > 0.80) &
@@ -299,165 +314,174 @@ class MorphogeneticSubstrate:
             (metrics['sensory_plv'] > 0.65)
         ).float()
 
-        # Confidence EWMA + trend
         prev_conf = self.conf_ewma.clone()
         self.conf_ewma = 0.7 * self.conf_ewma + 0.3 * pre_quality
         conf_trend = self.conf_ewma - prev_conf
         metrics['conf_trend'] = conf_trend
 
-        # Full gate
         pre_gate = (pre_quality > 0) & (metrics['prev'] > 0.15)
         gate_pass = pre_gate & (conf_trend >= 0.0)
-        # Warm-up: the demodulation predictor settles in ~5*tau = 1000 ms (10 dev ticks).
-        # Gating during convergence would treat the startup transient as a regime change.
-        if self.dev_tick_count < 10:
-            gate_pass = torch.zeros_like(gate_pass)
+        # Per-node warm-up: a newborn node's demodulator needs ~5*tau (1000 ms) to settle.
+        gate_pass = gate_pass & (self.node_age >= self.node_warmup_ticks)
 
-        # Fork candidates
-        cand = (
-            alive &
-            (self.refract_ticks == 0) &
-            (self.energy > 1.5) &
-            gate_pass &
-            (self.caste == CASTE_CON)
-        )
-        cand = cand & self._fork_freq_ok()
+        # Low-Hamming vs stochastic fork ranking
+        cand = (alive & (self.refract_ticks == 0) & (self.energy > 1.5)
+                & gate_pass & (self.caste == CASTE_CON) & self._fork_freq_ok())
         cand_idx = torch.where(cand)[0]
 
         n_forks = 0
         if len(cand_idx) > 0:
             W_bin = (self.W != 0).float()
             candW = W_bin[cand_idx]
-            # Hamming to every other node's W row; self-match -> large
             self_match = (candW.unsqueeze(1) == W_bin.unsqueeze(0)).all(dim=2)
             ham = (candW.unsqueeze(1) != W_bin.unsqueeze(0)).sum(dim=2).float()
             ham = torch.where(self_match, torch.full_like(ham, 1e6), ham)
             edit_dist = ham.min(dim=1).values
             rand_u = torch.rand(len(cand_idx), device=self.device)
-            exploit = torch.exp(-0.5 * edit_dist)
-            score   = (1 - gamma_explore) * exploit + gamma_explore * rand_u
-            order   = torch.argsort(score, descending=True)
-            ranked  = cand_idx[order]
-
+            score = (1 - gamma_explore) * torch.exp(-0.5 * edit_dist) + gamma_explore * rand_u
+            ranked = cand_idx[torch.argsort(score, descending=True)]
             free_slots = torch.where(self.alpha <= 0.05)[0]
             n_forks = min(len(ranked), len(free_slots), 4)
             for src, tgt in zip(ranked[:n_forks].tolist(), free_slots[:n_forks].tolist()):
                 self._fork_node(src, tgt)
 
-        # Apoptosis
-        dead = (self.energy <= 0.05) & (self.refract_ticks == 0) & alive
+        # Smooth NCA apoptosis. Sensory anchors are immune: they are the grounding of the whole system.
+        # Occupied (not just 'alive'): a node halved to alpha<=0.1 leaves 'alive' but must keep dying to alpha<=0.05,
+        # otherwise it stalls as a zombie that is neither active nor freed for reuse.
+        occupied = (self.caste != CASTE_UNALLOCATED) & (self.caste != CASTE_ERA)
+        dead = ((self.energy <= 0.05) & (self.refract_ticks == 0) & occupied
+                & (self.alpha > 0.05) & (~self.sensory_mask))
         self.alpha = torch.where(dead, self.alpha * 0.5, self.alpha)
-        fully_dead = (self.alpha <= 0.05) & (self.caste != CASTE_UNALLOCATED)
+        fully_dead = (self.alpha <= 0.05) & (self.caste != CASTE_UNALLOCATED) & (self.caste != CASTE_ERA)
         for idx in torch.where(fully_dead)[0].tolist():
             self._kill_node(idx)
 
         self.refract_ticks = torch.clamp(self.refract_ticks - 1, min=0)
+        self.node_age = torch.where(alive, self.node_age + 1, torch.zeros_like(self.node_age))
 
-        # Equilibrium (explicit denominator via _effective_spectral_rank)
+        # Domain-relative equilibrium (NaN until a pattern has been solved)
         spectral_rank = self._effective_spectral_rank()
         self.solved_patterns += float(gate_pass.sum().item())
         self.prev_eq_ratio = self.eq_ratio
         if self.solved_patterns > 0:
-            self.eq_ratio = (self.energy_spent_this_dev_tick /
-                             self.solved_patterns) / max(spectral_rank, 1e-6)
+            self.eq_ratio = (self.energy_spent_this_dev_tick / self.solved_patterns) / max(spectral_rank, 1e-6)
         else:
-            # Undefined, not zero and not huge: dividing by 1e-6 produced 1.2e5 and a false 'stable'.
             self.eq_ratio = float('nan')
         self.energy_spent_this_dev_tick = 0.0
-
         self.dev_tick_count += 1
 
-        # Cache metrics (cloned) for lazy telemetry export
-        self._last_metrics = {k: (v.clone() if torch.is_tensor(v) else v)
-                              for k, v in metrics.items()}
-
+        self._last_metrics = {k: (v.clone() if torch.is_tensor(v) else v) for k, v in metrics.items()}
         if self.telemetry_mode == 'eager_telemetry':
             self._write_telemetry('telemetry_facts.pl', self._last_metrics)
-
         return metrics, int(gate_pass.sum().item()), n_forks
 
+    def _snr(self):
+        """Per-node spectral SNR at the node's own carrier. See module note (7)."""
+        src = self.I_history if self.snr_mode == 'input' else self.x_history
+        xh = src - src.mean(dim=1, keepdim=True)
+        t_fast = torch.arange(self.SNR_win, dtype=torch.float32, device=self.device) * (self.dt * 1000.0)
+        om = self.omega.unsqueeze(1)
+        in_p = (xh * torch.cos(om * t_fast.unsqueeze(0))).sum(dim=1)
+        quad = (xh * torch.sin(om * t_fast.unsqueeze(0))).sum(dim=1)
+        power_in = in_p ** 2 + quad ** 2
+        power_total = (xh ** 2).sum(dim=1).clamp(min=1e-8)
+        if self.snr_mode == 'legacy':
+            power_off = (power_total - power_in).clamp(min=1e-8)
+            return torch.clamp(power_in / power_off, max=100.0)
+        return power_in / power_total       # E = 1 for white noise; = SNR_win/2 for a coherent tone
+
     def _compute_dev_tick_metrics(self, local_error_t):
-        # Roll fast-spike ring (Prevalence)
         self.dev_tick_spike_ring = torch.roll(self.dev_tick_spike_ring, -1, dims=1)
         self.dev_tick_spike_ring[:, -1] = self.dev_tick_had_spike
         self.dev_tick_had_spike = torch.zeros_like(self.dev_tick_had_spike)
         prev = self.dev_tick_spike_ring.mean(dim=1)
 
-        # Roll err_history
         self.err_history = torch.roll(self.err_history, -1, dims=1)
         self.err_history[:, -1] = local_error_t.detach()
         self.err_fill_count = (self.err_fill_count + 1).clamp(max=self.W_win)
 
-        n_fill = int(self.err_fill_count.min().item())
         zeros = torch.zeros(self.N, device=self.device)
-        if n_fill < 3:
-            return {'beta1': zeros, 'r2': zeros, 'accel': zeros,
-                    'snr': zeros, 'sensory_plv': zeros, 'prev': prev,
-                    'conf_trend': zeros}
+        T = self.W_win
+        fill = self.err_fill_count.clamp(min=0, max=T)
+        ready = fill >= self.min_fit_ticks
+        if not bool(ready.any()):
+            return {'beta1': zeros, 'r2': zeros, 'accel': zeros, 'snr': zeros,
+                    'sensory_plv': zeros, 'prev': prev, 'conf_trend': zeros}
 
-        err = self.err_history[:, -n_fill:]
-        T = n_fill
-        t = torch.arange(T, dtype=torch.float32, device=self.device)
-        t_mean = t.mean()
-        t_var = ((t - t_mean) ** 2).sum().clamp(min=1e-8)
+        # Per-node weighted OLS over each node's own valid samples (the last `fill` entries).
+        idx = torch.arange(T, dtype=torch.float32, device=self.device).unsqueeze(0)       # [1, T]
+        start = (T - fill).unsqueeze(1).float()                                            # [N, 1]
+        v = (idx >= start).float()                                                         # [N, T]
+        err = self.err_history
 
-        em = err.mean(dim=1, keepdim=True)
-        beta1 = ((t - t_mean) * (err - em)).sum(dim=1) / t_var
-        pred = em + beta1.unsqueeze(1) * (t - t_mean).unsqueeze(0)
-        ss_res = ((err - pred) ** 2).sum(dim=1)
-        ss_tot = ((err - em) ** 2).sum(dim=1).clamp(min=1e-8)
+        def wfit(m):
+            cnt = m.sum(dim=1, keepdim=True).clamp(min=1.0)
+            tm = (idx * m).sum(dim=1, keepdim=True) / cnt
+            em = (err * m).sum(dim=1, keepdim=True) / cnt
+            tv = (((idx - tm) ** 2) * m).sum(dim=1, keepdim=True).clamp(min=1e-8)
+            b = ((idx - tm) * (err - em) * m).sum(dim=1, keepdim=True) / tv
+            return b, tm, em
+
+        b1, tm, em = wfit(v)
+        pred = em + b1 * (idx - tm)
+        ss_res = (((err - pred) ** 2) * v).sum(dim=1)
+        ss_tot = (((err - em) ** 2) * v).sum(dim=1).clamp(min=1e-8)
         r2 = 1.0 - ss_res / ss_tot
+        mid = start + (fill.unsqueeze(1) // 2).float()
+        s1, _, _ = wfit(v * (idx < mid).float())
+        s2, _, _ = wfit(v * (idx >= mid).float())
+        beta1 = torch.where(ready, b1.squeeze(1), zeros)
+        r2 = torch.where(ready, r2, zeros)
+        accel = torch.where(ready, (s2 - s1).squeeze(1), zeros)
 
-        half = T // 2
-        def seg_slope(seg, tt):
-            tm = tt.mean()
-            tv = ((tt - tm) ** 2).sum().clamp(min=1e-8)
-            sm = seg.mean(dim=1, keepdim=True)
-            return ((tt - tm) * (seg - sm)).sum(dim=1) / tv
-        s1 = seg_slope(err[:, :half], t[:half])
-        s2 = seg_slope(err[:, half:], t[half:])
-        accel = s2 - s1
+        snr = self._snr()
 
-        # SNR from fast x_history (carrier-projected power / off-band)
-        xh_d = self.x_history - self.x_history.mean(dim=1, keepdim=True)
-        # omega is rad/ms, so the time axis must be in ms (one fast step = 1 ms).
-        t_fast = torch.arange(self.SNR_win, dtype=torch.float32, device=self.device) * (self.dt * 1000.0)
-        om = self.omega.unsqueeze(1)
-        cos_c = torch.cos(om * t_fast.unsqueeze(0))
-        sin_c = torch.sin(om * t_fast.unsqueeze(0))
-        in_p  = (xh_d * cos_c).sum(dim=1)
-        quad  = (xh_d * sin_c).sum(dim=1)
-        power_in    = in_p ** 2 + quad ** 2
-        power_total = (xh_d ** 2).sum(dim=1).clamp(min=1e-8)
-        power_off   = (power_total - power_in).clamp(min=1e-8)
-        snr = torch.clamp(power_in / power_off, max=100.0)
-
-        # Sensory PLV (windowed over phase_history)
-        anchor_mask = self.sensory_mask & (self.alpha > 0.1)
+        # Exogenous sensory PLV; ignore low-amplitude nodes (constant phase would give PLV = 1)
+        amp = torch.sqrt(self.x ** 2 + self.y ** 2)
+        anchor_mask = self.sensory_mask & (self.alpha > 0.1) & (amp > 0.05)
         if anchor_mask.any():
             ap = self.phase_history[anchor_mask]
-            a_mean = torch.atan2(torch.sin(ap).mean(dim=0),
-                                 torch.cos(ap).mean(dim=0))
+            a_mean = torch.atan2(torch.sin(ap).mean(dim=0), torch.cos(ap).mean(dim=0))
             diff = self.phase_history - a_mean.unsqueeze(0)
-            sensory_plv = torch.sqrt(
-                torch.cos(diff).mean(dim=1) ** 2 +
-                torch.sin(diff).mean(dim=1) ** 2
-            )
+            sensory_plv = torch.sqrt(torch.cos(diff).mean(dim=1) ** 2 + torch.sin(diff).mean(dim=1) ** 2)
+            sensory_plv = torch.where(amp > 0.05, sensory_plv, zeros)
         else:
             sensory_plv = zeros.clone()
 
-        return {'beta1': beta1, 'r2': r2, 'accel': accel,
-                'snr': snr, 'sensory_plv': sensory_plv, 'prev': prev,
-                'conf_trend': zeros.clone()}
+        return {'beta1': beta1, 'r2': r2, 'accel': accel, 'snr': snr,
+                'sensory_plv': sensory_plv, 'prev': prev, 'conf_trend': zeros.clone()}
 
     # =====================================================================
     # 4. FORK / KILL / SPECTRAL RANK
     # =====================================================================
+    def _reset_node_state(self, idx, keep_caste=False, keep_alpha=False):
+        """Wipe per-node histories so a reused slot cannot inherit stale gate state."""
+        self.err_history[idx].zero_()
+        self.err_fill_count[idx] = 0
+        self.x_history[idx].zero_()
+        self.I_history[idx].zero_()
+        self.phase_history[idx].zero_()
+        self.demod_c[idx] = 0.0
+        self.demod_s[idx] = 0.0
+        self.ref_phase[idx] = 0.0
+        self.local_error[idx] = 0.0
+        self._err_accum[idx] = 0.0
+        self.elig[idx, :].zero_()
+        self.elig[:, idx].zero_()
+        self.conf_ewma[idx] = 0.0
+        self.dev_tick_had_spike[idx] = 0.0
+        self.dev_tick_spike_ring[idx].zero_()
+        self.node_age[idx] = 0
+        if not keep_alpha:
+            self.alpha[idx] = 0.0
+        if not keep_caste:
+            self.caste[idx] = CASTE_UNALLOCATED
+
     def _fork_node(self, src, tgt):
+        self._reset_node_state(tgt)
         self.caste[tgt] = self.caste[src]
         self.ports[tgt] = self.ports[src]
         self.alpha[tgt] = 0.6
-        # +Δω0 (next harmonic slot); spec said *1.25 which goes off-comb
         self.omega[tgt] = self.omega[src] + 2.0 * math.pi * BAND_SHIFT_HZ / 1000.0
         self.thresh[tgt] = self.thresh[src]
         self.b_damp[tgt] = self._damping_rate(self.omega[tgt])   # recompute for the child's own omega
@@ -471,28 +495,32 @@ class MorphogeneticSubstrate:
         self.W[:, tgt] = self.W[:, src]
         self.G[tgt, :] = self.G[src, :]
         self.G[:, tgt] = self.G[:, src]
+        self.W[tgt, tgt] = 0.0
+        self.G[tgt, tgt] = 0.0
         self.phi_basis[tgt] = self.phi_basis[src]
         self.refract_ticks[src] = 5
         self.refract_ticks[tgt] = 5
-        print(f"[FORK] {src} -> {tgt}  (+3 Hz harmonic shift)")
+        print(f"[FORK] {src} -> {tgt}  (+{BAND_SHIFT_HZ:g} Hz harmonic shift)")
 
     def _kill_node(self, idx):
-        self.caste[idx] = CASTE_ERA
-        self.alpha[idx] = 0.0
+        self.W[idx, :].zero_()
+        self.W[:, idx].zero_()
+        self.G[idx, :].zero_()
+        self.G[:, idx].zero_()
         self.x[idx] = 0.0
         self.y[idx] = 0.0
-        self.W[idx, :] = 0.0
-        self.W[:, idx] = 0.0
-        self.G[idx, :] = 0.0
-        self.G[:, idx] = 0.0
+        self.energy[idx] = 0.0
+        self._reset_node_state(idx)
+        self.caste[idx] = CASTE_ERA
+        self.ports[idx] = -1
 
     def _effective_spectral_rank(self):
         alive = self.alpha > 0.1
-        if not alive.any():
+        con_omega = self.omega[alive & (self.caste == CASTE_CON) & (self.omega > 0.0)]
+        if con_omega.numel() == 0:
             return 1.0
         band = 2.0 * math.pi * BAND_SHIFT_HZ / 1000.0
-        ids = torch.round(self.omega[alive] / band).long()
-        return float(max(len(torch.unique(ids)), 1))
+        return float(max(len(torch.unique(torch.round(con_omega / band).long())), 1))
 
     # =====================================================================
     # 5. qFHRR (uint8, Z_32)
@@ -502,9 +530,7 @@ class MorphogeneticSubstrate:
         if mask.sum() == 0:
             return torch.zeros(self.D, dtype=torch.uint8, device=self.device)
         angles = self.phi_basis[mask].float() * (2 * math.pi / 32.0)
-        c = torch.cos(angles).mean(dim=0)
-        s = torch.sin(angles).mean(dim=0)
-        mean_angle = torch.atan2(s, c)
+        mean_angle = torch.atan2(torch.sin(angles).mean(dim=0), torch.cos(angles).mean(dim=0))
         q = torch.round(mean_angle / (2 * math.pi) * 32.0).long() % 32
         return q.to(torch.uint8)
 
@@ -525,16 +551,14 @@ class MorphogeneticSubstrate:
         if self.telemetry_mode == 'eager_telemetry' or force:
             if self._last_metrics is None:
                 zeros = torch.zeros(self.N, device=self.device)
-                self._last_metrics = {'beta1': zeros.clone(), 'r2': zeros.clone(),
-                                      'accel': zeros.clone(), 'snr': zeros.clone(),
-                                      'sensory_plv': zeros.clone(), 'prev': zeros.clone(),
-                                      'conf_trend': zeros.clone()}
+                self._last_metrics = {k: zeros.clone() for k in
+                                      ('beta1', 'r2', 'accel', 'snr', 'sensory_plv', 'prev', 'conf_trend')}
             self._write_telemetry(path, self._last_metrics)
 
     def _write_telemetry(self, path, m):
         lines = [f"%% morpho telemetry @ tick={self.tick_count}, dev_tick={self.dev_tick_count}\n"]
         for i in range(self.N):
-            if int(self.caste[i]) == CASTE_UNALLOCATED:
+            if int(self.caste[i]) in (CASTE_UNALLOCATED, CASTE_ERA):
                 continue
             lines.append(
                 f"traj_report({i}, traj("
@@ -545,11 +569,10 @@ class MorphogeneticSubstrate:
             )
         for i in torch.where(self.sensory_mask)[0].tolist():
             lines.append(f"sensory_anchor({i}).\n")
-        W_cpu = self.W.detach().cpu()
-        rows, cols = torch.where(W_cpu != 0)
-        # W[r, c] -> causal_edge(Source=c, Destination=r)
+        rows, cols = torch.where(self.W.detach().cpu() != 0)
         for r, c in zip(rows.tolist(), cols.tolist()):
             lines.append(f"causal_edge({c}, {r}).\n")
+
         def _fmt_eq(v):
             return "undefined" if math.isnan(v) else f"{v:.6f}"
         lines.append(f"equilibrium_report({_fmt_eq(self.prev_eq_ratio)}, {_fmt_eq(self.eq_ratio)}).\n")
@@ -559,39 +582,32 @@ class MorphogeneticSubstrate:
     # =====================================================================
     # 7. SMOKE TEST
     # =====================================================================
-    def run_smoke_test(self, steps_ms=500):
-        print(f"\n=== SMOKE TEST ({steps_ms} ms) ===")
-
-        # [1] Initialisation
+    def run_smoke_test(self, steps_ms=1500, input_amp=0.85):
+        print(f"\n=== SMOKE TEST ({steps_ms} ms, input_amp={input_amp}) ===")
         alive = (self.alpha > 0.1)
         alive_count = alive.sum().item()
         print(f"[1] Init: seed_nodes={self.seed_nodes}, alive={alive_count}")
-        assert alive_count == self.seed_nodes, \
-            f"Expected {self.seed_nodes} alive, got {alive_count}"
+        assert alive_count == self.seed_nodes, f"Expected {self.seed_nodes} alive, got {alive_count}"
         con_alpha = self.alpha[self.caste == CASTE_CON]
-        assert torch.allclose(con_alpha, torch.ones_like(con_alpha)), \
-            "CON nodes should have alpha=1.0"
+        assert torch.allclose(con_alpha, torch.ones_like(con_alpha)), "CON nodes should have alpha=1.0"
 
         sync_ratios = []
         fork_counts = []
-
-        # [2] Run 500 ms @ 45 Hz
+        con_spikes = 0.0
         for step in range(steps_ms):
             t = step * self.dt
-            ext = 0.2 * math.sin(2 * math.pi * 45.0 * t)
-            spikes = self.step_oscillators(ext, dopamine=0.0)
+            spikes = self.step_oscillators(input_amp * math.sin(2 * math.pi * 45.0 * t), dopamine=0.0)
+            con_spikes += spikes[self.caste == CASTE_CON].sum().item()
             alive_now = self.alpha > 0.1
             if alive_now.sum().item() > 0:
                 sync_ratios.append((spikes.sum().float() / alive_now.sum().float()).item())
             if (step + 1) % self.steps_per_dev_tick == 0:
-                dt_idx = (step + 1) // self.steps_per_dev_tick
                 le = self._err_accum / max(1, self._err_count)
                 self._err_accum = torch.zeros_like(self._err_accum)
                 self._err_count = 0
                 _, _, nf = self.step_metabolism_and_rewrites(le, reward_rebate=0.5)
                 fork_counts.append(nf)
 
-        # [2] Stability
         assert not torch.isnan(self.x).any(), "NaN in x"
         assert not torch.isnan(self.y).any(), "NaN in y"
         xa = self.x.abs().max().item()
@@ -602,28 +618,26 @@ class MorphogeneticSubstrate:
         assert sat == 0 and xa < 0.9 * self.state_clamp and ya < 0.9 * self.state_clamp, \
             "Nodes at the clamp: dynamics are clipped, not bounded"
 
+        print(f"[2b] CON spikes: {int(con_spikes)}")
+        assert con_spikes > 0, "Substrate is silent: damping, input amplitude and threshold are inconsistent"
+
         mean_sync = sum(sync_ratios) / max(1, len(sync_ratios))
         max_sync = max(sync_ratios) if sync_ratios else 0.0
         print(f"    sync: mean={mean_sync:.3f}, max={max_sync:.3f}")
         assert mean_sync < 0.85, f"Mean sync {mean_sync:.3f} too high"
 
-        # [3] Fork activity
         total_forks = sum(fork_counts)
         con_count = (self.caste == CASTE_CON).sum().item()
-        # Informational only: forks need a real, monotone prediction-error ramp.
-        # Stationary input should NOT fork; asserting forks here would reward tuning.
         print(f"[3] Forks: {total_forks} total (CON now {con_count}, started 21) [info only]")
 
-        # [3c] Per-node discrimination: local error must differ across CON nodes,
-        # otherwise the epistemic gate cannot separate grounded from ungrounded nodes.
         m = self._last_metrics
+        assert m is not None, "No developmental tick ran: steps_ms must exceed steps_per_dev_tick"
         con = (self.caste == CASTE_CON)
         std_r2 = m['r2'][con].std().item()
         std_beta = m['beta1'][con].std().item()
         print(f"[3c] Per-node discrimination: std(r2)={std_r2:.4f}, std(beta1)={std_beta:.6f}")
         assert std_r2 > 0 and std_beta > 0, "Per-node metrics are identical across nodes"
 
-        # [3b] Noise rejection (isolated check on err_history shape)
         noise = torch.randn(self.W_win, device=self.device).unsqueeze(0).expand(self.N, -1)
         tv = torch.arange(self.W_win, device=self.device).float()
         tm = tv.mean()
@@ -633,20 +647,16 @@ class MorphogeneticSubstrate:
         pred = nm + b1.unsqueeze(1) * (tv - tm).unsqueeze(0)
         r2n = 1 - ((noise - pred) ** 2).sum(dim=1) / ((noise - nm) ** 2).sum(dim=1).clamp(min=1e-8)
         r2n_mean = r2n.mean().item()
-        print(f"[3b] Noise r2 mean={r2n_mean:.3f} (should be < 0.80)")
+        print(f"[3b] OLS on a standalone noise array: r2 mean={r2n_mean:.3f} (should be < 0.80)")
         assert r2n_mean < 0.80, f"Noise failed to fail R2: {r2n_mean:.3f}"
 
-        # [4] qFHRR round-trip
         z = torch.randint(0, 32, (self.D,), dtype=torch.uint8, device=self.device)
         rt = self.qfhrr_unbind(self.qfhrr_bind(z, z), z)
         sim = self.qfhrr_similarity(rt, z)
         print(f"[4] qFHRR round-trip similarity: {sim:.4f}")
         assert abs(sim - 1.0) < 1e-3, f"Round-trip failed: {sim}"
 
-        # [5] Telemetry
         self.export_telemetry_to_prolog('telemetry_facts.pl', force=True)
         assert os.path.exists('telemetry_facts.pl'), "telemetry_facts.pl not written"
-        size = os.path.getsize('telemetry_facts.pl')
-        print(f"[5] telemetry_facts.pl written ({size} bytes)")
-
+        print(f"[5] telemetry_facts.pl written ({os.path.getsize('telemetry_facts.pl')} bytes)")
         print("=== SMOKE TEST PASSED ===\n")
