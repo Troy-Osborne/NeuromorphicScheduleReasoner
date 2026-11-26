@@ -22,6 +22,11 @@ Design notes / spec deltas
       (exponentially distributed per draw) and ~N/2 for a coherent tone. A resonator narrows any input, so only
       'input' can tell coherent drive from noise.
   (8) PLV ignores low-amplitude nodes (constant phase would otherwise give PLV = 1).
+  (9) Onset detection, config 'onset_mode': 'ols' (default; windowed trend shape gate), 'zgate' (z > z_on for
+      onset_k consecutive ticks) or 'cusum' (clipped one-sided CUSUM > onset_h). Both run per node on the
+      tick-averaged prediction error against a baseline that freezes under strong evidence; they replace the
+      shape conjunct (beta1, r2, accel) of the 4D gate. Detection telemetry: onset_mode/1, onset_report/3.
+      A detector cannot separate a blip from a step before its own delay: K / h encode the longest blip to reject.
 """
 import torch
 import math
@@ -73,6 +78,23 @@ class MorphogeneticSubstrate:
         self.snr_mode = str(config.get('snr_mode', 'legacy'))
         assert self.snr_mode in ('legacy', 'x_analytic', 'input')
 
+        self.onset_mode = str(config.get('onset_mode', 'ols'))
+        assert self.onset_mode in ('ols', 'zgate', 'cusum')
+        self.onset_k = int(config.get('onset_k', 6))
+        self.onset_z_on = float(config.get('onset_z_on', 3.0))
+        self.onset_h = float(config.get('onset_h', 12.0))
+        self.onset_cusum_k = float(config.get('onset_cusum_k', 1.0))
+        self.onset_z_clip = float(config.get('onset_z_clip', 5.0))
+        self.onset_alpha = float(config.get('onset_alpha', 0.05))
+        self.onset_baseline_ticks = int(config.get('onset_baseline_ticks', 10))
+        self.onset_sigma_abs = float(config.get('onset_sigma_abs', 1e-3))
+        self.onset_sigma_rel = float(config.get('onset_sigma_rel', 0.10))
+        # Fork fan: one fork event spawns one child per offset (default: a single +3 Hz child, as before).
+        self.fork_offsets_hz = tuple(float(v) for v in config.get('fork_offsets_hz', (BAND_SHIFT_HZ,)))
+        self.max_forks_per_tick = int(config.get('max_forks_per_tick', 4))
+        # If True a child inherits its parent's frozen onset baseline, so a child whose error is still elevated
+        # versus the lineage baseline keeps climbing and a child whose error collapses (matched) stops.
+        self.onset_inherit_baseline = bool(config.get('onset_inherit_baseline', False))
         self.energy_drain_frac = float(config.get('energy_drain_frac', 0.01))
         self.energy_cap = float(config.get('energy_cap', 50.0))
         self.node_warmup_ticks = int(config.get('node_warmup_ticks', 10))
@@ -117,6 +139,15 @@ class MorphogeneticSubstrate:
         self.dev_tick_had_spike  = torch.zeros(n, dtype=torch.float32, device=self.device)
         self.dev_tick_spike_ring = torch.zeros((n, 10), dtype=torch.float32, device=self.device)
         self.conf_ewma           = torch.zeros(n, dtype=torch.float32, device=self.device)
+
+        # --- Onset detector state (per node; used when onset_mode != 'ols') ---
+        self.onset_mu        = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.onset_var       = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.onset_n         = torch.zeros(n, dtype=torch.int32, device=self.device)
+        self.onset_run       = torch.zeros(n, dtype=torch.int32, device=self.device)
+        self.onset_S         = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.onset_z         = torch.zeros(n, dtype=torch.float32, device=self.device)
+        self.onset_confirmed = torch.zeros(n, dtype=torch.bool, device=self.device)
 
         # --- Sensory / phasor ---
         self.sensory_mask = torch.zeros(n, dtype=torch.bool, device=self.device)
@@ -192,8 +223,8 @@ class MorphogeneticSubstrate:
             raise ValueError(f"b*dt={b*self.dt:.3f} <= -2: unstable for this integrator")
         return b
 
-    def _fork_freq_ok(self):
-        new_hz = (self.omega + 2.0 * math.pi * BAND_SHIFT_HZ / 1000.0) * 1000.0 / (2.0 * math.pi)
+    def _fork_freq_ok(self, shift_hz=BAND_SHIFT_HZ):
+        new_hz = (self.omega + 2.0 * math.pi * shift_hz / 1000.0) * 1000.0 / (2.0 * math.pi)
         return new_hz < self.fork_freq_cap_hz
 
     def _init_con_node(self, idx, freq_hz):
@@ -306,10 +337,12 @@ class MorphogeneticSubstrate:
 
         # 4D trajectory and spectral metrics (per-node fits)
         metrics = self._compute_dev_tick_metrics(le)
+        if self.onset_mode == 'ols':
+            shape_ok = (metrics['beta1'] > 0.01) & (metrics['r2'] > 0.80) & (metrics['accel'] > 0.0)
+        else:
+            shape_ok = self.onset_confirmed
         pre_quality = (
-            (metrics['beta1'] > 0.01) &
-            (metrics['r2'] > 0.80) &
-            (metrics['accel'] > 0.0) &
+            shape_ok &
             (metrics['snr'] > 3.0) &
             (metrics['sensory_plv'] > 0.65)
         ).float()
@@ -326,7 +359,7 @@ class MorphogeneticSubstrate:
 
         # Low-Hamming vs stochastic fork ranking
         cand = (alive & (self.refract_ticks == 0) & (self.energy > 1.5)
-                & gate_pass & (self.caste == CASTE_CON) & self._fork_freq_ok())
+                & gate_pass & (self.caste == CASTE_CON) & self._fork_freq_ok(min(self.fork_offsets_hz)))
         cand_idx = torch.where(cand)[0]
 
         n_forks = 0
@@ -340,10 +373,16 @@ class MorphogeneticSubstrate:
             rand_u = torch.rand(len(cand_idx), device=self.device)
             score = (1 - gamma_explore) * torch.exp(-0.5 * edit_dist) + gamma_explore * rand_u
             ranked = cand_idx[torch.argsort(score, descending=True)]
-            free_slots = torch.where(self.alpha <= 0.05)[0]
-            n_forks = min(len(ranked), len(free_slots), 4)
-            for src, tgt in zip(ranked[:n_forks].tolist(), free_slots[:n_forks].tolist()):
-                self._fork_node(src, tgt)
+            free_slots = torch.where(self.alpha <= 0.05)[0].tolist()
+            for src in ranked.tolist():
+                for off in self.fork_offsets_hz:
+                    if n_forks >= self.max_forks_per_tick or not free_slots:
+                        break
+                    src_hz = float(self.omega[src]) * 1000.0 / (2.0 * math.pi)
+                    if src_hz + off >= self.fork_freq_cap_hz:
+                        continue
+                    self._fork_node(src, free_slots.pop(0), shift_hz=off)
+                    n_forks += 1
 
         # Smooth NCA apoptosis. Sensory anchors are immune: they are the grounding of the whole system.
         # Occupied (not just 'alive'): a node halved to alpha<=0.1 leaves 'alive' but must keep dying to alpha<=0.05,
@@ -374,6 +413,42 @@ class MorphogeneticSubstrate:
         if self.telemetry_mode == 'eager_telemetry':
             self._write_telemetry('telemetry_facts.pl', self._last_metrics)
         return metrics, int(gate_pass.sum().item()), n_forks
+
+    def _update_onset(self, e):
+        """Per-node onset detection on the tick-averaged prediction error e [N].
+        Baseline = EWMA mean/variance (cumulative mean at start), updated only on active nodes and frozen while
+        evidence is strong. Detection starts after node_warmup_ticks + onset_baseline_ticks of the node's life."""
+        e = e.detach()
+        active = (self.caste == CASTE_CON) & (self.alpha > 0.1) & (self.node_age >= self.node_warmup_ticks)
+        n = self.onset_n.float()
+        mu = torch.where(self.onset_n == 0, e, self.onset_mu)
+        var = self.onset_var
+        floor = torch.maximum(self.onset_sigma_rel * mu.abs(), torch.full_like(mu, self.onset_sigma_abs))
+        sd = torch.maximum(torch.sqrt(var), floor)
+        z = (e - mu) / sd
+        learning = self.onset_n < self.onset_baseline_ticks
+        if self.onset_mode == 'zgate':
+            flagged = (z > self.onset_z_on) & ~learning
+            run = torch.where(flagged, self.onset_run + 1, torch.zeros_like(self.onset_run))
+            confirmed = run >= self.onset_k
+            freeze = flagged
+            S = self.onset_S
+        else:
+            inc = torch.clamp(z, max=self.onset_z_clip) - self.onset_cusum_k
+            S = torch.where(learning, torch.zeros_like(self.onset_S), torch.clamp(self.onset_S + inc, min=0.0))
+            confirmed = S > self.onset_h
+            freeze = S > 0.5 * self.onset_h
+            run = self.onset_run
+        a = torch.clamp(1.0 / (n + 1.0), min=self.onset_alpha)
+        d = e - mu
+        upd = active & ~freeze
+        self.onset_mu = torch.where(upd, mu + a * d, torch.where(active, mu, self.onset_mu))
+        self.onset_var = torch.where(upd, (1.0 - a) * (var + a * d * d), var)
+        self.onset_n = torch.where(active, self.onset_n + 1, self.onset_n)
+        self.onset_run = torch.where(active, run, torch.zeros_like(self.onset_run))
+        self.onset_S = torch.where(active, S, torch.zeros_like(self.onset_S))
+        self.onset_z = torch.where(active, z, torch.zeros_like(z))
+        self.onset_confirmed = confirmed & active
 
     def _snr(self):
         """Per-node spectral SNR at the node's own carrier. See module note (7)."""
@@ -406,7 +481,8 @@ class MorphogeneticSubstrate:
         ready = fill >= self.min_fit_ticks
         if not bool(ready.any()):
             return {'beta1': zeros, 'r2': zeros, 'accel': zeros, 'snr': zeros,
-                    'sensory_plv': zeros, 'prev': prev, 'conf_trend': zeros}
+                    'sensory_plv': zeros, 'prev': prev, 'conf_trend': zeros,
+                    'onset_z': zeros.clone(), 'onset_confirmed': zeros.clone()}
 
         # Per-node weighted OLS over each node's own valid samples (the last `fill` entries).
         idx = torch.arange(T, dtype=torch.float32, device=self.device).unsqueeze(0)       # [1, T]
@@ -434,6 +510,8 @@ class MorphogeneticSubstrate:
         r2 = torch.where(ready, r2, zeros)
         accel = torch.where(ready, (s2 - s1).squeeze(1), zeros)
 
+        if self.onset_mode != 'ols':
+            self._update_onset(local_error_t)
         snr = self._snr()
 
         # Exogenous sensory PLV; ignore low-amplitude nodes (constant phase would give PLV = 1)
@@ -449,7 +527,8 @@ class MorphogeneticSubstrate:
             sensory_plv = zeros.clone()
 
         return {'beta1': beta1, 'r2': r2, 'accel': accel, 'snr': snr,
-                'sensory_plv': sensory_plv, 'prev': prev, 'conf_trend': zeros.clone()}
+                'sensory_plv': sensory_plv, 'prev': prev, 'conf_trend': zeros.clone(),
+                'onset_z': self.onset_z.clone(), 'onset_confirmed': self.onset_confirmed.float()}
 
     # =====================================================================
     # 4. FORK / KILL / SPECTRAL RANK
@@ -472,17 +551,20 @@ class MorphogeneticSubstrate:
         self.dev_tick_had_spike[idx] = 0.0
         self.dev_tick_spike_ring[idx].zero_()
         self.node_age[idx] = 0
+        self.onset_mu[idx] = 0.0; self.onset_var[idx] = 0.0; self.onset_S[idx] = 0.0; self.onset_z[idx] = 0.0
+        self.onset_n[idx] = 0; self.onset_run[idx] = 0; self.onset_confirmed[idx] = False
         if not keep_alpha:
             self.alpha[idx] = 0.0
         if not keep_caste:
             self.caste[idx] = CASTE_UNALLOCATED
 
-    def _fork_node(self, src, tgt):
+    def _fork_node(self, src, tgt, shift_hz=BAND_SHIFT_HZ):
+        parent_onset = (float(self.onset_mu[src]), float(self.onset_var[src]), int(self.onset_n[src]))
         self._reset_node_state(tgt)
         self.caste[tgt] = self.caste[src]
         self.ports[tgt] = self.ports[src]
         self.alpha[tgt] = 0.6
-        self.omega[tgt] = self.omega[src] + 2.0 * math.pi * BAND_SHIFT_HZ / 1000.0
+        self.omega[tgt] = self.omega[src] + 2.0 * math.pi * shift_hz / 1000.0
         self.thresh[tgt] = self.thresh[src]
         self.b_damp[tgt] = self._damping_rate(self.omega[tgt])   # recompute for the child's own omega
         half = self.energy[src] * 0.5
@@ -500,7 +582,10 @@ class MorphogeneticSubstrate:
         self.phi_basis[tgt] = self.phi_basis[src]
         self.refract_ticks[src] = 5
         self.refract_ticks[tgt] = 5
-        print(f"[FORK] {src} -> {tgt}  (+{BAND_SHIFT_HZ:g} Hz harmonic shift)")
+        if self.onset_inherit_baseline:
+            self.onset_mu[tgt], self.onset_var[tgt] = parent_onset[0], parent_onset[1]
+            self.onset_n[tgt] = max(parent_onset[2], self.onset_baseline_ticks)
+        print(f"[FORK] {src} -> {tgt}  (+{shift_hz:g} Hz harmonic shift)")
 
     def _kill_node(self, idx):
         self.W[idx, :].zero_()
@@ -567,6 +652,14 @@ class MorphogeneticSubstrate:
                 f"{float(m['sensory_plv'][i]):.6f}, {float(m['prev'][i]):.6f}, "
                 f"{float(m['conf_trend'][i]):.6f})).\n"
             )
+        if self.onset_mode != 'ols' and 'onset_z' in m:
+            lines.append(f"onset_mode({self.onset_mode}).\n")
+            for i in range(self.N):
+                if int(self.caste[i]) != CASTE_CON:
+                    continue
+                z = float(m['onset_z'][i])
+                status = 'confirmed' if float(m['onset_confirmed'][i]) > 0 else ('onset' if z > self.onset_z_on else 'none')
+                lines.append(f"onset_report({i}, {status}, {z:.6f}).\n")
         for i in torch.where(self.sensory_mask)[0].tolist():
             lines.append(f"sensory_anchor({i}).\n")
         rows, cols = torch.where(self.W.detach().cpu() != 0)

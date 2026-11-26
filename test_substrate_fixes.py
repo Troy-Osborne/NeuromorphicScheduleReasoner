@@ -194,25 +194,72 @@ def test_energy_is_capped():
     for _ in range(120): s.step_metabolism_and_rewrites(torch.zeros(s.N), reward_rebate=0.5)
     assert float(s.energy.max()) <= s.energy_cap + 1e-6
 
+def _shift_run(mode, ticks_after=15, **kw):
+    """45 Hz for 35 dev ticks then 54 Hz. Returns per-node-class detection facts."""
+    torch.manual_seed(0)
+    s = MorphogeneticSubstrate(dict(CFG, onset_mode=mode, **kw)); s.instantiate_macro_clones(3, 8)
+    hz0 = s.omega * 1000.0 / (2 * math.pi); con0 = (s.caste == CASTE_CON).clone()
+    t45 = con0 & ((hz0 - 45).abs() < 0.5); other = con0 & ~t45
+    r = dict(before=0, first45=None, other=0, first54=None)
+    for t in range(35 + ticks_after):
+        f = 45.0 if t < 35 else 54.0
+        for k in range(100): s.step_oscillators(0.85 * math.sin(2 * math.pi * f * (t * 100 + k) * s.dt))
+        s.step_metabolism_and_rewrites(s._err_accum / max(1, s._err_count), reward_rebate=0.5)
+        s._err_accum.zero_(); s._err_count = 0
+        c = s.onset_confirmed
+        if t < 35: r['before'] += int(c.sum())
+        else:
+            r['other'] += int((c & other).sum())
+            if r['first45'] is None and bool((c & t45).any()): r['first45'] = t - 35 + 1
+        hz = s.omega * 1000.0 / (2 * math.pi)
+        if t >= 35 and r['first54'] is None and bool(((s.caste == CASTE_CON) & ((hz - 54).abs() < 0.5)).any()): r['first54'] = t - 35 + 1
+    r['sub'] = s
+    return r
+
+def test_onset_modes_quiet_on_stationary_input():
+    for mode in ('zgate', 'cusum'):
+        torch.manual_seed(0); s = MorphogeneticSubstrate(dict(CFG, onset_mode=mode)); s.instantiate_macro_clones(3, 8); total = 0
+        for t in range(40):
+            for k in range(100): s.step_oscillators(0.85 * math.sin(2 * math.pi * 45.0 * (t * 100 + k) * s.dt))
+            s.step_metabolism_and_rewrites(s._err_accum / max(1, s._err_count), reward_rebate=0.5)
+            s._err_accum.zero_(); s._err_count = 0; total += int(s.onset_confirmed.sum())
+        assert total == 0, f"{mode}: {total} confirmations on stationary input"
+
+def test_onset_modes_confirm_shift_only_where_prediction_failed():
+    """Only nodes tuned to the old frequency see their prediction fail; detuned nodes see no change."""
+    for mode, limit in (('zgate', 8), ('cusum', 8)):
+        r = _shift_run(mode)
+        assert r['before'] == 0, f"{mode}: confirmations before the shift"
+        assert r['first45'] is not None and r['first45'] <= limit, f"{mode}: 45 Hz nodes confirmed after {r['first45']} ticks"
+        assert r['other'] == 0, f"{mode}: detuned nodes confirmed ({r['other']})"
+        assert r['first54'] is None, f"{mode}: default +3 Hz forks are not expected to reach 54 Hz this fast"   # characterization of the known gap
+
+def test_fork_fan_reaches_new_frequency_within_a_second():
+    r = _shift_run('zgate', fork_offsets_hz=(3.0, 6.0, 9.0))
+    assert r['first54'] is not None and r['first54'] <= 10, f"fan did not produce a 54 Hz node in time ({r['first54']})"
+
+def test_onset_blip_versus_step_unit():
+    def run(mode, series):
+        s = MorphogeneticSubstrate(dict(CFG, onset_mode=mode)); s.instantiate_macro_clones(3, 8)
+        s.node_age[:] = s.node_warmup_ticks; out = []
+        for e in series:
+            s._update_onset(torch.full((s.N,), float(e))); out.append(bool(s.onset_confirmed[1]))
+        return out
+    base = [1.0 + 0.01 * math.sin(i) for i in range(40)]
+    step = base + [1.8 + 0.01 * math.sin(i) for i in range(20)]
+    for mode, short, long_ in (('zgate', 5, 8), ('cusum', 2, 8)):
+        blip_s = base + [1.8] * short + base[:20]; blip_l = base + [1.8] * long_ + base[:20]
+        assert not any(run(mode, blip_s)), f"{mode}: a {short}-tick blip must not confirm"
+        assert any(run(mode, blip_l)), f"{mode}: an {long_}-tick event should confirm"
+        assert any(run(mode, step)), f"{mode}: a sustained step must confirm"
+
+def test_onset_telemetry_is_emitted_and_prolog_safe():
+    import tempfile, os
+    r = _shift_run('zgate', ticks_after=10); s = r['sub']
+    path = os.path.join(tempfile.mkdtemp(), "t.pl"); s.export_telemetry_to_prolog(path, force=True); txt = open(path).read()
+    assert "onset_mode(zgate)." in txt and "onset_report(" in txt and "confirmed" in txt
+    assert "traj_report(" in txt and "equilibrium_report(" in txt, "existing telemetry terms must be unchanged"
+
 if __name__ == "__main__":
-    tests = [test_equilibrium_undefined_without_patterns,
-             test_equilibrium_finite_when_patterns_solved,
-             test_step1_carrier_predictor_criteria,
-             test_input_routing_anchors_isolates_nonanchors,
-             test_damped_modes_do_not_self_oscillate,
-             test_fork_recomputes_damping_and_respects_octave_cap,
-             test_damping_selectivity_across_3hz_comb,
-             test_unallocated_and_police_nodes_stay_inert_under_noise,
-             test_fork_does_not_blind_other_nodes,
-             test_anchors_survive_starvation,
-             test_smoke_rejects_silent_substrate,
-             test_snr_modes,
-             test_anchor_layouts,
-             test_energy_is_capped]
-    failed = 0
-    for t in tests:
-        try:
-            t(); print(f"PASS {t.__name__}")
-        except AssertionError as e:
-            failed += 1; print(f"FAIL {t.__name__}: {e}")
-    print("ALL PASSED" if not failed else f"{failed} FAILED")
+    import sys, testkit
+    sys.exit(testkit.run(testkit.discover(globals())))

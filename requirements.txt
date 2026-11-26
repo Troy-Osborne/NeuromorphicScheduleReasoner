@@ -1,0 +1,2 @@
+# Python 3.9+; SWI-Prolog 9.x must be installed separately and on PATH (swipl)
+torch>=2.0
