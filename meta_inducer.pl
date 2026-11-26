@@ -26,6 +26,7 @@ ingest_telemetry(TelemetryFile) :-
     retractall(auditor:onset_report(_, _, _)),
     retractall(auditor:causal_edge(_, _)),
     retractall(auditor:sensory_anchor(_)),
+    retractall(auditor:axonal_delay(_, _)),
     setup_call_cleanup(open(TelemetryFile, read, Stream), read_telemetry_terms(Stream), close(Stream)),
     format("[INDUCER] Ingested runtime telemetry from '~w'.~n", [TelemetryFile]).
 
@@ -46,6 +47,9 @@ assert_telemetry_term(onset_mode(Mode)) :-
 assert_telemetry_term(onset_report(Target, Status, Z)) :-
     memberchk(Status, [confirmed, onset, none]), number(Z),
     assertz(auditor:onset_report(Target, Status, Z)).
+assert_telemetry_term(axonal_delay(Node, Ms)) :-
+    integer(Node), integer(Ms), Ms >= 0,
+    assertz(auditor:axonal_delay(Node, Ms)).
 assert_telemetry_term(active_band_report(Target, Hz, Prev, Trend)) :-
     number(Hz), number(Prev), number(Trend),
     assertz(active_band_report(Target, Hz, Prev, Trend)).
@@ -114,10 +118,14 @@ mint_leased_macro(Target, Path, MacroID) :-
 %% target's trajectory. Built-ins require an explicit observed frequency report
 %% within their declared band; no such evidence means decay, never global renewal.
 lease_renewal_evidence(MacroID, Prev, Trend) :-
-    atomic_list_concat([emergent_motif_, Target], MacroID),
+    atom(MacroID),
+    atom_concat(emergent_motif_, TargetAtom, MacroID),
+    atom_number(TargetAtom, Target),
     traj_report(Target, traj(_, _, _, _, _, Prev, Trend)),
     Prev >= 0.15, !.
 lease_renewal_evidence(MacroID, Prev, Trend) :-
+    atom(MacroID),
+    \+ atom_concat(emergent_motif_, _, MacroID),
     blackbox(MacroID, _, guarantees(Guarantees), _),
     member(band_hz(Low, High), Guarantees),
     active_band_report(_, Hz, Prev, Trend),

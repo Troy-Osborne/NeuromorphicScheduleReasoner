@@ -3,6 +3,7 @@
 :- use_module(meta_inducer).
 :- use_module(auditor).
 :- use_module(morpho_kernel).
+:- use_module(transpiler).
 
 fixture('telemetry_fixture.pl').
 
@@ -60,6 +61,19 @@ test(builtin_macro_without_band_activity_decays) :-
          morpho_kernel:blackbox(bandpass_45hz, _, _, lifecycle(lease(vitality(V), _, _))),
          assertion(V < 0.95)),
         true).
+
+test(axonal_delay_telemetry_is_ingested_and_typed) :-
+    tmp_file(tel, Tmp),
+    setup_call_cleanup(open(Tmp, write, O),
+        (write(O, 'axonal_delay(3, 6).\naxonal_delay(4, 0).\naxonal_delay(bad, x).\naxonal_delay(5, -2).\n'), close(O)),
+        (catch(close(O), _, true))),
+    once(ingest_telemetry(Tmp)),
+    auditor:axonal_delay(3, 6), auditor:axonal_delay(4, 0),
+    \+ auditor:axonal_delay(bad, _), \+ auditor:axonal_delay(5, _).
+
+test(axonal_delay_facts_do_not_survive_reingest) :-
+    fixture(F), once(ingest_telemetry(F)),
+    \+ auditor:axonal_delay(_, _).
 
 test(transpiler_emits_v25_runtime_defaults) :-
     tmp_file(py, Tmp),

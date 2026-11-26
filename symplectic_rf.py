@@ -27,6 +27,14 @@ Design notes / spec deltas
       tick-averaged prediction error against a baseline that freezes under strong evidence; they replace the
       shape conjunct (beta1, r2, accel) of the 4D gate. Detection telemetry: onset_mode/1, onset_report/3.
       A detector cannot separate a blip from a step before its own delay: K / h encode the longest blip to reject.
+  (10) Axonal delays (per source). Each node owns one axon: node_delay[j] (integer ms = ticks, dt = 1 ms) is applied to
+      the spikes j sends. spike_ring[N, L] with L = max_axonal_delay_ms + 1 holds the last L ticks of spike_f per source;
+      the current synaptic input is (W*G) @ delivered, where delivered[j] = spike_ring[j, head - node_delay[j]].
+      Default max_axonal_delay_ms = 0 gives L = 1 and delay 0, which is bit-identical to instantaneous propagation.
+      Config 'axonal_delay_init': 'zero' (default, no RNG consumed) or 'uniform' (fixed random per-source delay in
+      [0, max], the control for polychronous motifs). A DUP fork inherits the parent's delay, mutated by a uniform
+      integer in [-delay_mutation_ms, +delay_mutation_ms] and clamped to [0, max]. Kill and fork clear the ring row.
+      Eligibility / STDP still use undelayed spike coincidence (learning timing is a separate, open decision).
 """
 import torch
 import math
@@ -99,6 +107,12 @@ class MorphogeneticSubstrate:
         self.energy_cap = float(config.get('energy_cap', 50.0))
         self.node_warmup_ticks = int(config.get('node_warmup_ticks', 10))
         self.min_fit_ticks = 4
+        self.max_axonal_delay_ms = int(config.get('max_axonal_delay_ms', 0))
+        assert self.max_axonal_delay_ms >= 0, "max_axonal_delay_ms must be >= 0"
+        self.axonal_delay_init = str(config.get('axonal_delay_init', 'zero'))
+        assert self.axonal_delay_init in ('zero', 'uniform')
+        self.delay_mutation_ms = int(config.get('delay_mutation_ms', 0))
+        assert self.delay_mutation_ms >= 0, "delay_mutation_ms must be >= 0"
 
         self.dt = 1e-3
         self.steps_per_dev_tick = 100
@@ -123,6 +137,14 @@ class MorphogeneticSubstrate:
         self.W    = torch.zeros((n, n), dtype=torch.float32, device=self.device)
         self.G    = torch.zeros((n, n), dtype=torch.float32, device=self.device)
         self.elig = torch.zeros((n, n), dtype=torch.float32, device=self.device)
+
+        # --- Axonal delays (per source node; see module note 10) ---
+        self.delay_len = self.max_axonal_delay_ms + 1
+        self.node_delay = torch.zeros(n, dtype=torch.int64, device=self.device)
+        self.spike_ring = torch.zeros((n, self.delay_len), dtype=torch.float32, device=self.device)
+        self.ring_head = 0
+        self._ring_rows = torch.arange(n, device=self.device)
+        self.delivered_spikes = torch.zeros(n, dtype=torch.float32, device=self.device)
 
         # --- Metabolism ---
         self.energy        = torch.zeros(n, dtype=torch.float32, device=self.device)
@@ -200,6 +222,10 @@ class MorphogeneticSubstrate:
                     self.W[i, j] = 0.05 * float(torch.randn(1).item())
                     self.G[i, j] = 0.5
 
+        if self.axonal_delay_init == 'uniform' and self.delay_len > 1:
+            for i in con_idx:
+                self.node_delay[i] = int(torch.randint(0, self.delay_len, (1,)).item())
+
         print(f"[SUBSTRATE] Instantiated {total} nodes: "
               f"{(self.caste==CASTE_CON).sum().item()} CON, "
               f"{(self.caste==CASTE_POLICE).sum().item()} POLICE")
@@ -254,7 +280,12 @@ class MorphogeneticSubstrate:
         spikes = (self.y >= self.thresh) & alive
         spike_f = spikes.float() * self.alpha
 
-        I_syn = (self.W * self.G) @ spike_f
+        # Axonal delay line: write this tick's spikes, read each source's spikes from node_delay ticks ago.
+        self.spike_ring[:, self.ring_head] = spike_f
+        read_idx = torch.remainder(self.ring_head - self.node_delay, self.delay_len)
+        delivered = self.spike_ring[self._ring_rows, read_idx]
+        self.delivered_spikes = delivered
+        I_syn = (self.W * self.G) @ delivered
         route = (self.sensory_mask.float() if self.input_routing == 'anchors'
                  else torch.ones_like(self.x))
         if torch.is_tensor(ext_current):
@@ -317,6 +348,7 @@ class MorphogeneticSubstrate:
         self.phase_history[:, -1] = phase
 
         self.dev_tick_had_spike = torch.maximum(self.dev_tick_had_spike, spikes.float())
+        self.ring_head = (self.ring_head + 1) % self.delay_len
         self.tick_count += 1
         return spikes
 
@@ -547,6 +579,7 @@ class MorphogeneticSubstrate:
         self._err_accum[idx] = 0.0
         self.elig[idx, :].zero_()
         self.elig[:, idx].zero_()
+        self.spike_ring[idx].zero_()
         self.conf_ewma[idx] = 0.0
         self.dev_tick_had_spike[idx] = 0.0
         self.dev_tick_spike_ring[idx].zero_()
@@ -579,6 +612,7 @@ class MorphogeneticSubstrate:
         self.G[:, tgt] = self.G[:, src]
         self.W[tgt, tgt] = 0.0
         self.G[tgt, tgt] = 0.0
+        self.node_delay[tgt] = self._mutate_delay(int(self.node_delay[src]))
         self.phi_basis[tgt] = self.phi_basis[src]
         self.refract_ticks[src] = 5
         self.refract_ticks[tgt] = 5
@@ -586,6 +620,12 @@ class MorphogeneticSubstrate:
             self.onset_mu[tgt], self.onset_var[tgt] = parent_onset[0], parent_onset[1]
             self.onset_n[tgt] = max(parent_onset[2], self.onset_baseline_ticks)
         print(f"[FORK] {src} -> {tgt}  (+{shift_hz:g} Hz harmonic shift)")
+
+    def _mutate_delay(self, d):
+        """Child axonal delay: inherited value plus a bounded uniform integer mutation, clamped to [0, max]."""
+        if self.delay_mutation_ms > 0:
+            d += int(torch.randint(-self.delay_mutation_ms, self.delay_mutation_ms + 1, (1,)).item())
+        return min(max(d, 0), self.max_axonal_delay_ms)
 
     def _kill_node(self, idx):
         self.W[idx, :].zero_()
@@ -598,6 +638,7 @@ class MorphogeneticSubstrate:
         self._reset_node_state(idx)
         self.caste[idx] = CASTE_ERA
         self.ports[idx] = -1
+        self.node_delay[idx] = 0
 
     def _effective_spectral_rank(self):
         alive = self.alpha > 0.1
@@ -660,6 +701,12 @@ class MorphogeneticSubstrate:
                 z = float(m['onset_z'][i])
                 status = 'confirmed' if float(m['onset_confirmed'][i]) > 0 else ('onset' if z > self.onset_z_on else 'none')
                 lines.append(f"onset_report({i}, {status}, {z:.6f}).\n")
+        # Axonal delays are emitted only when the delay line is enabled, so default telemetry is unchanged.
+        if self.delay_len > 1:
+            for i in range(self.N):
+                if int(self.caste[i]) in (CASTE_UNALLOCATED, CASTE_ERA):
+                    continue
+                lines.append(f"axonal_delay({i}, {int(self.node_delay[i])}).\n")
         for i in torch.where(self.sensory_mask)[0].tolist():
             lines.append(f"sensory_anchor({i}).\n")
         rows, cols = torch.where(self.W.detach().cpu() != 0)

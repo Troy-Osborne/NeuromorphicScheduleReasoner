@@ -32,10 +32,7 @@ Emergent motifs renew only from their own target's trajectory. Built-in contract
 `active_band_report/4` inside their declared band; the current PyTorch exporter does not yet emit that fact, so
 built-ins safely decay instead of receiving global renewal from unrelated nodes.
 
-**Still blocking `benchmark_maze.py`: axonal delays are not implemented yet.** The current oscillator substrate
-still has instantaneous synaptic propagation; this change does not add a ring buffer, fork-mutated delay, or
-polychronous coincidence support. The next single gate is to add and test a source-spike delay ring buffer with
-fork inheritance/mutation, then confirm matched-vs-control coincidence behavior before building the maze task.
+**Axonal-delay gate (synthetic motifs): passed.** Each source has a delay (`node_delay`, in ms) applied through a per-source spike ring buffer (`max_axonal_delay_ms`, default 0 = instantaneous, bit-identical to before). Forks inherit the parent's delay with bounded mutation (`delay_mutation_ms`); fork and kill clear in-flight spikes. `test_axonal_delay.py` checks exact delivery latency, that a motif whose delays compensate its lag coincides at the target on every repetition while uncompensated and random fixed-delay controls do not, and that zero delays leave dynamics unchanged. Limits: STDP/eligibility still uses undelayed coincidence; delays are exported as `axonal_delay/2` telemetry only when enabled and ingested by Prolog, but no auditor rule uses them yet; and no maze task exists yet, so `benchmark_maze.py` is not started.
 
 Other unproven areas include robust held-out/noisy task generalization, task-driven selection/pruning, empirical
 black-box contracts, and real phase-scrambled shadow-twin evidence.

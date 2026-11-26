@@ -18,6 +18,7 @@
 :- dynamic onset_report/3.
 :- dynamic causal_edge/2.
 :- dynamic sensory_anchor/1.
+:- dynamic axonal_delay/2.   % Node (source axon), delay in ms; telemetry only, not yet gating.
 :- dynamic payoff_ledger/4.
 :- dynamic planner_bias/1.
 
