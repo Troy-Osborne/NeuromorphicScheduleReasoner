@@ -10,6 +10,7 @@ Gate criteria (from README, Gate A follow-up):
 """
 import math
 import torch
+from pathlib import Path
 from symplectic_rf import MorphogeneticSubstrate, CASTE_CON
 
 BASE = dict(max_nodes=256, phasor_dim=4096, seed_nodes=24, resonant_band_hz=(42, 48),
@@ -198,22 +199,26 @@ def test_telemetry_emits_delays_only_when_enabled():
 
 def test_telemetry_round_trips_through_prolog():
     """The exported delays must be readable and typed by the Prolog ingester (skipped if swipl is absent)."""
-    import shutil, subprocess, os
+    import shutil, subprocess, os, re, tempfile
     swipl = shutil.which("swipl")
     if swipl is None:
         print("(swipl not found: round-trip skipped)")
         return
     s = build(max_axonal_delay_ms=10, axonal_delay_init='uniform')
-    _, path = _export_text(s)
-    here = os.path.dirname(os.path.abspath(__file__))
-    goal = ("meta_inducer:ingest_telemetry('%s'), "
-            "forall(auditor:axonal_delay(I, D), format('~w ~w~n', [I, D])), halt." % path)
-    out = subprocess.run([swipl, "-q", "-g", goal, "-t", "halt", "meta_inducer.pl"],
-                         cwd=here, capture_output=True, text=True, timeout=120)
-    import re
-    got = {int(a): int(b) for a, b in re.findall(r'^(\d+) (\d+)$', out.stdout, flags=re.M)}  # skips [INDUCER] logs
-    want = {i: int(s.node_delay[i]) for i in range(s.N) if int(s.caste[i]) not in (0, 3)}
-    assert got == want, f"Prolog ingested {len(got)} delays, expected {len(want)}: {out.stderr[-300:]}"
+    with tempfile.TemporaryDirectory() as temp_dir:
+        path = str(Path(temp_dir) / "t.pl")
+        s.export_telemetry_to_prolog(path, force=True)
+        safe_path = Path(path).as_posix().replace("'", "''")
+        goal = ("meta_inducer:ingest_telemetry('%s'), "
+                "forall(auditor:axonal_delay(I, D), format('~w ~w~n', [I, D])), halt." % safe_path)
+        here = Path(__file__).resolve().parent
+        module_file = here / "meta_inducer.pl"
+        out = subprocess.run([swipl, "-q", "-s", str(module_file), "-g", goal, "-t", "halt"],
+                             cwd=str(here), capture_output=True, text=True, timeout=120)
+        assert out.returncode == 0, f"SWI-Prolog failed ({out.returncode}): {out.stderr[-1000:]}"
+        got = {int(a): int(b) for a, b in re.findall(r'^([0-9]+) ([0-9]+)$', out.stdout, flags=re.M)}
+        want = {i: int(s.node_delay[i]) for i in range(s.N) if int(s.caste[i]) not in (0, 3)}
+        assert got == want, f"Prolog ingested {len(got)} delays, expected {len(want)}: {out.stderr[-300:]}"
 
 
 if __name__ == "__main__":
