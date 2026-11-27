@@ -41,8 +41,9 @@ def make_signals(n_trials: int, snr_db: float, window_ms: int, gen: torch.Genera
     freqs = torch.tensor(CLASSES_HZ, dtype=torch.float32)[labels]
     phases = 2 * math.pi * torch.rand(n_trials, generator=gen)
     tone = torch.sin(2 * math.pi * freqs[:, None] * t[None, :] + phases[:, None])
-    # unit-power tone; noise power set from SNR
-    noise_std = 10 ** (-snr_db / 20.0)
+    # Expected noise power relative to actual finite-window tone power.
+    # Realised noise power varies per Gaussian draw.
+    noise_std = tone.square().mean(dim=1, keepdim=True).sqrt() * 10 ** (-snr_db / 20.0)
     noise = noise_std * torch.randn(n_trials, window_ms, generator=gen)
     return tone + noise, labels
 
@@ -99,6 +100,7 @@ def run(seed: int, n_trials: int) -> list[dict[str, Any]]:
             lo, hi = wilson(k, n_trials)
             records.append({
                 "record_type": "tempo_reference_baseline",
+                "protocol": "tempo_power_calibrated_v2",
                 "seed": int(seed),
                 "window_ms": int(window_ms),
                 "snr_db": float(snr_db),
@@ -115,13 +117,13 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--trials", type=int, default=400)
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-    p.add_argument("--output", type=Path, default=Path("experiments/results/tempo_baselines.jsonl"))
+    p.add_argument("--output", type=Path, default=Path("experiments/results/tempo_baselines_v2.jsonl"))
     args = p.parse_args(argv)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, Any]] = []
     for seed in args.seeds:
         records.extend(run(seed, args.trials))
-    with args.output.open("w", encoding="utf-8") as out:
+    with args.output.open("x", encoding="utf-8") as out:
         for rec in records:
             out.write(json.dumps(rec, sort_keys=True) + "\n")
     print(f"{'window':>7} {'snr_db':>7} {'goertzel':>9} {'resonator':>10}   (accuracy, mean over seeds)")

@@ -63,4 +63,28 @@ test(rejects_overlapping_member_ids) :-
     compose_components(Left, Right, [], none, invalid(Errors)),
     memberchk(overlapping_members([b]), Errors).
 
+test(rejects_external_source) :-
+    C = subnetwork(bad, 1, [a], [edge(outside, a)], [], [], [], [], candidate),
+    validate_component(C, invalid(Errors)),
+    memberchk(malformed_internal_edge(edge(outside, a)), Errors).
+test(rejects_unsorted_overlap) :-
+    L = subnetwork(left, 1, [z,a], [], [], [], [], [], candidate),
+    R = subnetwork(right, 1, [a,b], [], [], [], [], [], candidate),
+    compose_components(L,R,[],none,invalid(Errors)),
+    memberchk(overlapping_members([a]), Errors).
+test(rejects_nonground_component_without_binding) :-
+    C = subnetwork(bad, 1, [X], [], [], [], [], [], candidate),
+    validate_component(C, invalid(_)), var(X).
+test(rejects_improper_members) :-
+    validate_component(subnetwork(bad,1,[a|b],[],[],[],[],[],candidate),invalid(_)).
+test(rejects_duplicate_component_id) :-
+    L = subnetwork(same,1,[a],[],[],[],[],[],candidate),
+    R = subnetwork(same,2,[b],[],[],[],[],[],candidate),
+    compose_components(L,R,[],none,invalid(Errors)),
+    memberchk(duplicate_component_id(same),Errors).
+test(rejects_unbound_connection_without_binding) :-
+    component_left(L), component_right(R),
+    compose_components(L,R,[connect(X,input)],none,invalid(Errors)),
+    var(X), memberchk(malformed_connections,Errors).
+
 :- end_tests(subnetwork_contracts).

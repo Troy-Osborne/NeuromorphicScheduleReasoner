@@ -26,10 +26,14 @@ coercions are rejected rather than guessed.
 */
 
 :- use_module(library(lists)).
+:- use_module(library(ordsets)).
 
 validate_component(Component, Result) :-
-    (   Component = subnetwork(_, _, Members, Edges, Ports, Assumptions,
-                               Guarantees, Evidence, Status)
+    (   ground(Component),
+        Component = subnetwork(Id, Version, Members, Edges, Ports, Assumptions,
+                               Guarantees, Evidence, Status),
+        atomic(Id), integer(Version), Version >= 0,
+        maplist(is_list, [Members, Edges, Ports, Assumptions, Guarantees, Evidence])
     ->  findall(Error, component_error(Members, Edges, Ports, Assumptions,
                                       Guarantees, Evidence, Status, Error), Errors),
         (   Errors = []
@@ -42,7 +46,7 @@ validate_component(Component, Result) :-
 component_error(Members, _, _, _, _, _, _, empty_members) :- Members = [].
 component_error(Members, _, _, _, _, _, _, duplicate_members) :-
     has_duplicates(Members).
-component_error(_, Edges, _, _, _, _, _, malformed_internal_edge(Edge)) :-
+component_error(Members, Edges, _, _, _, _, _, malformed_internal_edge(Edge)) :-
     member(Edge, Edges),
     (   Edge = edge(Source, Target)
     ->  (   memberchk(Source, Members), memberchk(Target, Members)
@@ -103,19 +107,24 @@ composition_error(_, _, _, _, invalid(Errors), invalid_right_component(Errors)).
 composition_error(Left, Right, _, ok, ok, overlapping_members(Overlap)) :-
     Left = subnetwork(_, _, LeftMembers, _, _, _, _, _, _),
     Right = subnetwork(_, _, RightMembers, _, _, _, _, _, _),
-    ord_intersection(LeftMembers, RightMembers, Overlap),
+    list_to_ord_set(LeftMembers, LeftSet),
+    list_to_ord_set(RightMembers, RightSet),
+    ord_intersection(LeftSet, RightSet, Overlap),
     Overlap \= [].
+composition_error(Left, Right, _, ok, ok, duplicate_component_id(Id)) :-
+    Left = subnetwork(Id, _, _, _, _, _, _, _, _),
+    Right = subnetwork(Id, _, _, _, _, _, _, _, _).
 composition_error(_, _, Connections, ok, ok, malformed_connections) :-
-    \+ is_list(Connections).
+    \+ (ground(Connections), is_list(Connections)).
 composition_error(_, _, Connections, ok, ok, duplicate_connection_port) :-
-    is_list(Connections),
+    ground(Connections), is_list(Connections),
     findall(Side-Name,
         ( member(connect(OutName, InName), Connections),
           (Side = left, Name = OutName ; Side = right, Name = InName)
         ), Used),
     has_duplicates(Used).
 composition_error(Left, Right, Connections, ok, ok, invalid_connection(Link)) :-
-    is_list(Connections),
+    ground(Connections), is_list(Connections),
     member(Link, Connections),
     \+ valid_connection(Left, Right, Link).
 

@@ -128,7 +128,7 @@ def run(seed: int, snr_db: float, window_ms: int, n_train: int, n_test: int, epo
         model = DampedOscillatorNet(n_osc=n_osc, nonlinear=nonlinear)
         res = train_and_test(model, x_tr, y_tr, x_te, y_te, epochs, best_lr)
         out.append({
-            "record_type": "specialist_gate", "seed": int(seed), "snr_db": float(snr_db),
+            "record_type": "specialist_gate", "signal_protocol": "tempo_power_calibrated_v2", "seed": int(seed), "snr_db": float(snr_db),
             "window_ms": int(window_ms), "model": name, "n_osc": n_osc, "epochs": epochs,
             "lr_grid": list(lr_grid), "selected_lr": best_lr,
             "validation_accuracy_by_lr": {str(k): v for k, v in val_scores.items()},
@@ -147,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--epochs", type=int, default=150)
     p.add_argument("--lr-grid", type=float, nargs="+", default=[3e-3, 1e-2])
     p.add_argument("--n-osc", type=int, default=64)
-    p.add_argument("--output", type=Path, default=Path("experiments/results/specialist_gate.jsonl"))
+    p.add_argument("--output", type=Path, default=Path("experiments/results/specialist_gate_v2.jsonl"))
     args = p.parse_args(argv)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, Any]] = []
@@ -156,7 +156,7 @@ def main(argv: list[str] | None = None) -> int:
         records.extend(recs)
         line = " ".join(f"{r['model']}={r['test_accuracy']:.3f}(train {r['train_accuracy']:.2f})" for r in recs)
         print(f"seed={seed} snr={args.snr:+.0f}dB {line}", flush=True)
-    with args.output.open("w", encoding="utf-8") as out:
+    with args.output.open("x", encoding="utf-8") as out:
         for rec in records:
             out.write(json.dumps(rec, sort_keys=True) + "\n")
     osc = [r["test_accuracy"] for r in records if r["model"] == "trained_oscillator"]

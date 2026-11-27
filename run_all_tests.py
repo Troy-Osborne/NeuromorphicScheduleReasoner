@@ -30,6 +30,7 @@ def main(argv: list[str]) -> int:
         ("filter characterization", "test_step2_filter.py"),
         ("onset detector tests", "test_onset_detectors.py"),
         ("frequency task tests", "test_frequency_shift_task.py"),
+        ("experimental integrity tests", "tests/test_experimental_integrity.py"),
         ("axonal delay tests", "test_axonal_delay.py"),
     ):
         results[label] = run(label, [py, file_name])

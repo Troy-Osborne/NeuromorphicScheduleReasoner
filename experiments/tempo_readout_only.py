@@ -39,7 +39,7 @@ if str(ROOT) not in sys.path:
 
 import test_substrate_fixes as T
 from symplectic_rf import MorphogeneticSubstrate, CASTE_CON
-from experiments.frequency_shift_task import _reset_probe_state
+from experiments.trial_state import independent_probe
 from experiments.tempo_reference_baselines import (
     CLASSES_HZ, FS_HZ, goertzel_scores, resonator_scores, make_signals, wilson,
 )
@@ -97,13 +97,13 @@ def respond(substrate: MorphogeneticSubstrate, signals: torch.Tensor):
     live = (substrate.caste == CASTE_CON) & (substrate.alpha > 0.1)
     masks = [live & ((hz - f).abs() <= POOL_HALF_WIDTH_HZ) for f in CLASSES_HZ]
     for i in range(n):
-        _reset_probe_state(substrate)
+        trial = independent_probe(substrate)
         acc = torch.zeros(substrate.N)
         traj = torch.zeros(T_len, substrate.N)
         for t in range(T_len):
-            substrate.step_oscillators(DRIVE_AMPLITUDE_RUN * float(signals[i, t]))
-            acc += substrate.x.square() + substrate.y.square()
-            traj[t] = substrate.x
+            trial.step_oscillators(DRIVE_AMPLITUDE_RUN * float(signals[i, t]))
+            acc += trial.x.square() + trial.y.square()
+            traj[t] = trial.x
         rms = torch.sqrt(acc / T_len)
         node[i] = rms
         c = cos_b.T @ traj          # [4, N]
@@ -166,7 +166,7 @@ def evaluate(seed: int, snr_db: float, substrate: MorphogeneticSubstrate, reserv
     node_te, pool_te, quad_te = respond(substrate, x_te)
 
     results = []
-    majority = int(torch.bincount(y_te, minlength=len(CLASSES_HZ)).argmax())
+    majority = int(torch.bincount(y_tr, minlength=len(CLASSES_HZ)).argmax())
     majority_acc = float((y_te == majority).float().mean())
 
     def record(method: str, pred: torch.Tensor, extra: dict[str, Any] | None = None) -> None:
@@ -174,6 +174,7 @@ def evaluate(seed: int, snr_db: float, substrate: MorphogeneticSubstrate, reserv
         lo, hi = wilson(k, N_TEST)
         rec = {
             "record_type": "tempo_readout_only",
+            "protocol": "tempo_power_calibrated_independent_v2",
             "seed": int(seed), "snr_db": float(snr_db), "window_ms": int(signals_window),
             "method": method, "reservoir": reservoir, "trials": N_TEST, "correct": k, "accuracy": k / N_TEST,
             "wilson95": [lo, hi],
@@ -202,7 +203,7 @@ def evaluate(seed: int, snr_db: float, substrate: MorphogeneticSubstrate, reserv
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
-    p.add_argument("--output", type=Path, default=Path("experiments/results/tempo_readout_only.jsonl"))
+    p.add_argument("--output", type=Path, default=Path("experiments/results/tempo_readout_only_v2.jsonl"))
     p.add_argument("--drive-amplitude", type=float, default=DRIVE_AMPLITUDE,
                    help="drive scale into the substrate; 0.85 saturates, weaker keeps frequency selectivity")
     p.add_argument("--window-ms", type=int, default=100, help="signal and readout window length in ms")
@@ -227,7 +228,7 @@ def main(argv: list[str] | None = None) -> int:
             records.extend(recs)
             summary = " ".join(f"{r['method']}={r['accuracy']:.3f}" for r in recs)
             print(f"seed={seed} snr={snr:+.0f}dB {summary}", flush=True)
-    with args.output.open("w", encoding="utf-8") as out:
+    with args.output.open("x", encoding="utf-8") as out:
         for rec in records:
             out.write(json.dumps(rec, sort_keys=True) + "\n")
     print(f"Wrote {args.output}")

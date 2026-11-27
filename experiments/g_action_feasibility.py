@@ -45,9 +45,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import test_substrate_fixes as T
+from experiments.trial_state import independent_probe
 from symplectic_rf import CASTE_CON, MorphogeneticSubstrate
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 PRE_HZ = 45.0
 POST_HZ = 54.0
 DRIVE_AMPLITUDE = 0.85
@@ -156,22 +157,6 @@ def _carrier_inventory(
     }
 
 
-def _reset_probe_state(substrate: MorphogeneticSubstrate) -> None:
-    """Reset transient state between probes, preserving learned topology."""
-    substrate.x.zero_()
-    substrate.y.zero_()
-    substrate.demod_c.zero_()
-    substrate.demod_s.zero_()
-    substrate.ref_phase.zero_()
-    substrate.x_history.zero_()
-    substrate.I_history.zero_()
-    substrate.phase_history.zero_()
-    substrate.dev_tick_spike_ring.zero_()
-    substrate.dev_tick_had_spike.zero_()
-    substrate.refract_ticks.zero_()
-    substrate.spike_ring.zero_()
-
-
 def _decode_action(
     rms: torch.Tensor,
     substrate: MorphogeneticSubstrate,
@@ -263,7 +248,7 @@ def _measure_action_probe(
     probe_protocol: str = "v1",
 ) -> dict[str, Any]:
     """Probe one frequency for 100 ms; score oscillator RMS over last 50 ms."""
-    _reset_probe_state(substrate)
+    substrate = independent_probe(substrate)
     drive_mask = _probe_drive_mask(substrate, target_hz, probe_protocol, pool_half_width_hz)
     sum_sq = torch.zeros(substrate.N, dtype=torch.float32, device=substrate.device)
     kept = 0
@@ -491,6 +476,7 @@ def run_condition(
         "tie_break_order": [item["action"] for item in POOL_ACTIONS],
         "max_forks_per_tick_cli": int(max_forks_per_tick),
         "probe_protocol": probe_protocol,
+        "trial_state": "independent_probe_v2",
         "torch_threads": int(torch_threads),
     }
     software = {
@@ -524,8 +510,8 @@ def run_condition(
     )
     inventory = _carrier_inventory(substrate, pool_half_width_hz)
 
-    # Probe stage does not call step_metabolism_and_rewrites: W/G, delays,
-    # alpha, omega and topology remain frozen while the readout is measured.
+    # Each probe starts from an independent copy. W, delays and topology
+    # are fixed; eligibility and G may evolve inside the probe.
     readout = _run_probes(
         substrate,
         probe_protocol=probe_protocol,
@@ -683,9 +669,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--routing", nargs="+", choices=("broadcast", "anchors"),
                         default=["broadcast", "anchors"],
                         help="routing modes to compare (default: both)")
-    parser.add_argument("--snr-modes", nargs="+", choices=("input", "legacy", "x_analytic"),
-                        default=["input", "legacy"],
-                        help="SNR gates to compare (default: input and legacy)")
+    parser.add_argument("--snr-modes", nargs="+", choices=("input", "legacy", "x_analytic", "projection"),
+                        default=["input", "projection"],
+                        help="SNR gates to compare (default: input and projection; legacy is historical)")
     parser.add_argument("--strategies", nargs="+", choices=tuple(STRATEGIES),
                         default=list(STRATEGIES),
                         help="growth strategies (default: all five controls/variants)")
@@ -740,7 +726,7 @@ def main(argv: list[str] | None = None) -> int:
              * len(args.probe_protocol) * len(args.fork_wiring))
     print(f"G-action feasibility: {total} run(s); output={args.output}")
 
-    with args.output.open("w", encoding="utf-8") as out:
+    with args.output.open("x", encoding="utf-8") as out:
         for routing in args.routing:
             for snr_mode in args.snr_modes:
                 for strategy_name in args.strategies:
