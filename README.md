@@ -2,7 +2,7 @@
 
 **Research programme: autonomous discovery, synthesis and composition of computational subnetworks**
 
-*V2.5 experimental substrate · Research direction updated 28 November 2026*
+*V2.5 experimental substrate · Conditional Microcircuits V0 · Research status: 28 November 2026*
 
 The Neuromorphic Schedule Reasoner (NSR) investigates how a machine can acquire explicit knowledge of computation itself: discover what unfamiliar subnetworks do, learn the conditions under which their behaviour is reliable, infer how they can be composed, and construct new computational systems to meet previously unseen requirements.
 
@@ -10,7 +10,9 @@ The long-term objective is **general adaptive reasoning through a recursively ex
 
 The current implementation combines a developmental resonate-and-fire substrate in Python/PyTorch with a symbolic research and reasoning layer in SWI-Prolog. The oscillator implementation is an experimental computational material, not the entirety of the architecture. Its consistency is needed to make experiments and counterfactual twins meaningful; the long-term architectural objective is independent of the success of any single oscillator configuration.
 
-**Status:** experimental research infrastructure, not a demonstrated general reasoner, autonomous scientist or universal adaptive framework.
+**Status:** experimental research infrastructure with owner-tested logical rewrites, initial physical Boolean primitives and measured edge interventions. Reliable physical composition, functional learning, autonomous developmental synthesis and general adaptive reasoning are not yet demonstrated.
+
+**Current research frontier:** learn and retain functional contracts for small subnetworks, make their interfaces composable, and use Prolog to decide when computation should contract, expand, fork, specialise or be pruned. The immediate objective is a closed discovery–prediction–construction–measurement loop, not a larger monolithic network.
 
 ## The research vision
 
@@ -69,29 +71,94 @@ An LLM is currently a development aid, not the intended permanent source of infe
 
 Scientific discipline is an enabling mechanism for useful discoveries, not a substitute for them. A passing test is evidence for a specific claim; the desired result is knowledge that improves the machine's ability to discover, predict, compose and adapt.
 
-## Current implementation and priorities
+## Current state
 
-| Area | Current state | Next objective |
+Snapshot: [main at 38f8e1d](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/commit/38f8e1d4b2c08868ef6954e570e5278bc9bdf933), following merges #21 (integrity), #7 (vision), #22 (conditional microcircuits), and #6 (functional discovery). A tree comparison with the repaired baseline be91b12 found all 135 pre-existing file blobs unchanged by #22 and #6, including 64 result-related files. These latest merges added 11 files. The new prototypes are exploratory despite being merged.
+
+| Area | Evidence and status |
+| --- | --- |
+| Experimental foundation | Owner reports 12/12 existing test groups passed; 4/4 experimental integrity checks, 13/13 subnetwork contract tests, 17/17 inducer tests. Corrected timebase, expected noise variance, deterministic probe isolation and structural validation implemented; corrected spectral ratio needs developmental calibration. |
+| Exact functional discovery | 7/7 Python reference tests and 8/8 Prolog microcircuit tests passed locally. Finite predefined grammar search identifies Boolean functions and context-dependent insertion; equivalence over the declared finite domain is checked exactly. |
+| Physical functional primitives | Provisional identity A, OR and AND with fixed carrier encoding, one seed and limited amplitude/phase conditions. No evidence yet of a learned physical Boolean function. |
+| Independent interventions | Edge ablations executed separately from matched tensor initial states; OR becomes A or B as predicted. General RNG-aware checkpointing and validated raw-evidence import remain open. |
+| Composition and rewrites | Exact reference contraction, fork and pruning preserve truth tables; physical relay insertion fails in some contexts. Structural validity does not guarantee behavioural compatibility. |
+| Learning and development | Positive reinforcement damaged an already-correct AND; signed-error arm received no error signal. Forced fork/kill and targeted metabolic pruning implemented, but no autonomous function-directed growth demonstrated. |
+| Prolog expert machine | Auditor, inducer, kernel, transpiler, structural contracts and finite truth-table planners exist. Planning is not yet connected to a validated executor; existing macro promotion still uses inferred twin accuracy and nominal guarantees. |
+| Cellular patterning | Synchronous grid reference with neighbour-triggered conditional operations; not a physical cellular microcircuit array. |
+| Long-term architecture | Recursive compositional knowledge, induced rewrite grammars, adaptive reasoning and efficient large-scale execution remain research objectives. |
+
+## Latest results: Conditional Microcircuits V0
+
+Source: [protocol and commands](docs/conditional_microcircuits_v0.md), [PR #22 experimental review](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/pull/22#issuecomment-7228557306), owner-supplied raw JSON smoke artifacts. Results below describe executions of these specific simulations, not hardware experiments or biological demonstrations.
+
+### Exact reference: function discovery, conditional expansion and contraction
+
+The initial one-gate AND model correctly explains 12/12 normal-context observations, but fails 2/4 exceptional rows. With 14 observations, the selected three-gate OR insertion fits all training rows but fails one of two withheld rows. On all 16 observations, a three-gate XOR insertion matches the full truth table:
+
+```
+event = north AND east
+extended = a XOR event
+output = extended AND b
+```
+
+The extension preserves ordinary AND when the trigger is inactive, modifying only the exceptional contexts that need extra computation. Retaining competing hypotheses and selecting a discriminating experiment is more informative than promoting a minimum-cost fit prematurely. The final 16/16 fit is exhaustive verification, **not** held-out generalisation. The candidate grammar was supplied in advance, not autonomously induced.
+
+- Single threshold unit: 0/12 errors in normal contexts, 4/16 errors over the full domain. The full target is not linearly separable (fix b=e=1 to obtain XOR).
+- Exact fork/prune/simplify: gate counts 3 → 4 → 2 → 1, all 16 rows unchanged. De Morgan contraction reduces a four-gate expression to a single AND.
+- Synchronous 8×8 grid: neighbour-sensitive model differs from context-blind AND in 8, 4, 2, 1, then 0 cells in the first five generations in the defined initial pattern. This illustrates transient local effects, not persistent emergent complexity.
+
+### Physical primitives and causal dependencies
+
+The screening artifact contains 288 distinct trials: 3 candidates × 4 inputs × 2 amplitudes × 2 phases × 6 intervention arms, seed 0. The output is decoded as 1 at six or more spikes in a 300 ms measurement window following 200 ms settling. Input carrier 45 Hz; amplitudes 0.4/0.85; phases 0/π/2. The bias channel is a continuously driven carrier, not a DC bias. AND was tested separately in the learning experiment with four held phase/amplitude combinations.
+
+| Observed function (row order 00,01,10,11) | Weights from A,B,bias | Measured result |
 | --- | --- | --- |
-| Dynamical substrate | Resonant states, spike propagation, local error, eligibility/gain updates, metabolism, forking and pruning implemented | Establish reproducible functional behaviour, state snapshots and calibrated measurement |
-| Shadow twins | Symbolic promotion interface exists; twin accuracy is currently derived from a supplied margin | Independently execute matched interventions and record paired outcomes |
-| Functional knowledge induction | Telemetry ingestion, path extraction and a small MDL model implemented | Identify unknown non-temporal functions from observations; canonicalise motifs independently of node IDs |
-| Subnetwork contracts | Exploratory boundary and port checks implemented | Evidence-backed assumptions and guarantees; verify composition and non-interference |
-| Expert machine | Prolog auditor, inducer, kernel and transpiler present | Close the experiment-planning, execution and induction loop |
-| Compositional synthesis | qFHRR binding/unbinding primitives and predefined compilation templates | Infer and construct a novel composite from known components; compare prediction to actual behaviour |
-| Rewrite grammars | Prescribed developmental operations implemented | Represent, evaluate and eventually induce reusable construction rules |
-| General adaptive reasoning | Long-term objective | Accumulate functional and compositional knowledge across increasingly expressive tasks |
+| Constant zero 0000 | 0,0,0 | 16/16 live contexts silent; all intervention arms silent |
+| Identity A 0011 | 2,0,0 | 16/16 live contexts; A removal changes 8/16 bits and yields 0000; B removal is a no-op |
+| OR 0111 | 2,2,0 | 16/16 live contexts; A removal yields B (0101); B removal yields A (0011), each 4/16 changes |
+| AND 0001 | 1,1,−0.5 | 16/16 held contexts in no-reward arm; negative rows 1–5 spikes, positive rows 7–14 spikes |
 
-### Development sequence
+These are **provisional physical function observations**, not certified composable contracts. Inputs shared carrier phase/amplitude within each trial; independent phases, mismatched amplitudes, histories, noise and more seeds remain untested. The AND bias has not yet been ablated. The margin around its six-spike decision threshold is narrow.
 
-- **Now:** repair experiment integrity and settle a consistent substrate interface; demonstrate complete reset/replay, independently measured twins, and autonomous induction of a small non-temporal function.
-- **Next:** build a persistent observation ledger and typed functional contracts. Give Prolog control over experiment selection, candidate evaluation and inference. Predict an unbuilt composite, compile or grow it, verify it, and retain its construction as knowledge.
-- **Then:** generate competing composites and learn parameterised construction and rewrite grammars; explore functional equivalence and substitutions that preserve contracts.
-- **Later:** extend to time-dependent functions, recurrence, episodic memory, embodied tasks and larger systems. Optimise sparse/event-driven execution when the composition model and resource requirements are better understood.
+### Counterexamples that should guide architecture
 
-Temporal learning and large-scale efficiency are deliberately not immediate prerequisites for non-temporal discovery. There should nevertheless be a credible path to scaling known composites; current dense matrices and colony-wide operations are acknowledged limitations.
+| Experiment | Observation | Research implication |
+| --- | --- | --- |
+| Insert relay into A pathway | Identity falls to 10/16 correct, OR to 13/16. For identity with A active, downstream spikes fall from 10/9/17/24 to 2/2/5/8 across the four contexts. | Boolean decoding does not imply signal-level compatibility. Study regenerative interfaces and measured downstream drive, not just logical equivalence. |
+| Same-carrier fork of output, then kill child | Original identity and OR output unchanged in all 16 contexts per arm. | Useful non-interference observation, but no downstream consumer is rerouted; not evidence of substitution or function-preserving intermediate forking. |
+| Signed-error reward on AND | 16/16 test correct, all 32 training dopamine signals zero, weights unchanged. | Already-correct initial configuration; no evidence of error correction. |
+| Positive-correct reward on AND | 8 nonzero rewards; 14/32 training errors; test falls to 10/16 (62.5%); weights change from (1,1,−0.5) to approximately (1.3666,1.3666,−0.1334). | Reinforcing successful activity can destroy selectivity and weaken inhibitory functionality. Test error-driven, sign-aware and contract-preserving adaptation from imperfect initial circuits. |
+| Growth enabled vs disabled | Zero qualifying gates and zero forks in all 45 ticks under both input and projection metrics. | No evidence of autonomous useful growth under this protocol; do not infer impossibility of growth. |
+| Targeted low-energy pruning | Output viability decays below 0.1 at tick 3, enters ERA and loses three edges at tick 4; normal-energy control survives, under both metrics. | Controlled metabolic removal works; no demonstrated recognition of computational redundancy. |
 
-An additive [Functional Discovery V0 draft (PR #6)](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/pull/6) proposes a three-node substrate pilot, measured edge-removal twins and a Prolog hypothesis planner over all 16 two-input Boolean truth tables. It is an exploratory branch awaiting local validation, not an established capability on main.
+Training counts the initial 300 ms whereas evaluation settles for 200 ms before counting 300 ms. This is a V0 protocol limitation to correct in a successor, not a reason to overwrite these measurements.
+
+**Provenance:** owner-reported Windows local executions, Python 3.12.4, PyTorch 2.15.0+cpu. Both smoke JSON artifacts have seed 0 and null Git revision (ZIP checkout) with source SHA-256 fingerprints. The reviewer inspected uploaded records and recomputed screening/learning summaries, not a new execution. Raw smoke files are not in the repository as of this update; archive them unchanged before treating the observations as durable machine-ingestible evidence.
+
+| Uploaded artifact | SHA-256 |
+| --- | --- |
+| microcircuit_substrate_smoke_v0.json | `685885a771b09cfe75441dcdca2e881d6ee6f476d2caf907ac911b1a2eb81ae9` |
+| microcircuit_learning_growth_smoke_v0.json | `f3c01427f92479babe97617af3a48a95f03de61280a95b3654558d21557f44c8` |
+
+## Immediate deliverables
+
+The next milestone is **one evidence-backed compositional discovery loop**. Prioritise small executable results; temporal learning, maze benchmarks and large-scale optimisation need not block it.
+
+| Order | Deliverable | Acceptance evidence |
+| --- | --- | --- |
+| D0 | Reproducible experimental execution | Add the three new test suites to the runner; eliminate accidental overwrites; validate complete unique trial manifests and source/config/initial-state provenance; reject malformed summaries. Archive V0 raw data with protocol and fingerprints. |
+| D1 | Versioned primitive library | Independently reproduce identity, OR and AND on fresh seeds, independently varied port phases/amplitudes and input histories; record continuous spike/RMS margins, bias and connection ablations, failure domains, and typed interfaces. Screen NOT/NAND/NOR/XOR after basic interfaces are established. |
+| D2 | Regenerative physical interfaces | Compare direct and cascaded identity with fixed, predeclared relay alternatives and controls; freeze chosen parameters before holdout; demonstrate stable full tables for at least a two-stage physical composite without external per-gate Boolean decoding, or retain a scoped counterexample. Measure signal delivery, latency and resource cost. |
+| D3 | Functional structural plasticity | Fork an intermediate with an actual downstream consumer, reroute it, compare matched live/twin outcomes; test pruning redundancy and insertion/guarded extension while preserving established default functionality. |
+| D4 | Actual functional learning | Use imperfect starts and identical train/evaluation windows, compare no-reward and adaptive arms with paired initial states; require improved held-context performance and no regression of previously retained functions. Keep failure outcomes. |
+| D5 | Prolog-controlled discovery and construction | Import independently verified raw evidence, retain competing hypotheses and context limits; have Prolog request a discriminating trial, infer a function, predict an unbuilt composite, execute it, verify/falsify prediction and retain the contract or counterexample. |
+| D6 | Conditional developmental grammar and cellular patterns | Compare learning, forking, insertion, pruning and contraction as competing responses to functional failure/complexity. Establish neighbour-triggered exceptions in the exact reference and then physical microcircuits using verified interfaces. |
+
+D0–D2 are the immediate critical path. D3–D5 may proceed in parallel once their prerequisites are available. The exact reference is an independent oracle for the logical behaviour, not a substitute for physical evidence. A failure to meet an acceptance criterion is an experimental result, not permission to silently retune the protocol.
+
+### Longer-term direction
+
+Once the discovery loop works, infer reusable structural and functional rewrite grammars, test equivalence and substitutions within larger patterned composites, add time-dependent functions and recurrence, and extend to embodied cognition and larger systems. Keep a path to sparse/event-driven execution without compromising boundaries or knowledge. The long-term research objective remains general adaptive reasoning, not Boolean gate optimisation alone.
 
 ## Cumulative research findings worth retaining
 
@@ -112,24 +179,31 @@ The following is a compact synthesis of recorded results and source-level findin
 
 Additional negative results are valuable when kept in context: the initial trained-specialist pass was superseded after validation selection, G-action has no demonstrated successful complete gate, and the Arnold-locking script remains a screening mechanism rather than convincing evidence of general rendezvous or phase-locking capability. The committed baseline G-action artifact contains ten broadcast records; anchor experiments are separate. Do not pool overlapping experiments as independent replications.
 
-## Experimental integrity: corrections before new capability claims
+## Open issues and experimental integrity
 
-A static audit of main (revision [7b0b8c2](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/commit/7b0b8c265b1cac81b63da38b5b1398e6dcef2563)) identified the following high-priority issues. They are **open on this baseline**; the README does not change the implementation or rewrite old evidence.
+All 13 tracked research issues #8–#20 remain open as of this review. Five have tested partial implementations from [PR #21](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/pull/21); the other eight retain substantive outstanding work. No full issue meets every original acceptance criterion yet. #8 and #11 are closest to closure; their narrow timing/noise implementation tasks are done, but corrected reruns and remaining requirements have not been completed. Do not close broad research issues merely because unit tests passed.
 
-| Issue | Consequence / required action |
+| Issue | Status / remaining acceptance work |
 | --- | --- |
-| [Frequency-shift probe](experiments/frequency_shift_task.py) uses `1000 / dt` although dt is in seconds | Stimuli labelled 45/54 Hz are actually 0.045/0.054 Hz. Invalidate classification from the affected implementation, not its correctly timed growth-stage drive. |
-| [Legacy spectral metric](symplectic_rf.py) subtracts unnormalised Fourier power from time-domain energy | Legacy SNR saturates spuriously; replace with a calibrated projection/residual measure and retest growth gates. |
-| [Probe reset](experiments/frequency_shift_task.py) does not restore eligibility/gain state | Independent probes and train/test reservoir trials may carry state forward. Restore full snapshots and test order independence. |
-| [Tempo generator](experiments/tempo_reference_baselines.py) treats unit-amplitude sine as unit power | Nominal SNR is approximately 3.01 dB too optimistic. Correct scaling and report measured SNR; historical paired comparisons share the generator. |
-| [Matched linear control](experiments/linear_matched_control.py) drives inactive slots and uses different integration | Use identical active-node selection and a matched discrete integrator; repeat before deciding which substrate is appropriate. |
-| [Targeted v2 routing](experiments/g_action_feasibility.py) uses the true target to select driven nodes | Keep as an intervention diagnostic; use label-independent routing for functional classification. |
-| [Carrier-ladder counts](experiments/carrier_ladder_diagnostic.py) count reproductive parents, not individual offspring | Separate event counts from child counts; recompute where raw events are available, otherwise rerun. |
-| [Maze benchmark](benchmark_maze.py) changes metabolism with the growth flag, rewrites before decoding, and resumes without checking configuration compatibility | Match non-growth processes, decode against the measured topology, and reject mixed or incomplete manifests before inference. |
+| [#8](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/8) Probe timebase | Corrected and regression tested; versioned frequency rerun, ambiguous pools/ties and phase provenance remain. |
+| [#9](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/9) Spectral energy | Corrected projection/residual ratio added and tested; legacy invalid metric remains for historical reproduction. Calibrate gate thresholds and rerun before claiming useful growth. |
+| [#10](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/10) Independent trials | Deterministic probe isolation and matched tensor-state interventions demonstrated; general snapshots with scalar/config/RNG coverage and intervention provenance remain. |
+| [#11](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/11) Tempo noise | Expected noise power and train-only majority corrected; realised SNR recording and versioned benchmark reruns remain. |
+| [#12](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/12) Matched controls | Open: active-node masks, matched integration, initialisation and feature regularisation, calibrated stimulus and fresh trials. The historical substrate decision is reopened, not reversed. |
+| [#13](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/13) Routing | Open: separate target-conditioned diagnostic stimulation from blind classification. |
+| [#14](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/14) Developmental diagnostics | Open: actual child counts, pre-rewrite gate snapshots, phase-continuous vs abrupt transitions and independent locking reference. |
+| [#15](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/15) Maze | Open: matched metabolism/growth controls, observation-dependent decoder and fresh held-out evaluation. Deferred behind non-temporal composition. |
+| [#16](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/16) Manifest integrity | Open: reject duplicates, incomplete or incompatible records and mixed configurations; safe resume and artifact aggregation. Immediate D0 dependency. |
+| [#17](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/17) Symbolic induction | Partial pilot progress, but canonical motifs, independently measured promotion, evidence-backed guarantees and epistemic rollback remain. |
+| [#18](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/18) Contracts | Structural boundary validation repaired and 13 tests passed; signal compatibility, behavioural isolation, persistent lineage and substitution outstanding. Physical relay failures provide direct motivation. |
+| [#19](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/19) Dynamics/resources | Open: weight bounds and inhibition semantics, numerical stability, global policing, resource accounting and scaling. |
+| [#20](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/20) Functional Discovery V0 | Open: PR #6 is merged but not fully validated; driven replay, raw trial import validation, context-dependent outputs, matched initial states and planner/executor integration. |
 
-Also address phase-discontinuous frequency shifts, external versus internal phase-locking measurement, identical initialisation for trained controls, hard-coded macro guarantees, slot reuse/lineage, and shared policing before making claims about reliable composition.
+Historical audit baseline: [7b0b8c2](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/commit/7b0b8c265b1cac81b63da38b5b1398e6dcef2563). The legacy frequency probe used 1000/dt rather than 1/dt, producing 0.045/0.054 Hz instead of 45/54 Hz; old classifications are invalid for the intended stimulus. The old spectral ratio subtracted unnormalised Fourier power from time-domain energy; old tempo SNR was approximately 3 dB too optimistic; old probes inherited gain/eligibility state. These bugs are not grounds for deleting raw history. [Repair details](docs/experimental_integrity_repairs_v1.md).
 
-These findings do not erase the historical data. Preserve the artifacts and the exact conditions under which they were generated. Corrected runs should have new protocol identifiers, explicit relationships to superseded evidence and fresh held-out splits where needed. The aim is to enable **epistemic rollback**: identify and revise derived contracts, hypotheses or grammars when an underlying measurement is invalidated.
+Known newly merged limitations: the main runner omits the three new test suites, Functional Discovery V0 replays only 00 and trusts summary rows, its output path can overwrite results, and the physical learning window is mismatched. These are D0/D4 work, not validated capabilities. Prolog singleton/choicepoint warnings remain after the passing regression run.
+
+Preserve original artifacts and supersession relationships. **Epistemic rollback** means that if a measurement is invalidated, every dependent functional contract, composition rule or grammar can be reconsidered.
 
 ## Quick start
 
@@ -140,7 +214,23 @@ python -m pip install -r requirements.txt
 python run_all_tests.py --require-prolog
 ```
 
-Without `--require-prolog`, a missing SWI-Prolog executable is treated as a skip. Passing the suite establishes only the behaviour covered by the tests.
+Without `--require-prolog`, a missing SWI-Prolog executable is treated as a skip. Passing the suite establishes only the behaviour covered by the tests. Until D0 integrates the new suites, run them explicitly:
+
+```powershell
+python tests/test_conditional_microcircuits.py
+swipl -q -g run_tests -t halt test_microcircuit_reasoner.pl
+swipl -q -g run_tests -t halt test_functional_discovery.pl
+```
+
+Current exploratory smoke experiments (choose new paths; do not reuse V0 outputs):
+
+```powershell
+python experiments/conditional_microcircuits.py --output experiments/results/local_reference_v0.json
+python experiments/microcircuit_substrate_screen.py --seeds 0 --candidates null a sum_high --output experiments/results/local_physical_v0.json
+python experiments/microcircuit_learning_growth.py --seeds 0 --tasks and --output experiments/results/local_learning_v0.json
+```
+
+See [Conditional Microcircuits V0](docs/conditional_microcircuits_v0.md) for the full protocol. The separate [Functional Discovery V0](docs/functional_discovery_v0.md) runner (PR #6) needs #20 hardening; never overwrite a previous result.
 
 Historical diagnostic entry points (not corrected claim protocols; use new output paths):
 
@@ -162,6 +252,10 @@ Do not overwrite tracked historical outputs or use the consumed held-out layouts
 | [auditor.pl](auditor.pl) | Epistemic and economic gates |
 | [transpiler.pl](transpiler.pl) | Symbolic configuration to Python compilation |
 | [subnetwork_contracts.pl](subnetwork_contracts.pl) | Exploratory subnetwork boundaries and compatibility |
+| [functional_discovery.pl](functional_discovery.pl), [microcircuit_reasoner.pl](microcircuit_reasoner.pl) | Finite hypothesis enumeration, discriminating experiments and exact guarded rewrite checks |
+| [experiments/conditional_microcircuits.py](experiments/conditional_microcircuits.py) | Exact reference search, contraction, fork/prune, conditional insertion and cellular grid |
+| [experiments/microcircuit_substrate_screen.py](experiments/microcircuit_substrate_screen.py), [experiments/microcircuit_learning_growth.py](experiments/microcircuit_learning_growth.py) | Physical primitive screening, interventions, reward and development pilots |
+| [experiments/trial_state.py](experiments/trial_state.py) | Independent deterministic probe copies |
 | [maze_env.py](maze_env.py), [benchmark_maze.py](benchmark_maze.py) | Partially observable embodiment benchmark |
 | [experiments/](experiments/) | Baselines, diagnostics, experiments and stored outputs |
 | [tests/](tests/), [run_all_tests.py](run_all_tests.py) | Regression and mechanism checks (including root-level test files) |
