@@ -26,6 +26,7 @@ readout, topology/plasticity is frozen: no metabolism/rewrite step is called.
 from __future__ import annotations
 
 import argparse
+import ast
 import contextlib
 import hashlib
 import io
@@ -220,6 +221,35 @@ def _decode_action(
     }
 
 
+PROBE_PROTOCOLS = ("v1", "v2")
+FORK_WIRINGS = ("inherit", "carrier_tuned", "sibling_coupled")
+
+
+def _probe_drive_mask(substrate, target_hz, probe_protocol, pool_half_width_hz):
+    """Drive mask for one probe, or None for the substrate's default routing.
+
+    v1 (original): None. The probe drives whatever input_routing selects (anchors under anchor routing).
+    v2 (new): anchors plus every node that projects to the probed pool (any nonzero W into a pool node).
+              Defined only for anchor routing. Under broadcast routing every node is already driven, so v2
+              reduces to v1 and returns None.
+    The mask is computed from topology before the probe starts and held fixed during it.
+    """
+    if probe_protocol == "v1":
+        return None
+    if probe_protocol != "v2":
+        raise ValueError(f"unknown probe protocol {probe_protocol!r}")
+    if substrate.input_routing != "anchors":
+        return None
+    con = (substrate.caste == CASTE_CON) & (substrate.alpha > 0.1)
+    hz = substrate.omega * 1000.0 / (2.0 * math.pi)
+    pool = con & ((hz - float(target_hz)).abs() <= float(pool_half_width_hz))
+    mask = substrate.sensory_mask.float().clone()
+    if bool(pool.any()):
+        presyn = (substrate.W[pool] != 0).any(dim=0)
+        mask = torch.maximum(mask, presyn.float())
+    return mask
+
+
 def _measure_action_probe(
     substrate: MorphogeneticSubstrate,
     target_hz: float,
@@ -230,9 +260,11 @@ def _measure_action_probe(
     drive_amplitude: float,
     pool_half_width_hz: float,
     no_action_floor: float,
+    probe_protocol: str = "v1",
 ) -> dict[str, Any]:
     """Probe one frequency for 100 ms; score oscillator RMS over last 50 ms."""
     _reset_probe_state(substrate)
+    drive_mask = _probe_drive_mask(substrate, target_hz, probe_protocol, pool_half_width_hz)
     sum_sq = torch.zeros(substrate.N, dtype=torch.float32, device=substrate.device)
     kept = 0
     window_start = probe_ms - probe_window_ms
@@ -242,7 +274,7 @@ def _measure_action_probe(
         drive = drive_amplitude * math.sin(
             2.0 * math.pi * target_hz * time_s + phase_offset_rad
         )
-        substrate.step_oscillators(drive)
+        substrate.step_oscillators(drive, drive_mask=drive_mask)
         if step >= window_start:
             sum_sq += substrate.x.square() + substrate.y.square()
             kept += 1
@@ -347,6 +379,7 @@ def _run_probes(
     drive_amplitude: float,
     pool_half_width_hz: float,
     no_action_floor: float,
+    probe_protocol: str = "v1",
 ) -> dict[str, Any]:
     probes = []
     for item in POOL_ACTIONS:
@@ -360,6 +393,7 @@ def _run_probes(
                 drive_amplitude=drive_amplitude,
                 pool_half_width_hz=pool_half_width_hz,
                 no_action_floor=no_action_floor,
+                probe_protocol=probe_protocol,
             ))
 
     correct = sum(int(probe["correct"]) for probe in probes)
@@ -414,7 +448,11 @@ def run_condition(
     max_forks_per_tick: int,
     torch_threads: int,
     source_hashes: dict[str, str],
+    probe_protocol: str = "v1",
+    fork_wiring: str = "inherit",
 ) -> dict[str, Any]:
+    if probe_protocol not in PROBE_PROTOCOLS or fork_wiring not in FORK_WIRINGS:
+        raise ValueError("unknown probe protocol or fork wiring")
     strategy = STRATEGIES[strategy_name]
     torch.manual_seed(seed)
     torch.set_num_threads(torch_threads)
@@ -429,6 +467,7 @@ def run_condition(
             0 if strategy_name == "no_fork" else max_forks_per_tick
         ),
         onset_inherit_baseline=bool(strategy["onset_inherit_baseline"]),
+        fork_wiring=fork_wiring,
     )
     substrate = MorphogeneticSubstrate(substrate_config)
     with contextlib.redirect_stdout(io.StringIO()):
@@ -451,6 +490,7 @@ def run_condition(
         "no_action_floor": float(no_action_floor),
         "tie_break_order": [item["action"] for item in POOL_ACTIONS],
         "max_forks_per_tick_cli": int(max_forks_per_tick),
+        "probe_protocol": probe_protocol,
         "torch_threads": int(torch_threads),
     }
     software = {
@@ -488,6 +528,7 @@ def run_condition(
     # alpha, omega and topology remain frozen while the readout is measured.
     readout = _run_probes(
         substrate,
+        probe_protocol=probe_protocol,
         probe_ms=probe_ms,
         probe_window_ms=probe_window_ms,
         drive_amplitude=drive_amplitude,
@@ -540,14 +581,68 @@ def run_condition(
     }
 
 
+def selectivity_metrics(group: list[dict[str, Any]]) -> dict[str, Any]:
+    """Selectivity for a group of records, split by whether the probed pool exists.
+
+    Probes whose target pool is populated (present probes):
+      on_target_rms      mean RMS of the target pool.
+      off_target_rms     mean over probes of the largest RMS among the other pools.
+      selectivity_ratio  on_target_rms / off_target_rms (None if off-target response is exactly 0).
+      correct_fraction   fraction decoded to the target label.
+
+    Probes whose target pool is absent (absent probes), where any response is a leak:
+      leak_rms           mean RMS of the largest populated-pool response.
+      false_positive_fraction  fraction decoded to any populated label.
+
+    populated_pools    mean number of pools with at least one live node.
+    """
+    present_on, present_off, present_correct = [], [], []
+    absent_leak, absent_fp = [], []
+    for record in group:
+        populated = {k for k, v in record["carrier_inventory"]["pool_node_counts"].items() if v > 0}
+        for probe in record["readout"]["probes"]:
+            rms = probe["pool_rms"]
+            if isinstance(rms, str):
+                rms = ast.literal_eval(rms)
+            target = probe["target_action"]
+            predicted = str(probe["predicted_action"])
+            if target in populated:
+                present_on.append(float(rms.get(target, 0.0)))
+                others = [float(v) for k, v in rms.items() if k != target]
+                present_off.append(max(others) if others else 0.0)
+                present_correct.append(predicted == target)
+            else:
+                pop_rms = [float(rms.get(k, 0.0)) for k in populated]
+                absent_leak.append(max(pop_rms) if pop_rms else 0.0)
+                absent_fp.append(predicted in populated)
+
+    def mean(xs: list[float]) -> float | None:
+        return (sum(xs) / len(xs)) if xs else None
+
+    on_mean, off_mean = mean(present_on), mean(present_off)
+    return {
+        "present_probes": len(present_on),
+        "on_target_rms": on_mean,
+        "off_target_rms": off_mean,
+        "selectivity_ratio": (on_mean / off_mean) if (off_mean and off_mean > 0) else None,
+        "correct_fraction": mean([float(x) for x in present_correct]),
+        "absent_probes": len(absent_leak),
+        "leak_rms": mean(absent_leak),
+        "false_positive_fraction": mean([float(x) for x in absent_fp]),
+        "populated_pools": sum(sum(v > 0 for v in r["carrier_inventory"]["pool_node_counts"].values())
+                               for r in group) / max(1, len(group)),
+    }
+
+
 def _build_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
-    grouped: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    grouped: dict[tuple[str, str, str, str, str], list[dict[str, Any]]] = {}
     for record in records:
-        key = (record["routing"], record["snr_mode"], record["strategy"])
+        key = (record["routing"], record["snr_mode"], record["strategy"],
+               record["protocol"]["probe_protocol"], record["config"]["fork_wiring"])
         grouped.setdefault(key, []).append(record)
 
     rows = []
-    for (routing, snr_mode, strategy), group in sorted(grouped.items()):
+    for (routing, snr_mode, strategy, probe_protocol, fork_wiring), group in sorted(grouped.items()):
         accuracies = [float(row["readout"]["balanced_accuracy"]) for row in group]
         passed = sum(int(row["g_action_pass"]) for row in group)
         pool_reached = sum(int(row["carrier_inventory"]["all_four_pools_reached"]) for row in group)
@@ -555,11 +650,14 @@ def _build_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
             "routing": routing,
             "snr_mode": snr_mode,
             "strategy": strategy,
+            "probe_protocol": probe_protocol,
+            "fork_wiring": fork_wiring,
             "seeds": [int(row["seed"]) for row in group],
             "mean_balanced_accuracy": sum(accuracies) / len(accuracies),
             "all_four_pools_reached_runs": pool_reached,
             "g_action_pass_runs": passed,
             "run_count": len(group),
+            "selectivity": selectivity_metrics(group),
         })
     return {
         "schema_version": SCHEMA_VERSION,
@@ -606,6 +704,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pool-half-width-hz", type=float, default=DEFAULT_POOL_HALF_WIDTH_HZ,
                         help="non-overlapping frequency half-width used to assign carrier pools")
     parser.add_argument("--no-action-floor", type=float, default=DEFAULT_NO_ACTION_FLOOR)
+    parser.add_argument("--probe-protocol", nargs="+", choices=PROBE_PROTOCOLS, default=["v1"],
+                        help="v1 = original probe; v2 = anchors plus the probed pool's presynaptic set. "
+                             "Several values run each combination.")
+    parser.add_argument("--fork-wiring", nargs="+", choices=FORK_WIRINGS, default=["inherit"],
+                        help="inherit = original fork rule; carrier_tuned = children wired to nearest-carrier nodes. "
+                             "Several values run each combination.")
     parser.add_argument("--torch-threads", type=int, default=1,
                         help="PyTorch CPU thread count (default 1 for repeatable small-matrix runs)")
     args = parser.parse_args(argv)
@@ -632,17 +736,22 @@ def main(argv: list[str] | None = None) -> int:
 
     records: list[dict[str, Any]] = []
     errors = 0
-    total = len(args.seeds) * len(args.routing) * len(args.snr_modes) * len(args.strategies)
+    total = (len(args.seeds) * len(args.routing) * len(args.snr_modes) * len(args.strategies)
+             * len(args.probe_protocol) * len(args.fork_wiring))
     print(f"G-action feasibility: {total} run(s); output={args.output}")
 
     with args.output.open("w", encoding="utf-8") as out:
         for routing in args.routing:
             for snr_mode in args.snr_modes:
                 for strategy_name in args.strategies:
-                    for seed in args.seeds:
+                  for probe_protocol in args.probe_protocol:
+                    for fork_wiring in args.fork_wiring:
+                     for seed in args.seeds:
                         try:
                             record = run_condition(
                                 seed=seed,
+                                probe_protocol=probe_protocol,
+                                fork_wiring=fork_wiring,
                                 routing=routing,
                                 snr_mode=snr_mode,
                                 strategy_name=strategy_name,
@@ -665,6 +774,7 @@ def main(argv: list[str] | None = None) -> int:
                             accuracy = record["readout"]["balanced_accuracy"]
                             print(
                                 f"{routing:9s} snr={snr_mode:9s} {strategy_name:22s} "
+                                f"probe={probe_protocol:2s} wiring={fork_wiring:13s} "
                                 f"seed={seed:3d} pools={sum(v > 0 for v in counts.values())}/4 "
                                 f"acc={accuracy:.3f} forks={record['growth']['total_forks_created']:4d} "
                                 f"pass={record['g_action_pass']}"

@@ -1,0 +1,49 @@
+/home/claude/venv/lib/python3.12/site-packages/torch/_subclasses/functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+G-action feasibility: 30 run(s); output=experiments/results/g_action_anchor_sweep.jsonl
+anchors   snr=input     no_fork                seed=  0 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     no_fork                seed=  1 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     no_fork                seed=  2 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     single_plus3           seed=  0 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     single_plus3           seed=  1 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     single_plus3           seed=  2 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     single_plus3_inherit   seed=  0 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     single_plus3_inherit   seed=  1 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     single_plus3_inherit   seed=  2 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     fan_3_6_9              seed=  0 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     fan_3_6_9              seed=  1 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     fan_3_6_9              seed=  2 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     fan_3_6_9_inherit      seed=  0 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     fan_3_6_9_inherit      seed=  1 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=input     fan_3_6_9_inherit      seed=  2 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=legacy    no_fork                seed=  0 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=legacy    no_fork                seed=  1 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=legacy    no_fork                seed=  2 pools=0/4 acc=0.000 forks=   0 pass=False
+anchors   snr=legacy    single_plus3           seed=  0 pools=0/4 acc=0.000 forks=  21 pass=False
+anchors   snr=legacy    single_plus3           seed=  1 pools=0/4 acc=0.000 forks=  21 pass=False
+anchors   snr=legacy    single_plus3           seed=  2 pools=0/4 acc=0.000 forks=  21 pass=False
+anchors   snr=legacy    single_plus3_inherit   seed=  0 pools=0/4 acc=0.000 forks=  21 pass=False
+anchors   snr=legacy    single_plus3_inherit   seed=  1 pools=0/4 acc=0.000 forks=  21 pass=False
+anchors   snr=legacy    single_plus3_inherit   seed=  2 pools=0/4 acc=0.000 forks=  21 pass=False
+anchors   snr=legacy    fan_3_6_9              seed=  0 pools=1/4 acc=0.000 forks=  45 pass=False
+anchors   snr=legacy    fan_3_6_9              seed=  1 pools=1/4 acc=0.000 forks=  45 pass=False
+anchors   snr=legacy    fan_3_6_9              seed=  2 pools=1/4 acc=0.000 forks=  45 pass=False
+anchors   snr=legacy    fan_3_6_9_inherit      seed=  0 pools=1/4 acc=0.000 forks=  45 pass=False
+anchors   snr=legacy    fan_3_6_9_inherit      seed=  1 pools=1/4 acc=0.000 forks=  45 pass=False
+anchors   snr=legacy    fan_3_6_9_inherit      seed=  2 pools=1/4 acc=0.000 forks=  45 pass=False
+
+Completed 30/30 run(s); errors=0.
+Detailed records: experiments/results/g_action_anchor_sweep.jsonl
+Summary:          experiments/results/g_action_anchor_sweep.summary.json
+
+Aggregate summary:
+anchors   snr=input     fan_3_6_9              mean_acc=0.000 pools=0/3 passes=0/3
+anchors   snr=input     fan_3_6_9_inherit      mean_acc=0.000 pools=0/3 passes=0/3
+anchors   snr=input     no_fork                mean_acc=0.000 pools=0/3 passes=0/3
+anchors   snr=input     single_plus3           mean_acc=0.000 pools=0/3 passes=0/3
+anchors   snr=input     single_plus3_inherit   mean_acc=0.000 pools=0/3 passes=0/3
+anchors   snr=legacy    fan_3_6_9              mean_acc=0.000 pools=0/3 passes=0/3
+anchors   snr=legacy    fan_3_6_9_inherit      mean_acc=0.000 pools=0/3 passes=0/3
+anchors   snr=legacy    no_fork                mean_acc=0.000 pools=0/3 passes=0/3
+anchors   snr=legacy    single_plus3           mean_acc=0.000 pools=0/3 passes=0/3
+anchors   snr=legacy    single_plus3_inherit   mean_acc=0.000 pools=0/3 passes=0/3

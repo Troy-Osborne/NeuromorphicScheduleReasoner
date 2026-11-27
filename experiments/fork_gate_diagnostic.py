@@ -64,6 +64,47 @@ def _scalar(tensor: torch.Tensor, index: int) -> float:
     return float(tensor[index].detach().cpu().item())
 
 
+# Ordered first-failure funnel. Earlier entries take precedence. Keys are row fields.
+GATE_FUNNEL = (
+    ("alive", "NOT_ALIVE"),
+    ("refractory_ok", "REFRACTORY"),
+    ("frequency_cap_pass", "FORK_FREQUENCY_CAP"),
+    ("shape_ok", "ONSET_OR_SHAPE"),
+    ("snr_pass", "SNR"),
+    ("sensory_plv_pass", "SENSORY_PLV"),
+    ("previous_activity_pass", "PREVIOUS_ACTIVITY"),
+    ("confidence_trend_pass", "CONFIDENCE_TREND"),
+    ("age_pass", "AGE_WARMUP"),
+    ("energy_pass", "ENERGY"),
+)
+
+CONJUNCT_FIELDS = tuple(key for key, _ in GATE_FUNNEL) + ("fork_candidate",)
+
+
+def first_failure_name(row: dict[str, Any]) -> str | None:
+    """Name of the earliest gate in GATE_FUNNEL that the row fails, or None if all pass."""
+    for key, name in GATE_FUNNEL:
+        if not bool(row[key]):
+            return name
+    return None
+
+
+def conjunct_stats(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """Independent pass counts per conjunct, with explicit denominators (rows that report the field)."""
+    stats: dict[str, dict[str, Any]] = {}
+    for name in CONJUNCT_FIELDS:
+        values = [bool(r[name]) for r in rows if name in r]
+        denominator = len(values)
+        passes = sum(values)
+        stats[name] = {
+            "passes": passes,
+            "failures": denominator - passes,
+            "denominator": denominator,
+            "pass_fraction": (passes / denominator) if denominator else None,
+        }
+    return stats
+
+
 def instrument_fork_gate(substrate: MorphogeneticSubstrate) -> None:
     """Wrap one substrate instance to capture gate values and actual fork events."""
     substrate.fork_gate_rows = []

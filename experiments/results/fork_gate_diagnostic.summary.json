@@ -1,0 +1,490 @@
+{
+  "conditions": [
+    {
+      "condition": "broadcast_legacy_fan",
+      "first_failed_gate_counts": {
+        "ALL_GATES_PASSED": 188,
+        "ONSET_OR_SHAPE": 11818,
+        "REFRACTORY": 1234,
+        "SNR": 157
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.00017286934779668162,
+        "energy_at_gate": 20.77949132041592,
+        "onset_z": 16.513466975529777,
+        "previous_activity": 0.9231917597389607,
+        "sensory_plv": 0.7964499832409803,
+        "snr": 91.71250453991085
+      },
+      "node_tick_rows": 13397,
+      "onset_inherit_baseline": false,
+      "outcome_counts": {
+        "FORKED": 100,
+        "ONSET_OR_SHAPE": 11818,
+        "PER_TICK_FORK_CAP_REACHED": 88,
+        "REFRACTORY": 1234,
+        "SNR": 157
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "broadcast",
+      "seed": 0,
+      "snr_mode": "legacy",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9",
+      "total_forks_created": 214,
+      "total_gate_pass_node_ticks": 296
+    },
+    {
+      "condition": "broadcast_legacy_fan",
+      "first_failed_gate_counts": {
+        "ALL_GATES_PASSED": 280,
+        "ENERGY": 8,
+        "ONSET_OR_SHAPE": 15132,
+        "REFRACTORY": 1344,
+        "SNR": 130
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.0004379177726002865,
+        "energy_at_gate": 26.769348505891905,
+        "onset_z": 11.52873686893919,
+        "previous_activity": 0.9326092107052795,
+        "sensory_plv": 0.8305342636885157,
+        "snr": 92.37154580996157
+      },
+      "node_tick_rows": 16894,
+      "onset_inherit_baseline": false,
+      "outcome_counts": {
+        "CANDIDATE_NOT_SELECTED_OR_BUDGET_INTERACTION": 2,
+        "ENERGY": 8,
+        "FORKED": 104,
+        "NO_FREE_NODE_SLOT": 139,
+        "ONSET_OR_SHAPE": 15132,
+        "PER_TICK_FORK_CAP_REACHED": 35,
+        "REFRACTORY": 1344,
+        "SNR": 130
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "broadcast",
+      "seed": 1,
+      "snr_mode": "legacy",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9",
+      "total_forks_created": 232,
+      "total_gate_pass_node_ticks": 496
+    },
+    {
+      "condition": "broadcast_legacy_fan",
+      "first_failed_gate_counts": {
+        "ALL_GATES_PASSED": 396,
+        "ENERGY": 1,
+        "ONSET_OR_SHAPE": 12933,
+        "REFRACTORY": 1368,
+        "SNR": 125
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.0014906626329774374,
+        "energy_at_gate": 24.564076381536147,
+        "onset_z": 21.51813542812564,
+        "previous_activity": 0.9231936858702685,
+        "sensory_plv": 0.8393562084258283,
+        "snr": 90.27198262224667
+      },
+      "node_tick_rows": 14823,
+      "onset_inherit_baseline": false,
+      "outcome_counts": {
+        "ENERGY": 1,
+        "FORKED": 110,
+        "NO_FREE_NODE_SLOT": 174,
+        "ONSET_OR_SHAPE": 12933,
+        "PER_TICK_FORK_CAP_REACHED": 112,
+        "REFRACTORY": 1368,
+        "SNR": 125
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "broadcast",
+      "seed": 2,
+      "snr_mode": "legacy",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9",
+      "total_forks_created": 232,
+      "total_gate_pass_node_ticks": 582
+    },
+    {
+      "condition": "broadcast_legacy_fan_inherit",
+      "first_failed_gate_counts": {
+        "ALL_GATES_PASSED": 5294,
+        "ONSET_OR_SHAPE": 8804,
+        "REFRACTORY": 1388,
+        "SENSORY_PLV": 2739,
+        "SNR": 487
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.005120862775225591,
+        "energy_at_gate": 16.767967006547575,
+        "onset_z": 114.22945577195745,
+        "previous_activity": 0.9391566911957563,
+        "sensory_plv": 0.7122670830238982,
+        "snr": 92.24574008057839
+      },
+      "node_tick_rows": 18712,
+      "onset_inherit_baseline": true,
+      "outcome_counts": {
+        "CANDIDATE_NOT_SELECTED_OR_BUDGET_INTERACTION": 85,
+        "FORKED": 115,
+        "NO_FREE_NODE_SLOT": 3361,
+        "ONSET_OR_SHAPE": 8804,
+        "PER_TICK_FORK_CAP_REACHED": 1733,
+        "REFRACTORY": 1388,
+        "SENSORY_PLV": 2739,
+        "SNR": 487
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "broadcast",
+      "seed": 0,
+      "snr_mode": "legacy",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9_inherit",
+      "total_forks_created": 232,
+      "total_gate_pass_node_ticks": 5640
+    },
+    {
+      "condition": "broadcast_legacy_fan_inherit",
+      "first_failed_gate_counts": {
+        "ALL_GATES_PASSED": 9682,
+        "ENERGY": 3,
+        "ONSET_OR_SHAPE": 6325,
+        "REFRACTORY": 1384,
+        "SENSORY_PLV": 450,
+        "SNR": 1039
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.009790504525360311,
+        "energy_at_gate": 17.206378499172327,
+        "onset_z": 216.04544670182318,
+        "previous_activity": 0.9397076738682938,
+        "sensory_plv": 0.7888764919368783,
+        "snr": 86.73203557223573
+      },
+      "node_tick_rows": 18883,
+      "onset_inherit_baseline": true,
+      "outcome_counts": {
+        "CANDIDATE_NOT_SELECTED_OR_BUDGET_INTERACTION": 115,
+        "ENERGY": 3,
+        "FORKED": 114,
+        "NO_FREE_NODE_SLOT": 6805,
+        "ONSET_OR_SHAPE": 6325,
+        "PER_TICK_FORK_CAP_REACHED": 2648,
+        "REFRACTORY": 1384,
+        "SENSORY_PLV": 450,
+        "SNR": 1039
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "broadcast",
+      "seed": 1,
+      "snr_mode": "legacy",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9_inherit",
+      "total_forks_created": 232,
+      "total_gate_pass_node_ticks": 10053
+    },
+    {
+      "condition": "broadcast_legacy_fan_inherit",
+      "first_failed_gate_counts": {
+        "ALL_GATES_PASSED": 8661,
+        "ENERGY": 1,
+        "ONSET_OR_SHAPE": 7180,
+        "REFRACTORY": 1392,
+        "SENSORY_PLV": 318,
+        "SNR": 1065
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.008815143801855812,
+        "energy_at_gate": 22.64800919201062,
+        "onset_z": 325.1067189604953,
+        "previous_activity": 0.9388462161280008,
+        "sensory_plv": 0.7882478065865185,
+        "snr": 87.67230865137994
+      },
+      "node_tick_rows": 18617,
+      "onset_inherit_baseline": true,
+      "outcome_counts": {
+        "ENERGY": 1,
+        "FORKED": 116,
+        "NO_FREE_NODE_SLOT": 6024,
+        "ONSET_OR_SHAPE": 7180,
+        "PER_TICK_FORK_CAP_REACHED": 2521,
+        "REFRACTORY": 1392,
+        "SENSORY_PLV": 318,
+        "SNR": 1065
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "broadcast",
+      "seed": 2,
+      "snr_mode": "legacy",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9_inherit",
+      "total_forks_created": 232,
+      "total_gate_pass_node_ticks": 9062
+    },
+    {
+      "condition": "anchors_legacy_fan",
+      "first_failed_gate_counts": {
+        "ALL_GATES_PASSED": 15,
+        "ENERGY": 13,
+        "ONSET_OR_SHAPE": 5091,
+        "REFRACTORY": 224,
+        "SNR": 21
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.00011428641704015994,
+        "energy_at_gate": 18.250126648113675,
+        "onset_z": 11.026156642147502,
+        "previous_activity": 0.08193512310501046,
+        "sensory_plv": 0.10624013684126066,
+        "snr": 27.16728680799161
+      },
+      "node_tick_rows": 5364,
+      "onset_inherit_baseline": false,
+      "outcome_counts": {
+        "ENERGY": 13,
+        "FORKED": 15,
+        "ONSET_OR_SHAPE": 5091,
+        "REFRACTORY": 224,
+        "SNR": 21
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "anchors",
+      "seed": 0,
+      "snr_mode": "legacy",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9",
+      "total_forks_created": 45,
+      "total_gate_pass_node_ticks": 42
+    },
+    {
+      "condition": "anchors_legacy_fan",
+      "first_failed_gate_counts": {
+        "ALL_GATES_PASSED": 15,
+        "ENERGY": 13,
+        "ONSET_OR_SHAPE": 5091,
+        "REFRACTORY": 224,
+        "SNR": 21
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.00011428641704015994,
+        "energy_at_gate": 18.349583360106088,
+        "onset_z": 11.032703138499564,
+        "previous_activity": 0.08193512310501046,
+        "sensory_plv": 0.08793183690316192,
+        "snr": 22.624692777925517
+      },
+      "node_tick_rows": 5364,
+      "onset_inherit_baseline": false,
+      "outcome_counts": {
+        "ENERGY": 13,
+        "FORKED": 15,
+        "ONSET_OR_SHAPE": 5091,
+        "REFRACTORY": 224,
+        "SNR": 21
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "anchors",
+      "seed": 1,
+      "snr_mode": "legacy",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9",
+      "total_forks_created": 45,
+      "total_gate_pass_node_ticks": 42
+    },
+    {
+      "condition": "anchors_legacy_fan",
+      "first_failed_gate_counts": {
+        "ALL_GATES_PASSED": 15,
+        "ENERGY": 13,
+        "ONSET_OR_SHAPE": 5091,
+        "REFRACTORY": 224,
+        "SNR": 21
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.00011428641704015994,
+        "energy_at_gate": 18.252114111411757,
+        "onset_z": 11.031251380634156,
+        "previous_activity": 0.08193512310501046,
+        "sensory_plv": 0.09463032335876352,
+        "snr": 22.59453477914902
+      },
+      "node_tick_rows": 5364,
+      "onset_inherit_baseline": false,
+      "outcome_counts": {
+        "ENERGY": 13,
+        "FORKED": 15,
+        "ONSET_OR_SHAPE": 5091,
+        "REFRACTORY": 224,
+        "SNR": 21
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "anchors",
+      "seed": 2,
+      "snr_mode": "legacy",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9",
+      "total_forks_created": 45,
+      "total_gate_pass_node_ticks": 42
+    },
+    {
+      "condition": "broadcast_input_fan",
+      "first_failed_gate_counts": {
+        "ONSET_OR_SHAPE": 2415,
+        "SNR": 630
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.0,
+        "energy_at_gate": 35.356717122325364,
+        "onset_z": 70.54966361650627,
+        "previous_activity": 0.9689655173955293,
+        "sensory_plv": 0.9098228471032505,
+        "snr": 11.62896143389819
+      },
+      "node_tick_rows": 3045,
+      "onset_inherit_baseline": false,
+      "outcome_counts": {
+        "ONSET_OR_SHAPE": 2415,
+        "SNR": 630
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "broadcast",
+      "seed": 0,
+      "snr_mode": "input",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9",
+      "total_forks_created": 0,
+      "total_gate_pass_node_ticks": 0
+    },
+    {
+      "condition": "broadcast_input_fan",
+      "first_failed_gate_counts": {
+        "ONSET_OR_SHAPE": 2415,
+        "SNR": 630
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.0,
+        "energy_at_gate": 35.40872589531791,
+        "onset_z": 64.23718204779139,
+        "previous_activity": 0.9689655173955293,
+        "sensory_plv": 0.9210876842241961,
+        "snr": 11.631374383354421
+      },
+      "node_tick_rows": 3045,
+      "onset_inherit_baseline": false,
+      "outcome_counts": {
+        "ONSET_OR_SHAPE": 2415,
+        "SNR": 630
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "broadcast",
+      "seed": 1,
+      "snr_mode": "input",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9",
+      "total_forks_created": 0,
+      "total_gate_pass_node_ticks": 0
+    },
+    {
+      "condition": "broadcast_input_fan",
+      "first_failed_gate_counts": {
+        "ONSET_OR_SHAPE": 2415,
+        "SNR": 630
+      },
+      "mean_gate_values": {
+        "confidence_trend": 0.0,
+        "energy_at_gate": 29.329052073928132,
+        "onset_z": 100.98772209105076,
+        "previous_activity": 0.9689655173955293,
+        "sensory_plv": 0.927730609356672,
+        "snr": 11.415888061804747
+      },
+      "node_tick_rows": 3045,
+      "onset_inherit_baseline": false,
+      "outcome_counts": {
+        "ONSET_OR_SHAPE": 2415,
+        "SNR": 630
+      },
+      "post_ticks": 110,
+      "pre_ticks": 35,
+      "record_type": "fork_gate_condition_summary",
+      "routing": "broadcast",
+      "seed": 2,
+      "snr_mode": "input",
+      "software": {
+        "python_version": "3.12.4",
+        "torch_version": "2.15.0+cpu"
+      },
+      "strategy": "fan_3_6_9",
+      "total_forks_created": 0,
+      "total_gate_pass_node_ticks": 0
+    }
+  ],
+  "record_type": "fork_gate_diagnostic_summary",
+  "runs_completed": 12,
+  "runs_requested": 12,
+  "schema_version": 1,
+  "source_hashes": {
+    "fork_gate_diagnostic.py": "9a3efc73ee335751ce37dac31efccf86191ad1bc73673e227487c20f23bdcb3c",
+    "symplectic_rf.py": "3ccaa29b74a1837b560c0cce70c9ebbeef5492fc4190d59e6d7ccb98b6f62592"
+  }
+}
