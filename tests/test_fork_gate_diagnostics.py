@@ -103,7 +103,10 @@ def test_first_failure_is_earliest_ordered_gate():
            "age_pass": False, "energy_pass": False}
     assert first_failure_name(row) == "REFRACTORY"
     row["refractory_ok"] = True
+    row["frequency_cap_pass"] = False  # the cap is now the earliest failing gate
     assert first_failure_name(row) == "FORK_FREQUENCY_CAP"
+    row["frequency_cap_pass"] = True   # with both earlier gates passing, shape is the earliest failure
+    assert first_failure_name(row) == "ONSET_OR_SHAPE"
 
 
 if __name__ == "__main__":
