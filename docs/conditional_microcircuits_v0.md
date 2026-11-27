@@ -71,3 +71,35 @@ Return the JSON results and any errors. Do not retune on the held-out
 exception rows or label a physical candidate by intended wiring.
 This branch adds only new files. No prior protocol or artifacts modified.
 Author has not run the Python files in the repository environment.
+
+## Physical learning and development (additional pilot)
+
+`microcircuit_learning_growth.py` compares no reward, signed output error,
+and positive correct-output reinforcement on AND/OR/XOR. Identical initial
+weights, eight epochs, training amplitude .6 and phase 0; transfer only
+weights between independent samples, with explicit [-4,4] clamp. Test
+with dopamine zero and disjoint phase/amplitude contexts. This local
+eligibility rule cannot create edges, and may fail to learn even simple
+functions. Record that outcome, not a tuned replacement.
+
+Growth enabled vs disabled both execute metabolism and the same phase-continuous
+45 -> 54 Hz input, differing only by fork cap. Compare input coherence
+and uncalibrated corrected projection gates separately. A second paired
+arm explicitly reduces the non-anchor output neuron's starting energy;
+both pruning arms have zero reward and forks disabled. Record actual
+alpha/caste/edge counts. This is a targeted pruning intervention, not a
+claim of task-directed pruning. No autonomous useful growth assumed.
+
+    python experiments/microcircuit_learning_growth.py --seeds 0 --tasks and --output experiments/results/microcircuit_learning_growth_smoke_v0.json
+    python experiments/microcircuit_learning_growth.py --output experiments/results/microcircuit_learning_growth_v0.json
+
+`microcircuit_reasoner.pl` is an independent exact symbolic reference:
+infer all consistent two-input tables, distinguish equivalent/changed
+rewrites, and check exceptional changes are confined to the specified
+neighbour trigger. The tables must be grounded and fully measured before
+being treated as contracts; importing physical results and validating
+their evidence is still future work.
+
+    swipl -q -g run_tests -t halt test_microcircuit_reasoner.pl
+
+These added scripts/tests have not been executed in the repository environment.
