@@ -66,7 +66,7 @@ def run(seed: int, snr_db: float, window_ms: int, n_train: int, n_test: int, dri
     k = int((pred == y_te).sum())
     lo, hi = wilson(k, n_test)
     return [{
-        "record_type": "linear_matched_control", "seed": int(seed), "snr_db": float(snr_db),
+        "record_type": "linear_matched_control", "signal_protocol": "tempo_power_calibrated_v2", "seed": int(seed), "snr_db": float(snr_db),
         "window_ms": int(window_ms), "method": "linear_matched_quadrature", "trials": int(n_test),
         "correct": k, "accuracy": k / n_test, "wilson95": [lo, hi], "lambda": lam,
         "drive_amplitude": float(drive), "features": int(q_tr.shape[1]),
@@ -81,7 +81,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--n-train", type=int, default=200)
     p.add_argument("--n-test", type=int, default=100)
     p.add_argument("--drive-amplitude", type=float, default=0.05)
-    p.add_argument("--output", type=Path, default=Path("experiments/results/linear_matched.jsonl"))
+    p.add_argument("--output", type=Path, default=Path("experiments/results/linear_matched_v2.jsonl"))
     args = p.parse_args(argv)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, Any]] = []
@@ -90,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
             recs = run(seed, snr, args.window_ms, args.n_train, args.n_test, args.drive_amplitude)
             records.extend(recs)
             print(f"seed={seed} snr={snr:+.0f}dB linear_matched={recs[0]['accuracy']:.3f}", flush=True)
-    with args.output.open("w", encoding="utf-8") as out:
+    with args.output.open("x", encoding="utf-8") as out:
         for rec in records:
             out.write(json.dumps(rec, sort_keys=True) + "\n")
     print(f"Wrote {args.output}")

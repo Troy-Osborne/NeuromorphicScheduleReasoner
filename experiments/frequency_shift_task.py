@@ -23,6 +23,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import test_substrate_fixes as T
+from experiments.trial_state import independent_probe
 from symplectic_rf import CASTE_CON, MorphogeneticSubstrate
 
 PRE_TICKS = 35
@@ -40,22 +41,6 @@ CONDITIONS = (
     {"name": "fan_3_6_9_shift", "shift": True, "offsets_hz": (3.0, 6.0, 9.0), "max_forks": 4},
     {"name": "no_fork_stationary", "shift": False, "offsets_hz": (3.0,), "max_forks": 0},
 )
-
-
-def _reset_probe_state(substrate):
-    """Reset transient dynamics between probes, preserving learned topology."""
-    substrate.x.zero_()
-    substrate.y.zero_()
-    substrate.demod_c.zero_()
-    substrate.demod_s.zero_()
-    substrate.ref_phase.zero_()
-    substrate.x_history.zero_()
-    substrate.I_history.zero_()
-    substrate.phase_history.zero_()
-    substrate.dev_tick_spike_ring.zero_()
-    substrate.dev_tick_had_spike.zero_()
-    substrate.refract_ticks.zero_()
-    substrate.spike_ring.zero_()
 
 
 def decode_frequency(amplitudes, carrier_hz, alpha, caste, targets=(45.0, 54.0)):
@@ -82,13 +67,12 @@ def decode_frequency(amplitudes, carrier_hz, alpha, caste, targets=(45.0, 54.0))
 def measure_probe(substrate, target_hz, probe_ms=PROBE_MS, amplitude=DRIVE_AMPLITUDE,
                   phase_offset=0.0):
     """Measure one labeled sine probe using the live oscillator-state readout."""
-    _reset_probe_state(substrate)
-    sample_rate_hz = 1000.0 / substrate.dt
+    substrate = independent_probe(substrate)
     keep = min(PROBE_WINDOW_MS, probe_ms)
     sum_sq = torch.zeros(substrate.N, dtype=torch.float32, device=substrate.device)
     kept = 0
     for step in range(probe_ms):
-        time_s = step / sample_rate_hz
+        time_s = step * substrate.dt
         drive = amplitude * math.sin(2.0 * math.pi * target_hz * time_s + phase_offset)
         substrate.step_oscillators(drive)
         if step >= probe_ms - keep:
@@ -139,7 +123,8 @@ def run_condition(condition, seed, pre_ticks=PRE_TICKS, post_ticks=POST_TICKS,
         for target in (45.0, 54.0)
     }
     return {
-        "schema_version": 1,
+        "schema_version": 2,
+        "protocol": "frequency_shift_independent_probes_v2",
         "condition": condition["name"],
         "seed": int(seed),
         "config": {
@@ -168,7 +153,7 @@ def run_condition(condition, seed, pre_ticks=PRE_TICKS, post_ticks=POST_TICKS,
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("frequency_shift_results.jsonl"),
+    parser.add_argument("--output", type=Path, default=Path("frequency_shift_results_v2.jsonl"),
                         help="JSONL output path (one record per condition and seed)")
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(10)))
     parser.add_argument("--pre-ticks", type=int, default=PRE_TICKS)
@@ -178,7 +163,7 @@ def main(argv=None):
     if args.pre_ticks < 1 or args.post_ticks < 1 or args.probe_ms < 1:
         parser.error("tick counts and probe duration must be positive")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8") as out:
+    with args.output.open("x", encoding="utf-8") as out:
         for condition in CONDITIONS:
             rewards = []
             for seed in args.seeds:
