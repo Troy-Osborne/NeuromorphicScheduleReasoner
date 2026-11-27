@@ -45,6 +45,21 @@ def test_learning_and_grid():
     assert any(f["base_mismatches"]>0 for f in r["grid"]["frames"])
 
 
+def test_demorgan_contracts_to_and():
+    c=Circuit((Gate("na","not",("a",)),Gate("nb","not",("b",)),
+               Gate("g","or",("na","nb")),Gate("out","not",("g",))),"out")
+    assert simplify(c).cost()==1
+    assert simplify(c).table()==c.table()
+
+
+def test_partial_hypothesis_ambiguity():
+    r=run()
+    h=r["consistent_partial_hypotheses"]
+    assert len(h)>=2
+    assert r["discriminating_unobserved_rows"][0]["predict_zero"]>0
+    assert r["discriminating_unobserved_rows"][0]["predict_one"]>0
+
+
 def test_rejects_invalid_graph():
     try:
         Circuit((Gate("x","and",("missing","a")),),"x")

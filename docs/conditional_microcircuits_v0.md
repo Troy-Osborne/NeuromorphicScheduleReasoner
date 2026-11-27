@@ -103,3 +103,5 @@ their evidence is still future work.
     swipl -q -g run_tests -t halt test_microcircuit_reasoner.pl
 
 These added scripts/tests have not been executed in the repository environment.
+
+Whole-fragment primitive synthesis now contracts De Morgan's four-gate AND expression to a single AND after checking every row. Partial observations retain a set of distinct consistent truth tables, with unobserved rows ranked by the balance of predicted outputs. The chosen low-cost hypothesis is not automatically a validated contract. No global minimisation claim.

@@ -89,7 +89,14 @@ def simplify(c):
             kept.append(new)
             alias[g.name] = g.name
             signatures[signature] = g.name
-    return prune(Circuit(tuple(kept),alias[c.output]))
+    reduced = prune(Circuit(tuple(kept),alias[c.output]))
+    # A whole-fragment synthesis pass: match all 16 two-input primitives
+    # against the full four-input contract. A neighbour-sensitive function
+    # cannot be contracted to a context-blind primitive by this test.
+    table = reduced.table()
+    alternatives = [q for q in primitive_candidates()
+                    if q.cost() < reduced.cost() and q.table() == table]
+    return min(alternatives,key=lambda q:(q.cost(),repr(q))) if alternatives else reduced
 
 
 def fork_for_consumer(c, source, consumer, new_name):
@@ -231,6 +238,23 @@ def run():
     normal_family,normal_c = fit(normal,{"primitive"})
     partial_family,partial_c = fit(partial)
     full_family,full_c = fit(full)
+    # Keep competing exact hypotheses on observed rows, rather than
+    # claiming the minimum-cost chosen circuit is uniquely identified.
+    consistent = {}
+    for family,c in candidates():
+        c = simplify(c)
+        if errors(c,partial)==0:
+            key=c.table()
+            entry=consistent.get(key)
+            if entry is None or c.cost()<entry[1].cost():
+                consistent[key]=(family,c)
+    competing=[describe(f,c,partial,held) for f,c in consistent.values()]
+    discriminating=[]
+    for row,_ in held:
+        zero=sum(c.evaluate(row)==0 for _,c in consistent.values())
+        one=len(consistent)-zero
+        discriminating.append(dict(input=list(row),predict_zero=zero,predict_one=one))
+    discriminating.sort(key=lambda r:(-min(r["predict_zero"],r["predict_one"]),r["input"]))
     family_comparison = []
     for family in ("primitive","insertion","selector"):
         f,c = fit(partial,{family})
@@ -245,6 +269,10 @@ def run():
     # Strong equivalence checks on the entire declared 16-row domain.
     assert redundant.table() == forked.table() == cleaned.table()
     assert normal_c.table() == cleaned.table()
+    demorgan = Circuit((Gate("na","not",("a",)),Gate("nb","not",("b",)),
+                        Gate("either","or",("na","nb")),Gate("out","not",("either",))),"out")
+    demorgan_reduced=simplify(demorgan)
+    assert demorgan.table()==demorgan_reduced.table() and demorgan_reduced.cost()==1
     assert full_c.table() == tuple(map(target,DOMAIN))
     assert all(full_c.evaluate(r)==normal_c.evaluate(r) for r,_ in normal)
     # Show a concrete context-blind simplification fails when exceptions exist.
@@ -268,6 +296,9 @@ def run():
             "partial_model":describe(partial_family,partial_c,partial,held),
             "verified_model":describe(full_family,full_c,full,[]),
             "family_comparison":family_comparison,
+            "consistent_partial_hypotheses":competing,
+            "discriminating_unobserved_rows":discriminating,
+            "demorgan_rewrite":{"before":demorgan.cost(),"after":demorgan_reduced.cost(),"equivalent_all_rows":True},
             "threshold_unit":{"normal_weights":w_normal,"full_weights":w_full,
                "normal_train_errors":sum(perceptron_predict(w_normal,r)!=y for r,y in normal),
                "full_train_errors":sum(perceptron_predict(w_full,r)!=y for r,y in full)},
