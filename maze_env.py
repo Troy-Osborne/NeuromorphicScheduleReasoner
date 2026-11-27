@@ -30,6 +30,7 @@ DEV_SIZE = 7
 HELD_SIZE = 9
 DEV_SEEDS = (100, 101, 102, 103)
 HELD_SEEDS = (200, 201, 202, 203, 204, 205, 206, 207)
+HELD2_COUNT = 12   # fresh split for protocol C claim run (seeds 500 upward, see held2_layouts)
 MAX_DECISIONS = 40
 SLOT_ACTIVE_MS = 4
 SLOT_GUARD_MS = 5
@@ -101,6 +102,28 @@ def dev_layouts() -> list[Layout]:
 
 def held_layouts() -> list[Layout]:
     return _unique_layouts(HELD_SIZE, "held", HELD_SEEDS, len(HELD_SEEDS))
+
+
+def calibration_pool_hashes() -> set[str]:
+    """Wall hashes of the 9x9 calibration pool (seeds 300-419). held2 must not reuse any of them."""
+    return {make_layout(seed, HELD_SIZE, "calib").sha256 for seed in range(300, 420)}
+
+
+def held2_layouts() -> list[Layout]:
+    """Fresh held-out split for the protocol C claim run. Draws from seeds 500 upward, skipping any wall grid that
+    appears in dev, held, or the calibration pool, until HELD2_COUNT distinct layouts are found."""
+    excluded = calibration_pool_hashes() | {l.sha256 for l in dev_layouts()} | {l.sha256 for l in held_layouts()}
+    out: list[Layout] = []
+    seen: set[str] = set()
+    for seed in range(500, 500 + 200):
+        layout = make_layout(seed, HELD_SIZE, "held2")
+        if layout.sha256 in excluded or layout.sha256 in seen:
+            continue
+        seen.add(layout.sha256)
+        out.append(layout)
+        if len(out) == HELD2_COUNT:
+            break
+    return out
 
 
 def check_disjoint(dev: Sequence[Layout], held: Sequence[Layout]) -> None:

@@ -41,12 +41,14 @@ from symplectic_rf import MorphogeneticSubstrate, CASTE_CON
 PROTOCOL = "maze_benchmark_v2"
 DRIVE_AMPLITUDE = 0.05          # weak-drive regime (docs/tempo_readout_only_findings.md)
 READ_LAST_MS = 50
+FILTER_ALPHA = 0.40         # matched to measured substrate retention per decision
 SUBSTRATE_MAX_DELAY_MS = 35     # bridge-latency budget used by the compiled organism
 
 ARMS: dict[str, dict[str, Any]] = {
     "random": {"kind": "random"},
     "oracle_bfs": {"kind": "oracle"},
     "linear_matched_centroid": {"kind": "linear_centroid", "supervision_mode": "none"},
+    "linear_matched_filter": {"kind": "linear_filter", "alpha": 0.40, "supervision_mode": "supervised_bfs"},
     "linear_matched_bfs": {"kind": "linear_bfs", "supervision_mode": "supervised_bfs"},
     "C1_static_zero": {"kind": "substrate", "max_forks_per_tick": 0, "axonal_delay_init": "zero",
                        "delay_mutation_ms": 0, "snr_mode": "legacy"},
@@ -173,7 +175,7 @@ def substrate_decision(s: MorphogeneticSubstrate, obs: list[float], growth: bool
 
 def run_episode(arm_name: str, arm: dict[str, Any], layout: M.Layout, seed: int,
                 bfs_policy: torch.Tensor | None, max_decisions: int = M.MAX_DECISIONS,
-                scent_radius: int = M.SCENT_RADIUS) -> dict[str, Any]:
+                scent_radius: int = M.SCENT_RADIUS, filter_policy: torch.Tensor | None = None) -> dict[str, Any]:
     start, goal = M.episode_positions(layout, seed)
     pos = start
     actions: list[int | None] = []
@@ -184,10 +186,14 @@ def run_episode(arm_name: str, arm: dict[str, Any], layout: M.Layout, seed: int,
     rng = torch.Generator().manual_seed(seed * 7919 + 13)
     t0 = time.perf_counter()
     decisions = 0
+    filt = [0.0] * 11
     for _ in range(max_decisions):
         if pos == goal:
             break
         obs = M.encode_observation(layout, pos, goal, scent_radius=scent_radius)
+        if arm["kind"] == "linear_filter":
+            alpha = float(arm["alpha"])
+            filt = [alpha * a + b for a, b in zip(filt, obs)]
         kind = arm["kind"]
         if kind == "random":
             a: int | None = int(torch.randint(0, 4, (1,), generator=rng))
@@ -195,6 +201,9 @@ def run_episode(arm_name: str, arm: dict[str, Any], layout: M.Layout, seed: int,
             a = M.oracle_action(layout, pos, goal)
         elif kind == "linear_centroid":
             a = argmax_first(linear_centroid_scores(obs))
+        elif kind == "linear_filter":
+            assert filter_policy is not None
+            a = int((torch.tensor([filt], dtype=torch.float32) @ filter_policy).argmax(dim=1))
         elif kind == "linear_bfs":
             assert bfs_policy is not None
             a = int((torch.tensor([obs], dtype=torch.float32) @ bfs_policy).argmax(dim=1))
@@ -246,33 +255,54 @@ def source_hashes() -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--arms", nargs="+", default=list(ARMS), choices=list(ARMS))
-    p.add_argument("--split", choices=["dev", "held"], default="held")
+    p.add_argument("--split", choices=["dev", "held", "held2"], default="held")
     p.add_argument("--layouts", nargs="*", default=None, help="layout ids; default = all in the split")
     p.add_argument("--seeds", type=int, nargs="+", default=[0])
     p.add_argument("--output", type=Path, default=Path("experiments/results/maze_v2.jsonl"))
+    p.add_argument("--resume", action="store_true",
+                   help="append to --output and skip (arm, layout, seed) triples already recorded there")
     args = p.parse_args(argv)
 
     dev = M.dev_layouts()
     held = M.held_layouts()
+    held2 = M.held2_layouts()
     M.check_disjoint(dev, held)
-    layouts = dev if args.split == "dev" else held
+    M.check_disjoint(dev, held2)
+    M.check_disjoint(held, held2)
+    layouts = {"dev": dev, "held": held, "held2": held2}[args.split]
     if args.layouts:
         layouts = [l for l in layouts if l.layout_id in set(args.layouts)]
 
     bfs_policy = None
     if "linear_matched_bfs" in args.arms:
         bfs_policy = fit_bfs_ridge(dev)     # trained on dev only, for every split
+    filter_policy = None
+    if "linear_matched_filter" in args.arms:
+        import experiments.maze_filter_control as FC
+        import experiments.maze_linear_history as HL
+        X, y = FC.collect(dev, M.SCENT_RADIUS, FILTER_ALPHA)
+        filter_policy = HL.fit_ridge(X, y)  # dev only
 
     hashes = source_hashes()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     total = len(args.arms) * len(layouts) * len(args.seeds)
     done = 0
-    with args.output.open("w", encoding="utf-8") as out:
+    recorded: set[tuple[str, str, int]] = set()
+    if args.resume and args.output.exists():
+        for line in args.output.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                recorded.add((r["arm"], r["layout_id"], int(r["seed"])))
+        print(f"resume: {len(recorded)} episodes already recorded, skipping them", flush=True)
+    with args.output.open("a" if args.resume else "w", encoding="utf-8") as out:
         for arm_name in args.arms:
             arm = ARMS[arm_name]
             for layout in layouts:
                 for seed in args.seeds:
-                    rec = run_episode(arm_name, arm, layout, seed, bfs_policy)
+                    if (arm_name, layout.layout_id, int(seed)) in recorded:
+                        done += 1
+                        continue
+                    rec = run_episode(arm_name, arm, layout, seed, bfs_policy, filter_policy=filter_policy)
                     rec["source_hashes"] = hashes
                     out.write(json.dumps(rec, sort_keys=True) + "\n")
                     out.flush()
