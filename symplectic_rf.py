@@ -17,7 +17,7 @@ Design notes / spec deltas
   (5) Energy has a proportional drain and a cap. Sensory anchors are immune to apoptosis.
   (6) Sensory anchors, config 'anchor_layout': 'first_n' (default; nodes 0..n_anchors-1, one per comb frequency)
       or 'per_clone' (one per clone, at comb slot 'anchor_slot'; slot 1 = 45 Hz).
-  (7) SNR, config 'snr_mode': 'legacy' (power_in/(total-in), saturates at 100), 'x_analytic' (in-band/total on the
+  (7) SNR, config 'snr_mode': 'legacy' (historical invalid energy ratio; reproduction only), 'x_analytic' (in-band/total on the
       node state x), 'input' (in-band/total on the node's INPUT current). Analytic forms are ~1 for white noise
       (exponentially distributed per draw) and ~N/2 for a coherent tone. A resonator narrows any input, so only
       'input' can tell coherent drive from noise.
@@ -48,6 +48,27 @@ CASTE_POLICE     = 4
 
 Z32 = 32
 BAND_SHIFT_HZ = 3.0
+
+
+def carrier_projection_ratio(samples, omega_rad_ms, dt):
+    """Centred least-squares sinusoidal energy / residual energy per node.
+
+    The pseudoinverse handles non-integer cycles and rank-deficient carriers.
+    The ratio is capped at 100, with silence reported as zero.
+    """
+    x = samples.to(torch.float64)
+    x = x - x.mean(dim=1, keepdim=True)
+    time_ms = torch.arange(x.shape[1], device=x.device, dtype=x.dtype) * (dt * 1000.0)
+    phase = omega_rad_ms.to(x.dtype).unsqueeze(1) * time_ms
+    basis = torch.stack((torch.cos(phase), torch.sin(phase)), dim=-1)
+    basis = basis - basis.mean(dim=1, keepdim=True)
+    coef = torch.linalg.pinv(basis) @ x.unsqueeze(-1)
+    fitted = (basis @ coef).squeeze(-1)
+    total = x.square().sum(dim=1)
+    residual = (x - fitted).square().sum(dim=1)
+    projected = fitted.square().sum(dim=1)
+    ratio = projected / torch.maximum(residual, total * 1e-8).clamp_min(1e-30)
+    return torch.where(total > 1e-20, ratio.clamp(0, 100), 0.0).to(samples.dtype)
 
 
 class MorphogeneticSubstrate:
@@ -90,7 +111,7 @@ class MorphogeneticSubstrate:
         self.anchor_slot = int(config.get('anchor_slot', 1))
 
         self.snr_mode = str(config.get('snr_mode', 'legacy'))
-        assert self.snr_mode in ('legacy', 'x_analytic', 'input')
+        assert self.snr_mode in ('legacy', 'x_analytic', 'input', 'projection')
 
         self.onset_mode = str(config.get('onset_mode', 'ols'))
         assert self.onset_mode in ('ols', 'zgate', 'cusum')
@@ -498,7 +519,13 @@ class MorphogeneticSubstrate:
         self.onset_confirmed = confirmed & active
 
     def _snr(self):
-        """Per-node spectral SNR at the node's own carrier. See module note (7)."""
+        """Carrier metric. Legacy is retained only for historical reproduction.
+
+        Projection is a corrected carrier/residual ratio on x, not physical
+        input SNR. Its developmental threshold requires calibration.
+        """
+        if self.snr_mode == 'projection':
+            return carrier_projection_ratio(self.x_history, self.omega, self.dt)
         src = self.I_history if self.snr_mode == 'input' else self.x_history
         xh = src - src.mean(dim=1, keepdim=True)
         t_fast = torch.arange(self.SNR_win, dtype=torch.float32, device=self.device) * (self.dt * 1000.0)
