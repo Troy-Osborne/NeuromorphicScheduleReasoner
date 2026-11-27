@@ -16,7 +16,8 @@ import json
 import random
 from pathlib import Path
 
-LINEAR_CONTROLS = ("linear_matched_centroid", "linear_matched_bfs")
+LINEAR_CONTROLS = ("linear_matched_centroid", "linear_matched_bfs", "linear_matched_filter")
+MARGIN = 0.10   # precondition: each linear control clears random by this much (docs/maze_claim_C.md, section 3)
 SUBSTRATE_ARMS = ("C1_static_zero", "C2_static_fixedrandom", "C3_growth_zero",
                   "C4_growth_fixedrandom", "C5_growth_inherit_mutated")
 BOOTSTRAP = 2000
@@ -82,6 +83,25 @@ def main(argv: list[str] | None = None) -> int:
         dec = "-" if s["mean_decisions_on_success"] is None else f"{s['mean_decisions_on_success']:.1f}"
         print(f"{arm:28s} {s['episodes']:5d} {s['success_rate']:8.3f} {dec:>9s} "
               f"{s['collisions_per_episode']:8.2f} {s['no_action_rate']:7.3f}")
+    print("\nPrecondition: each linear control minus random >= MARGIN with layout-bootstrap interval above zero:")
+    precondition_ok = True
+    margin_checks = {}
+    for control in LINEAR_CONTROLS:
+        if control not in stats or "random" not in stats:
+            precondition_ok = False
+            print(f"  {control:26s} missing: precondition cannot be met")
+            continue
+        res = paired_diff_ci(rows, control, "random", rng)
+        if res is None:
+            precondition_ok = False
+            continue
+        ok = res["difference"] >= MARGIN and res["ci95_over_layouts"][0] > 0.0
+        precondition_ok = precondition_ok and ok
+        margin_checks[control] = {**res, "clears_margin": ok}
+        print(f"  {control:26s} vs random diff={res['difference']:+.3f} "
+              f"CI={res['ci95_over_layouts'][0]:+.3f}..{res['ci95_over_layouts'][1]:+.3f} "
+              f"{'clears' if ok else 'BELOW MARGIN'}")
+    print(f"  precondition: {'MET' if precondition_ok else 'NOT MET'}")
     print("\nClaim rule: substrate minus each linear control (paired, bootstrap over layouts):")
     claims = {}
     for arm in SUBSTRATE_ARMS:
@@ -95,7 +115,20 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  {arm:26s} vs {control:24s} diff={res['difference']:+.3f} "
                   f"CI={res['ci95_over_layouts'][0]:+.3f}..{res['ci95_over_layouts'][1]:+.3f} "
                   f"{'CLAIM' if res['excludes_zero'] and res['difference'] > 0 else 'no claim'}")
-    summary = {"source": args.path.name, "per_arm": stats,
+    verdicts = {}
+    for arm in SUBSTRATE_ARMS:
+        if not precondition_ok:
+            verdicts[arm] = "undecided(controls_below_margin)"
+            continue
+        wins = all(
+            claims.get((arm, c)) is not None and claims[(arm, c)]["excludes_zero"]
+            and claims[(arm, c)]["difference"] > 0 for c in LINEAR_CONTROLS)
+        verdicts[arm] = "CLAIM" if wins else "no claim"
+    print("\nVerdicts:")
+    for arm, v in verdicts.items():
+        print(f"  {arm:26s} {v}")
+    summary = {"source": args.path.name, "per_arm": stats, "precondition_met": precondition_ok,
+               "margin_checks": margin_checks, "verdicts": verdicts,
                "claims": {f"{a} vs {c}": v for (a, c), v in claims.items()}}
     out = args.path.with_suffix("").with_name(args.path.stem + ".analysis.json")
     out.write_text(json.dumps(summary, indent=2, sort_keys=True), encoding="utf-8")
