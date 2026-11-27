@@ -1,0 +1,9 @@
+/home/claude/venv/lib/python3.12/site-packages/torch/_subclasses/functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+seed=0 snr=+0dB substrate_pool_readout=0.260 substrate_node_readout=0.620 oracle_fourier_readout=0.910 substrate_quadrature_readout=0.870 goertzel=0.920 resonator=0.880 majority_class=0.300
+seed=0 snr=-10dB substrate_pool_readout=0.290 substrate_node_readout=0.190 oracle_fourier_readout=0.440 substrate_quadrature_readout=0.390 goertzel=0.470 resonator=0.450 majority_class=0.290
+seed=1 snr=+0dB substrate_pool_readout=0.270 substrate_node_readout=0.500 oracle_fourier_readout=0.880 substrate_quadrature_readout=0.820 goertzel=0.930 resonator=0.890 majority_class=0.350
+seed=1 snr=-10dB substrate_pool_readout=0.230 substrate_node_readout=0.260 oracle_fourier_readout=0.560 substrate_quadrature_readout=0.360 goertzel=0.580 resonator=0.560 majority_class=0.280
+seed=2 snr=+0dB substrate_pool_readout=0.310 substrate_node_readout=0.590 oracle_fourier_readout=0.930 substrate_quadrature_readout=0.870 goertzel=0.940 resonator=0.940 majority_class=0.310
+seed=2 snr=-10dB substrate_pool_readout=0.260 substrate_node_readout=0.220 oracle_fourier_readout=0.440 substrate_quadrature_readout=0.400 goertzel=0.510 resonator=0.470 majority_class=0.300
+Wrote experiments/results/tempo_readout_fixed_drive0p05_win100_quad.jsonl

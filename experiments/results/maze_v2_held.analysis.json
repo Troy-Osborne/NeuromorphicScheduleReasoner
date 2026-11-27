@@ -1,0 +1,116 @@
+{
+  "claims": {
+    "C1_static_zero vs linear_matched_bfs": {
+      "ci95_over_layouts": [
+        -0.0625,
+        -0.0125
+      ],
+      "difference": -0.0375,
+      "excludes_zero": true,
+      "layouts": 8,
+      "pairs": 160
+    },
+    "C1_static_zero vs linear_matched_centroid": {
+      "ci95_over_layouts": [
+        -0.09375,
+        -0.01875
+      ],
+      "difference": -0.05625,
+      "excludes_zero": true,
+      "layouts": 8,
+      "pairs": 160
+    },
+    "C2_static_fixedrandom vs linear_matched_bfs": {
+      "ci95_over_layouts": [
+        -0.06875,
+        -0.0125
+      ],
+      "difference": -0.0375,
+      "excludes_zero": true,
+      "layouts": 8,
+      "pairs": 160
+    },
+    "C2_static_fixedrandom vs linear_matched_centroid": {
+      "ci95_over_layouts": [
+        -0.09375,
+        -0.025
+      ],
+      "difference": -0.05625,
+      "excludes_zero": true,
+      "layouts": 8,
+      "pairs": 160
+    },
+    "C3_growth_zero vs linear_matched_bfs": {
+      "ci95_over_layouts": [
+        -0.1,
+        0.0
+      ],
+      "difference": -0.04081632653061224,
+      "excludes_zero": false,
+      "layouts": 3,
+      "pairs": 49
+    },
+    "C3_growth_zero vs linear_matched_centroid": {
+      "ci95_over_layouts": [
+        -0.05,
+        0.0
+      ],
+      "difference": -0.02040816326530612,
+      "excludes_zero": false,
+      "layouts": 3,
+      "pairs": 49
+    }
+  },
+  "per_arm": {
+    "C1_static_zero": {
+      "collisions_per_episode": 38.83125,
+      "episodes": 160,
+      "mean_decisions_on_success": null,
+      "no_action_rate": 0.0,
+      "success_rate": 0.0
+    },
+    "C2_static_fixedrandom": {
+      "collisions_per_episode": 38.83125,
+      "episodes": 160,
+      "mean_decisions_on_success": null,
+      "no_action_rate": 0.0,
+      "success_rate": 0.0
+    },
+    "C3_growth_zero": {
+      "collisions_per_episode": 38.83673469387755,
+      "episodes": 49,
+      "mean_decisions_on_success": null,
+      "no_action_rate": 0.0,
+      "success_rate": 0.0
+    },
+    "linear_matched_bfs": {
+      "collisions_per_episode": 2.34375,
+      "episodes": 160,
+      "mean_decisions_on_success": 10.833333333333334,
+      "no_action_rate": 0.0,
+      "success_rate": 0.0375
+    },
+    "linear_matched_centroid": {
+      "collisions_per_episode": 0.0,
+      "episodes": 160,
+      "mean_decisions_on_success": 11.11111111111111,
+      "no_action_rate": 0.0,
+      "success_rate": 0.05625
+    },
+    "oracle_bfs": {
+      "collisions_per_episode": 0.0,
+      "episodes": 160,
+      "mean_decisions_on_success": 14.40625,
+      "no_action_rate": 0.0,
+      "success_rate": 1.0
+    },
+    "random": {
+      "collisions_per_episode": 20.46875,
+      "episodes": 160,
+      "mean_decisions_on_success": null,
+      "no_action_rate": 0.0,
+      "success_rate": 0.0
+    }
+  },
+  "source": "maze_v2_held.jsonl"
+}

@@ -1,0 +1,10 @@
+/home/claude/venv/lib/python3.12/site-packages/torch/_subclasses/functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+/home/claude/deliver2/repo/experiments/trained_specialist_gate.py:91: UserWarning: Converting a tensor with requires_grad=True to a scalar may lead to unexpected behavior.
+Consider using tensor.detach() first. (Triggered internally at /__w/pytorch/pytorch/torch/csrc/autograd/generated/python_variable_methods.cpp:820.)
+  losses.append(float(loss))
+seed=0 snr=-10dB trained_oscillator=0.850(train 1.00) trained_linear=0.930(train 1.00)
+seed=1 snr=-10dB trained_oscillator=0.870(train 1.00) trained_linear=0.900(train 1.00)
+seed=2 snr=-10dB trained_oscillator=0.880(train 1.00) trained_linear=0.930(train 1.00)
+oscillator mean=0.867 linear mean=0.920 per_seed_ge=False mean_higher=False GATE=FAIL
+Wrote experiments/results/specialist_gate_win333_snr-10_valselect.jsonl

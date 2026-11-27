@@ -1,0 +1,12 @@
+/home/claude/venv/lib/python3.12/site-packages/torch/_subclasses/functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+seed=0 snr=+0dB substrate_pool_readout=0.253 substrate_node_readout=0.620 oracle_fourier_readout=0.927 goertzel=0.927 resonator=0.913 majority_class=0.293
+seed=0 snr=-10dB substrate_pool_readout=0.260 substrate_node_readout=0.240 oracle_fourier_readout=0.527 goertzel=0.553 resonator=0.540 majority_class=0.293
+seed=0 snr=-20dB substrate_pool_readout=0.227 substrate_node_readout=0.293 oracle_fourier_readout=0.227 goertzel=0.300 resonator=0.280 majority_class=0.260
+seed=1 snr=+0dB substrate_pool_readout=0.253 substrate_node_readout=0.600 oracle_fourier_readout=0.947 goertzel=0.960 resonator=0.913 majority_class=0.307
+seed=1 snr=-10dB substrate_pool_readout=0.240 substrate_node_readout=0.247 oracle_fourier_readout=0.573 goertzel=0.560 resonator=0.520 majority_class=0.293
+seed=1 snr=-20dB substrate_pool_readout=0.273 substrate_node_readout=0.260 oracle_fourier_readout=0.300 goertzel=0.340 resonator=0.347 majority_class=0.293
+seed=2 snr=+0dB substrate_pool_readout=0.247 substrate_node_readout=0.640 oracle_fourier_readout=0.967 goertzel=0.967 resonator=0.927 majority_class=0.327
+seed=2 snr=-10dB substrate_pool_readout=0.300 substrate_node_readout=0.213 oracle_fourier_readout=0.500 goertzel=0.533 resonator=0.467 majority_class=0.300
+seed=2 snr=-20dB substrate_pool_readout=0.213 substrate_node_readout=0.267 oracle_fourier_readout=0.300 goertzel=0.360 resonator=0.380 majority_class=0.287
+Wrote experiments/results/tempo_readout_fixed_drive0p05.jsonl

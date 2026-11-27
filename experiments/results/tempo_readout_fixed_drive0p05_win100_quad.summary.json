@@ -1,0 +1,105 @@
+{
+  "chance": 0.25,
+  "node_readout_per_seed": {
+    "-10.0": [
+      0.19,
+      0.26,
+      0.22
+    ],
+    "0.0": [
+      0.62,
+      0.5,
+      0.59
+    ]
+  },
+  "rows": [
+    {
+      "methods": {
+        "goertzel": {
+          "mean": 0.93,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.009999999999999953
+        },
+        "majority_class": {
+          "mean": 0.32,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.026457513110645897
+        },
+        "oracle_fourier_readout": {
+          "mean": 0.9066666666666667,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.025166114784235857
+        },
+        "resonator": {
+          "mean": 0.9033333333333333,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.032145502536643146
+        },
+        "substrate_node_readout": {
+          "mean": 0.57,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.06244997998398397
+        },
+        "substrate_pool_readout": {
+          "mean": 0.28,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.026457513110645897
+        },
+        "substrate_quadrature_readout": {
+          "mean": 0.8533333333333334,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.028867513459481315
+        }
+      },
+      "snr_db": 0.0
+    },
+    {
+      "methods": {
+        "goertzel": {
+          "mean": 0.52,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.05567764362830021
+        },
+        "majority_class": {
+          "mean": 0.29,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.009999999999999981
+        },
+        "oracle_fourier_readout": {
+          "mean": 0.48,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.06928203230275512
+        },
+        "resonator": {
+          "mean": 0.49333333333333335,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.05859465277082318
+        },
+        "substrate_node_readout": {
+          "mean": 0.22333333333333336,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.035118845842842465
+        },
+        "substrate_pool_readout": {
+          "mean": 0.26,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.029999999999999985
+        },
+        "substrate_quadrature_readout": {
+          "mean": 0.3833333333333333,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.020816659994661344
+        }
+      },
+      "snr_db": -10.0
+    }
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "source": "tempo_readout_fixed_drive0p05_win100_quad.jsonl",
+  "test_trials_per_seed": 100,
+  "window_ms": 100
+}

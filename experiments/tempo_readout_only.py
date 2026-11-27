@@ -44,10 +44,10 @@ from experiments.tempo_reference_baselines import (
     CLASSES_HZ, FS_HZ, goertzel_scores, resonator_scores, make_signals, wilson,
 )
 
-WINDOW_MS = 100
-SNRS_DB = (0.0, -10.0, -20.0)
-N_TRAIN = 300
-N_TEST = 150
+WINDOW_MS = 100                 # overridden by --window-ms
+SNRS_DB = (0.0, -10.0, -20.0)  # overridden by --snrs
+N_TRAIN = 300                   # overridden by --n-train
+N_TEST = 150                    # overridden by --n-test
 DRIVE_AMPLITUDE = 0.85          # saturating: destroys frequency selectivity (see docs); 0.05 is the tested regime
 POOL_HALF_WIDTH_HZ = 1.49
 LAMBDAS = (1e-3, 1e-2, 1e-1, 1.0, 10.0, 100.0)
@@ -78,25 +78,41 @@ def build_reservoir(seed: int, seeded_carriers: bool = False) -> MorphogeneticSu
 DRIVE_AMPLITUDE_RUN = DRIVE_AMPLITUDE
 
 
-def respond(substrate: MorphogeneticSubstrate, signals: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-    """Run each trial from a reset state. Returns node features [n, N] and pool features [n, 4]."""
+def respond(substrate: MorphogeneticSubstrate, signals: torch.Tensor):
+    """Run each trial from a reset state.
+
+    Returns node RMS features [n, N], pool features [n, 4], and node quadrature features [n, N*4]: for every node
+    and every class frequency, the power of that node's own output x(t) at the class carrier (Goertzel on the
+    node). The quadrature features keep frequency and phase information that RMS discards.
+    """
     n = signals.shape[0]
     node = torch.zeros(n, substrate.N)
     pool = torch.zeros(n, len(CLASSES_HZ))
+    quad = torch.zeros(n, substrate.N * len(CLASSES_HZ))
+    T_len = signals.shape[1]
+    t_s = torch.arange(T_len, dtype=torch.float32) / FS_HZ
+    cos_b = torch.stack([torch.cos(2 * math.pi * f * t_s) for f in CLASSES_HZ], dim=1)  # [T, 4]
+    sin_b = torch.stack([torch.sin(2 * math.pi * f * t_s) for f in CLASSES_HZ], dim=1)
     hz = substrate.omega * 1000.0 / (2.0 * math.pi)
     live = (substrate.caste == CASTE_CON) & (substrate.alpha > 0.1)
     masks = [live & ((hz - f).abs() <= POOL_HALF_WIDTH_HZ) for f in CLASSES_HZ]
     for i in range(n):
         _reset_probe_state(substrate)
         acc = torch.zeros(substrate.N)
-        for t in range(WINDOW_MS):
+        traj = torch.zeros(T_len, substrate.N)
+        for t in range(T_len):
             substrate.step_oscillators(DRIVE_AMPLITUDE_RUN * float(signals[i, t]))
             acc += substrate.x.square() + substrate.y.square()
-        rms = torch.sqrt(acc / WINDOW_MS)
+            traj[t] = substrate.x
+        rms = torch.sqrt(acc / T_len)
         node[i] = rms
+        c = cos_b.T @ traj          # [4, N]
+        sn = sin_b.T @ traj         # [4, N]
+        power = (c.square() + sn.square()) * (2.0 / T_len) ** 2
+        quad[i] = power.T.reshape(-1)  # node-major: node j, class k -> index j*4 + k
         for k, m in enumerate(masks):
             pool[i, k] = float(rms[m].mean()) if bool(m.any()) else 0.0
-    return node, pool
+    return node, pool, quad
 
 
 def _standardise(train: torch.Tensor, other: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
@@ -140,13 +156,14 @@ def fit_readout(train_x: torch.Tensor, train_y: torch.Tensor, test_x: torch.Tens
 
 
 def evaluate(seed: int, snr_db: float, substrate: MorphogeneticSubstrate, reservoir: str = "fixed") -> list[dict[str, Any]]:
-    gen = torch.Generator().manual_seed(seed * 100000 + int(-snr_db) * 10 + 900)
+    signals_window = WINDOW_MS
+    gen = torch.Generator().manual_seed(seed * 100000 + int(-snr_db) * 10 + 900 + WINDOW_MS)
     x_all, y_all = make_signals(N_TRAIN + N_TEST, snr_db, WINDOW_MS, gen)
     x_tr, y_tr = x_all[:N_TRAIN], y_all[:N_TRAIN]
     x_te, y_te = x_all[N_TRAIN:], y_all[N_TRAIN:]
 
-    node_tr, pool_tr = respond(substrate, x_tr)
-    node_te, pool_te = respond(substrate, x_te)
+    node_tr, pool_tr, quad_tr = respond(substrate, x_tr)
+    node_te, pool_te, quad_te = respond(substrate, x_te)
 
     results = []
     majority = int(torch.bincount(y_te, minlength=len(CLASSES_HZ)).argmax())
@@ -157,7 +174,7 @@ def evaluate(seed: int, snr_db: float, substrate: MorphogeneticSubstrate, reserv
         lo, hi = wilson(k, N_TEST)
         rec = {
             "record_type": "tempo_readout_only",
-            "seed": int(seed), "snr_db": float(snr_db), "window_ms": WINDOW_MS,
+            "seed": int(seed), "snr_db": float(snr_db), "window_ms": int(signals_window),
             "method": method, "reservoir": reservoir, "trials": N_TEST, "correct": k, "accuracy": k / N_TEST,
             "wilson95": [lo, hi],
         }
@@ -174,6 +191,8 @@ def evaluate(seed: int, snr_db: float, substrate: MorphogeneticSubstrate, reserv
     oracle_tr, oracle_te = goertzel_scores(x_tr), goertzel_scores(x_te)
     oracle_pred, lam_oracle = fit_readout(oracle_tr, y_tr, oracle_te)
     record("oracle_fourier_readout", oracle_pred, {"lambda": lam_oracle})
+    pred_quad, lam_quad = fit_readout(quad_tr, y_tr, quad_te)
+    record("substrate_quadrature_readout", pred_quad, {"lambda": lam_quad, "features": quad_tr.shape[1]})
     record("goertzel", goertzel_scores(x_te).argmax(dim=1))
     record("resonator", resonator_scores(x_te).argmax(dim=1))
     record("majority_class", torch.full_like(y_te, majority), {"majority_accuracy": majority_acc})
@@ -186,17 +205,24 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--output", type=Path, default=Path("experiments/results/tempo_readout_only.jsonl"))
     p.add_argument("--drive-amplitude", type=float, default=DRIVE_AMPLITUDE,
                    help="drive scale into the substrate; 0.85 saturates, weaker keeps frequency selectivity")
+    p.add_argument("--window-ms", type=int, default=100, help="signal and readout window length in ms")
+    p.add_argument("--snrs", type=float, nargs="+", default=[0.0, -10.0, -20.0], help="SNR levels in dB")
+    p.add_argument("--n-train", type=int, default=300)
+    p.add_argument("--n-test", type=int, default=150)
     p.add_argument("--seeded-carriers", action="store_true",
                    help="control: pre-tune live nodes to the class carriers (not growth)")
     args = p.parse_args(argv)
-    global DRIVE_AMPLITUDE_RUN
+    global DRIVE_AMPLITUDE_RUN, WINDOW_MS, N_TRAIN, N_TEST
     DRIVE_AMPLITUDE_RUN = float(args.drive_amplitude)
-    reservoir = ("seeded_carriers" if args.seeded_carriers else "fixed") + f"_drive{DRIVE_AMPLITUDE_RUN:g}"
+    WINDOW_MS = int(args.window_ms)
+    N_TRAIN, N_TEST = int(args.n_train), int(args.n_test)
+    snrs = tuple(args.snrs)
+    reservoir = ("seeded_carriers" if args.seeded_carriers else "fixed") + f"_drive{DRIVE_AMPLITUDE_RUN:g}_win{WINDOW_MS}"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     records: list[dict[str, Any]] = []
     for seed in args.seeds:
         substrate = build_reservoir(seed, seeded_carriers=args.seeded_carriers)
-        for snr in SNRS_DB:
+        for snr in snrs:
             recs = evaluate(seed, snr, substrate, reservoir=reservoir)
             records.extend(recs)
             summary = " ".join(f"{r['method']}={r['accuracy']:.3f}" for r in recs)

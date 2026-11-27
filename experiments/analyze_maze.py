@@ -1,0 +1,107 @@
+"""Analysis of the maze benchmark (docs/maze_benchmark_spec_v2.md, section 6 claim rule).
+
+Usage (no torch needed):
+    python experiments/analyze_maze.py experiments/results/maze_v2_held.jsonl
+
+Reports, per arm: success rate, mean decisions among successes, collisions per episode, no-action rate.
+For each substrate arm: paired difference in success against each linear matched control, matched on
+(layout_id, seed). Intervals are bootstrap 95% over LAYOUTS (the unit of generalisation), resampling layouts with
+their seeds kept together. A substrate arm claims a contribution only if both differences have intervals above zero.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import json
+import random
+from pathlib import Path
+
+LINEAR_CONTROLS = ("linear_matched_centroid", "linear_matched_bfs")
+SUBSTRATE_ARMS = ("C1_static_zero", "C2_static_fixedrandom", "C3_growth_zero",
+                  "C4_growth_fixedrandom", "C5_growth_inherit_mutated")
+BOOTSTRAP = 2000
+
+
+def load(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def per_arm(rows: list[dict]) -> dict[str, dict]:
+    out: dict[str, dict] = {}
+    by_arm = collections.defaultdict(list)
+    for r in rows:
+        by_arm[r["arm"]].append(r)
+    for arm, rs in by_arm.items():
+        n = len(rs)
+        succ = [r for r in rs if r["success"]]
+        out[arm] = {
+            "episodes": n,
+            "success_rate": len(succ) / n,
+            "mean_decisions_on_success": (sum(r["decisions"] for r in succ) / len(succ)) if succ else None,
+            "collisions_per_episode": sum(r["collisions"] for r in rs) / n,
+            "no_action_rate": sum(r["no_action_count"] for r in rs) / max(1, sum(r["decisions"] for r in rs)),
+        }
+    return out
+
+
+def paired_diff_ci(rows: list[dict], arm: str, control: str, rng: random.Random) -> dict | None:
+    key = lambda r: (r["layout_id"], r["seed"])
+    a = {key(r): float(r["success"]) for r in rows if r["arm"] == arm}
+    c = {key(r): float(r["success"]) for r in rows if r["arm"] == control}
+    keys = [k for k in a if k in c]
+    if not keys:
+        return None
+    diffs = [a[k] - c[k] for k in keys]
+    point = sum(diffs) / len(diffs)
+    by_layout = collections.defaultdict(list)
+    for k in keys:
+        by_layout[k[0]].append(a[k] - c[k])
+    layouts = list(by_layout)
+    boots = []
+    for _ in range(BOOTSTRAP):
+        sample = [rng.choice(layouts) for _ in layouts]
+        vals = [d for lay in sample for d in by_layout[lay]]
+        boots.append(sum(vals) / len(vals))
+    boots.sort()
+    lo = boots[int(0.025 * BOOTSTRAP)]
+    hi = boots[int(0.975 * BOOTSTRAP) - 1]
+    return {"pairs": len(keys), "layouts": len(layouts), "difference": point,
+            "ci95_over_layouts": [lo, hi], "excludes_zero": (lo > 0.0 or hi < 0.0)}
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("path", type=Path)
+    args = p.parse_args(argv)
+    rows = load(args.path)
+    stats = per_arm(rows)
+    rng = random.Random(0)
+    print(f"{'arm':28s} {'n':>5s} {'success':>8s} {'dec|succ':>9s} {'coll/ep':>8s} {'no_act':>7s}")
+    for arm in sorted(stats):
+        s = stats[arm]
+        dec = "-" if s["mean_decisions_on_success"] is None else f"{s['mean_decisions_on_success']:.1f}"
+        print(f"{arm:28s} {s['episodes']:5d} {s['success_rate']:8.3f} {dec:>9s} "
+              f"{s['collisions_per_episode']:8.2f} {s['no_action_rate']:7.3f}")
+    print("\nClaim rule: substrate minus each linear control (paired, bootstrap over layouts):")
+    claims = {}
+    for arm in SUBSTRATE_ARMS:
+        if arm not in stats:
+            continue
+        for control in LINEAR_CONTROLS:
+            res = paired_diff_ci(rows, arm, control, rng)
+            if res is None:
+                continue
+            claims[(arm, control)] = res
+            print(f"  {arm:26s} vs {control:24s} diff={res['difference']:+.3f} "
+                  f"CI={res['ci95_over_layouts'][0]:+.3f}..{res['ci95_over_layouts'][1]:+.3f} "
+                  f"{'CLAIM' if res['excludes_zero'] and res['difference'] > 0 else 'no claim'}")
+    summary = {"source": args.path.name, "per_arm": stats,
+               "claims": {f"{a} vs {c}": v for (a, c), v in claims.items()}}
+    out = args.path.with_suffix("").with_name(args.path.stem + ".analysis.json")
+    out.write_text(json.dumps(summary, indent=2, sort_keys=True), encoding="utf-8")
+    print(f"wrote {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

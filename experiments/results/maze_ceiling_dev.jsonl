@@ -1,0 +1,4 @@
+{"episodes": 200, "history_k": 1, "max_decisions": 40, "protocol": "leave_one_layout_out", "record_type": "maze_ceiling", "scent_radius": 3, "split": "dev", "success": 0.125, "table_sizes": [154, 163, 148, 161], "unseen_keys_terminations": 107}
+{"episodes": 200, "history_k": 4, "max_decisions": 40, "protocol": "leave_one_layout_out", "record_type": "maze_ceiling", "scent_radius": 3, "split": "dev", "success": 0.1, "table_sizes": [983, 1060, 992, 1131], "unseen_keys_terminations": 180}
+{"episodes": 200, "history_k": 1, "max_decisions": 40, "protocol": "leave_one_layout_out", "record_type": "maze_ceiling", "scent_radius": 6, "split": "dev", "success": 0.075, "table_sizes": [141, 150, 134, 147], "unseen_keys_terminations": 135}
+{"episodes": 200, "history_k": 4, "max_decisions": 40, "protocol": "leave_one_layout_out", "record_type": "maze_ceiling", "scent_radius": 6, "split": "dev", "success": 0.08, "table_sizes": [842, 905, 825, 954], "unseen_keys_terminations": 184}

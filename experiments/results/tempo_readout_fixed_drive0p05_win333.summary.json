@@ -1,0 +1,95 @@
+{
+  "chance": 0.25,
+  "node_readout_per_seed": {
+    "-10.0": [
+      0.34,
+      0.33,
+      0.29
+    ],
+    "0.0": [
+      0.59,
+      0.53,
+      0.64
+    ]
+  },
+  "rows": [
+    {
+      "methods": {
+        "goertzel": {
+          "mean": 1.0,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.0
+        },
+        "majority_class": {
+          "mean": 0.29333333333333333,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.015275252316519456
+        },
+        "oracle_fourier_readout": {
+          "mean": 1.0,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.0
+        },
+        "resonator": {
+          "mean": 1.0,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.0
+        },
+        "substrate_node_readout": {
+          "mean": 0.5866666666666667,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.05507570547286101
+        },
+        "substrate_pool_readout": {
+          "mean": 0.2833333333333333,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.03055050463303893
+        }
+      },
+      "snr_db": 0.0
+    },
+    {
+      "methods": {
+        "goertzel": {
+          "mean": 0.9766666666666666,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.01527525231651948
+        },
+        "majority_class": {
+          "mean": 0.2866666666666667,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.005773502691896231
+        },
+        "oracle_fourier_readout": {
+          "mean": 0.9766666666666666,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.011547005383792525
+        },
+        "resonator": {
+          "mean": 0.9566666666666667,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.032145502536643146
+        },
+        "substrate_node_readout": {
+          "mean": 0.32,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.026457513110645932
+        },
+        "substrate_pool_readout": {
+          "mean": 0.25333333333333335,
+          "n_seeds": 3,
+          "sd_over_seeds": 0.032145502536643174
+        }
+      },
+      "snr_db": -10.0
+    }
+  ],
+  "seeds": [
+    0,
+    1,
+    2
+  ],
+  "source": "tempo_readout_fixed_drive0p05_win333.jsonl",
+  "test_trials_per_seed": 100,
+  "window_ms": 333
+}
