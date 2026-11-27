@@ -888,7 +888,13 @@ class MorphogeneticSubstrate:
         print(f"[4] qFHRR round-trip similarity: {sim:.4f}")
         assert abs(sim - 1.0) < 1e-3, f"Round-trip failed: {sim}"
 
-        self.export_telemetry_to_prolog('telemetry_facts.pl', force=True)
-        assert os.path.exists('telemetry_facts.pl'), "telemetry_facts.pl not written"
-        print(f"[5] telemetry_facts.pl written ({os.path.getsize('telemetry_facts.pl')} bytes)")
+        # Write to a scratch directory: the tracked telemetry_facts.pl in the
+        # repository is an input to the Prolog inducer tests and must not be
+        # overwritten by a smoke run.
+        import tempfile
+        with tempfile.TemporaryDirectory() as scratch:
+            smoke_path = os.path.join(scratch, 'telemetry_facts.pl')
+            self.export_telemetry_to_prolog(smoke_path, force=True)
+            assert os.path.exists(smoke_path), "telemetry_facts.pl not written"
+            print(f"[5] smoke telemetry written to scratch ({os.path.getsize(smoke_path)} bytes)")
         print("=== SMOKE TEST PASSED ===\n")
