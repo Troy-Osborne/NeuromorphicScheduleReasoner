@@ -9,6 +9,7 @@ frequency classifier over oscillator amplitudes; it does not inspect onset flags
 award credit for creating nodes.
 """
 import argparse
+import hashlib
 import json
 import math
 import platform
@@ -50,18 +51,27 @@ def decode_frequency(amplitudes, carrier_hz, alpha, caste, targets=(45.0, 54.0))
     nearest task-frequency pool. Pool scores are alpha-weighted means, so extra
     clones do not automatically win merely by increasing the pool size.
     """
+    if len(targets) != 2 or targets[0] == targets[1]:
+        raise ValueError("expected two distinct target frequencies")
     scores = {}
     active = (caste == CASTE_CON) & (alpha > 0.1)
-    for target in targets:
-        pool = active & ((carrier_hz - target).abs() <= (abs(targets[1] - targets[0]) / 2.0))
+    half_width = abs(targets[1] - targets[0]) / 2.0
+    distances = [(carrier_hz - target).abs() for target in targets]
+    # An equidistant carrier belongs to neither pool. Use a small tolerance
+    # in Hz for rounding from the float32 rad/ms representation.
+    ambiguous = torch.isclose(distances[0], distances[1], atol=1e-5, rtol=0.)
+    for i, target in enumerate(targets):
+        pool = active & ~ambiguous & (distances[i] <= half_width) & (distances[i] < distances[1-i])
         if bool(pool.any()):
             weights = alpha[pool]
             scores[str(int(target))] = float((amplitudes[pool] * weights).sum() / weights.sum())
         else:
             scores[str(int(target))] = 0.0
-    # Stable tie-break: 45 Hz wins exact ties.
-    prediction = max(targets, key=lambda target: (scores[str(int(target))], -target))
-    return int(prediction), scores
+    # Do not award the lower-frequency class by default on silence or ties.
+    a, b = (scores[str(int(target))] for target in targets)
+    if not all(math.isfinite(v) for v in (a,b)) or max(a,b) <= 0 or math.isclose(a,b,rel_tol=1e-6,abs_tol=1e-8):
+        return None, scores
+    return int(targets[0] if a > b else targets[1]), scores
 
 
 def measure_probe(substrate, target_hz, probe_ms=PROBE_MS, amplitude=DRIVE_AMPLITUDE,
@@ -81,7 +91,8 @@ def measure_probe(substrate, target_hz, probe_ms=PROBE_MS, amplitude=DRIVE_AMPLI
     rms = torch.sqrt(sum_sq / max(kept, 1))
     carriers = substrate.omega * 1000.0 / (2.0 * math.pi)
     prediction, scores = decode_frequency(rms, carriers, substrate.alpha, substrate.caste)
-    return {"target_hz": float(target_hz), "prediction_hz": prediction,
+    return {"target_hz": float(target_hz), "phase_offset_rad": float(phase_offset),
+            "prediction_hz": prediction, "abstained": prediction is None,
             "correct": prediction == int(target_hz), "pool_rms": scores}
 
 
@@ -95,14 +106,17 @@ def run_condition(condition, seed, pre_ticks=PRE_TICKS, post_ticks=POST_TICKS,
     substrate = MorphogeneticSubstrate(cfg)
     substrate.instantiate_macro_clones(3, 8)
     forks = 0
+    # Preserve phase through the frequency shift. V2 used global time * new
+    # frequency, introducing a separate phase discontinuity at the shift.
+    phase = 0.0
     for tick in range(pre_ticks + post_ticks):
         if tick < pre_ticks:
             frequency = 45.0
         else:
             frequency = 54.0 if condition["shift"] else 45.0
         for k in range(100):
-            sample = tick * 100 + k
-            drive = DRIVE_AMPLITUDE * math.sin(2.0 * math.pi * frequency * sample * substrate.dt)
+            drive = DRIVE_AMPLITUDE * math.sin(phase)
+            phase = (phase + 2.0 * math.pi * frequency * substrate.dt) % (2.0 * math.pi)
             substrate.step_oscillators(drive)
         _, _, tick_forks = substrate.step_metabolism_and_rewrites(
             substrate._err_accum / max(1, substrate._err_count),
@@ -123,8 +137,11 @@ def run_condition(condition, seed, pre_ticks=PRE_TICKS, post_ticks=POST_TICKS,
         for target in (45.0, 54.0)
     }
     return {
-        "schema_version": 2,
-        "protocol": "frequency_shift_independent_probes_v2",
+        "schema_version": 3,
+        "protocol": "frequency_shift_independent_probes_phase_continuous_v3",
+        "source_sha256": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
+                          for p in (Path(__file__).resolve(), ROOT/"symplectic_rf.py",
+                                    ROOT/"experiments/trial_state.py", ROOT/"test_substrate_fixes.py")},
         "condition": condition["name"],
         "seed": int(seed),
         "config": {
@@ -137,12 +154,14 @@ def run_condition(condition, seed, pre_ticks=PRE_TICKS, post_ticks=POST_TICKS,
             "fork_offsets_hz": list(condition["offsets_hz"]),
             "max_forks_per_tick": int(condition["max_forks"]),
             "probe_targets_hz": [45.0, 54.0], "probe_phases_rad": [0.0, math.pi / 2.0],
+            "shift_phase_policy": "continuous", "tie_policy": "abstain_count_as_wrong",
             "max_nodes": int(T.CFG["max_nodes"]), "seed_nodes": int(T.CFG["seed_nodes"]),
             "torch_version": torch.__version__, "python_version": platform.python_version(),
         },
         "outcome": {
             "task_reward": accuracy,
             "balanced_accuracy": accuracy,
+            "abstentions": sum(p["abstained"] for p in probes),
             "accuracy_by_target_hz": per_class,
             "forks_created": int(forks),
             "final_live_con_nodes": int(((substrate.caste == CASTE_CON) & (substrate.alpha > 0.1)).sum()),
@@ -153,7 +172,7 @@ def run_condition(condition, seed, pre_ticks=PRE_TICKS, post_ticks=POST_TICKS,
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("frequency_shift_results_v2.jsonl"),
+    parser.add_argument("--output", type=Path, default=Path("frequency_shift_results_v3.jsonl"),
                         help="JSONL output path (one record per condition and seed)")
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(10)))
     parser.add_argument("--pre-ticks", type=int, default=PRE_TICKS)
@@ -162,6 +181,8 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.pre_ticks < 1 or args.post_ticks < 1 or args.probe_ms < 1:
         parser.error("tick counts and probe duration must be positive")
+    if len(set(args.seeds)) != len(args.seeds):
+        parser.error("seeds must be unique")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as out:
         for condition in CONDITIONS:

@@ -35,6 +35,22 @@ def test_task_readout_maps_intermediate_forks_to_nearest_task_class():
     assert scores["54"] > scores["45"]
 
 
+def test_midpoint_excluded_from_both_pools():
+    prediction, scores = decode_frequency(torch.tensor([100.0, 0.2, 0.8]),
+        torch.tensor([49.5, 45., 54.]), torch.ones(3), torch.full((3,), CASTE_CON))
+    assert prediction == 54
+    assert abs(scores["45"] - .2) < 1e-6 and abs(scores["54"] - .8) < 1e-6
+
+
+def test_silent_and_tied_pools_abstain():
+    carriers = torch.tensor([45., 54.])
+    alpha = torch.ones(2)
+    caste = torch.full((2,), CASTE_CON)
+    for values in ([0.,0.],[.5,.5]):
+        prediction, _ = decode_frequency(torch.tensor(values), carriers, alpha, caste)
+        assert prediction is None
+
+
 if __name__ == "__main__":
     import sys
     import testkit

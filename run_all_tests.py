@@ -26,7 +26,9 @@ def main(argv: list[str]) -> int:
         ("substrate tests", "test_substrate_fixes.py"),
         ("fork-gate diagnostic tests", "tests/test_fork_gate_diagnostics.py"),
         ("probe and fork factor tests", "tests/test_probe_fork_factors.py"),
+        ("maze observation interface tests", "tests/test_maze_interface.py"),
         ("maze memory interface tests", "tests/test_maze_memory_interface.py"),
+        ("conditional microcircuit tests", "tests/test_conditional_microcircuits.py"),
         ("filter characterization", "test_step2_filter.py"),
         ("onset detector tests", "test_onset_detectors.py"),
         ("frequency task tests", "test_frequency_shift_task.py"),
@@ -45,6 +47,14 @@ def main(argv: list[str]) -> int:
         results["subnetwork contract tests"] = run(
             "subnetwork contract tests",
             [swipl, "-q", "-g", "run_tests", "-t", "halt", "test_subnetwork_contracts.pl"],
+        )
+        results["functional discovery tests"] = run(
+            "functional discovery tests",
+            [swipl, "-q", "-g", "run_tests", "-t", "halt", "test_functional_discovery.pl"],
+        )
+        results["microcircuit reasoner tests"] = run(
+            "microcircuit reasoner tests",
+            [swipl, "-q", "-g", "run_tests", "-t", "halt", "test_microcircuit_reasoner.pl"],
         )
     elif "--require-prolog" in argv:
         print("\n=== prolog tests === swipl not found and --require-prolog given")
