@@ -26,6 +26,7 @@ def main(argv: list[str]) -> int:
         ("substrate tests", "test_substrate_fixes.py"),
         ("fork-gate diagnostic tests", "tests/test_fork_gate_diagnostics.py"),
         ("probe and fork factor tests", "tests/test_probe_fork_factors.py"),
+        ("maze memory interface tests", "tests/test_maze_memory_interface.py"),
         ("filter characterization", "test_step2_filter.py"),
         ("onset detector tests", "test_onset_detectors.py"),
         ("frequency task tests", "test_frequency_shift_task.py"),

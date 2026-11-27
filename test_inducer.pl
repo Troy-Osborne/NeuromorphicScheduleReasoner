@@ -75,6 +75,23 @@ test(axonal_delay_facts_do_not_survive_reingest) :-
     fixture(F), once(ingest_telemetry(F)),
     \+ auditor:axonal_delay(_, _).
 
+test(mdl_gain_negative_for_single_occurrence) :-
+    compute_mdl_gain([a,b,c], 1, G), G < 0.
+
+test(mdl_gain_positive_for_repeated_motif) :-
+    compute_mdl_gain([a,b,c], 10, G), G > 0.
+
+test(mdl_gain_grows_with_occurrences) :-
+    compute_mdl_gain([a,b,c], 2, G2), compute_mdl_gain([a,b,c], 10, G10), G10 > G2.
+
+test(wake_sleep_refuses_without_measured_accuracy) :-
+    fixture(F), once(ingest_telemetry(F)),
+    once(run_wake_sleep_cycle(0.35, undecided, P)), P == [].
+
+test(measured_accuracy_alone_does_not_promote_single_occurrence) :-
+    fixture(F), once(ingest_telemetry(F)),
+    once(run_wake_sleep_cycle(0.35, 0.99, P)), P == [].
+
 test(transpiler_emits_v25_runtime_defaults) :-
     tmp_file(py, Tmp),
     setup_call_cleanup(

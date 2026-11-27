@@ -221,6 +221,51 @@ def test_telemetry_round_trips_through_prolog():
         assert got == want, f"Prolog ingested {len(got)} delays, expected {len(want)}: {out.stderr[-300:]}"
 
 
+def test_elig_delivered_zero_delay_bit_identical():
+    """With all delays zero, delivered == spike_f, so the 'delivered' presynaptic factor must reproduce the
+    original 'instant' eligibility and gains exactly."""
+    runs = []
+    for mode in ("instant", "delivered"):
+        s = build(max_axonal_delay_ms=5, elig_presynaptic=mode)
+        for step in range(500):
+            s.step_oscillators(0.5 * math.sin(2 * math.pi * 54.0 * step * s.dt))
+        runs.append(s)
+    a, b = runs
+    assert int(a.node_delay.abs().sum()) == 0 and int(b.node_delay.abs().sum()) == 0
+    assert torch.equal(a.elig, b.elig), "eligibility differs with zero delays"
+    assert torch.equal(a.G, b.G), "gains differ with zero delays"
+
+
+def test_elig_delivered_nonzero_delay_credits_delayed_synapse():
+    """A spikes at t=10 with a 5 ms axonal delay, so it arrives at t=15, when T spikes. Only the 'delivered'
+    presynaptic factor credits the A->T synapse; 'instant' pairs the spikes 5 ms apart and credits nothing."""
+    results = {}
+    for mode in ("instant", "delivered"):
+        s = build(max_axonal_delay_ms=10, elig_presynaptic=mode)
+        s.node_delay[A] = 5
+        s.W[T, A] = 0.1
+        for t in range(30):
+            if t == 10:
+                _force_spike(s, A)
+            if t == 15:
+                _force_spike(s, T)
+            s.step_oscillators(0.0)
+        results[mode] = (float(s.elig[T, A]), float(s.G[T, A]))
+    baseline_g = 1.0 / (1.0 + math.exp(-8.0 * (0.0 - 0.15)))   # sigmoid(-1.2) at elig = 0
+    assert results["instant"][0] == 0.0, f"instant rule credited a delayed synapse: {results['instant']}"
+    assert results["delivered"][0] > 0.0, "delivered rule did not credit the delayed synapse"
+    assert results["delivered"][1] > results["instant"][1], "gain not increased by delayed credit"
+    assert abs(results["instant"][1] - baseline_g) < 1e-6, "instant gain moved off baseline"
+
+
+def test_elig_presynaptic_rejects_unknown_mode():
+    try:
+        build(elig_presynaptic="multi_tau")
+    except AssertionError:
+        return
+    raise AssertionError("unknown elig_presynaptic accepted")
+
+
 if __name__ == "__main__":
     import sys, testkit
     sys.exit(testkit.run(testkit.discover(globals())))

@@ -1,13 +1,14 @@
  :- module(meta_inducer, [
      ingest_telemetry/1,
      extract_grounded_motifs/1,
-     compute_mdl_gain/2,
-     run_wake_sleep_cycle/2,
+     compute_mdl_gain/3,
+     run_wake_sleep_cycle/3,
      update_provenance_weights/2,
      run_inducer_demo/0
  ]).
 
 :- use_module(library(lists)).
+:- use_module(library(error)).
 :- use_module(library(clpfd)).
 :- use_module(morpho_kernel).
 :- use_module(auditor).
@@ -76,27 +77,49 @@ shortest_per_target([_-motif(T, P, S) | Rest], Seen, Out) :-
         shortest_per_target(Rest, [T | Seen], Out1)
     ).
 
-compute_mdl_gain(Path, DeltaMDL) :-
-    length(Path, NodeCount),
-    EdgeCount is max(1, NodeCount - 1),
-    RawBits is (NodeCount * 4 * 32) + (EdgeCount * 64),
-    CompressedBits is 32 + (2 * 32),
-    DeltaMDL is float(RawBits - CompressedBits) / 32.0.
+%% Description-length gain of replacing a path by a shared macro, in bits (standard macro-compression criterion).
+%% Raw cost: every occurrence spells out the path. Macro cost: the path body is stored once, and each occurrence
+%% stores a reference. Gain is positive only when the motif repeats: a single occurrence costs the reference bits
+%% and gains nothing. Replaces the earlier length-only score, which was positive for every path.
+symbol_bits(3).      % 8 symbols (phase/caste states)
+macro_ref_bits(6).   % library of up to 64 macros
 
-run_wake_sleep_cycle(ShadowTwinMargin, PromotedMacros) :-
+compute_mdl_gain(Path, Occurrences, GainBits) :-
+    must_be(list, Path),
+    must_be(positive_integer, Occurrences),
+    length(Path, N),
+    symbol_bits(S),
+    macro_ref_bits(R),
+    Raw is Occurrences * N * S,
+    Encoded is N * S + Occurrences * R,
+    GainBits is float(Raw - Encoded).
+
+%% Occurrence count proxy: the number of extracted motifs sharing this path (across targets).
+occurrences_of(Path, Motifs, Count) :-
+    findall(x, member(motif(_, Path, _), Motifs), Xs),
+    length(Xs, Count0),
+    Count is max(1, Count0).
+
+%% The promotion decision needs a MEASURED live accuracy. Without one (any non-number, e.g. undecided) nothing is
+%% promoted. There is no default accuracy.
+run_wake_sleep_cycle(ShadowTwinMargin, MeasuredAccLive, PromotedMacros) :-
     extract_grounded_motifs(Motifs),
     length(Motifs, NMotifs),
     format("[INDUCER] Mined ~w causally grounded candidate motifs.~n", [NMotifs]),
-    format("[INDUCER] WARNING: AccLive/AccTwin are stub values until measured task telemetry exists.~n"),
-    findall(MacroID, (
-        member(motif(Target, Path, TrajStats), Motifs),
-        compute_mdl_gain(Path, DeltaMDL),
-        AccLive is 0.90,
+    (   number(MeasuredAccLive)
+    ->  AccLive = MeasuredAccLive,
         AccTwin is AccLive - ShadowTwinMargin,
-        EconStats = econ(DeltaMDL, AccLive, AccTwin),
-        approve_macro_promotion(Target, TrajStats, EconStats),
-        mint_leased_macro(Target, Path, MacroID)
-    ), PromotedMacros),
+        findall(MacroID, (
+            member(motif(Target, Path, TrajStats), Motifs),
+            occurrences_of(Path, Motifs, Occ),
+            compute_mdl_gain(Path, Occ, DeltaMDL),
+            EconStats = econ(DeltaMDL, AccLive, AccTwin),
+            approve_macro_promotion(Target, TrajStats, EconStats),
+            mint_leased_macro(Target, Path, MacroID)
+        ), PromotedMacros)
+    ;   format("[INDUCER] UNDECIDED: no measured live accuracy supplied; no macros promoted.~n"),
+        PromotedMacros = []
+    ),
     decay_and_prune_leases.
 
 mint_leased_macro(Target, Path, MacroID) :-
@@ -164,7 +187,7 @@ run_inducer_demo :-
         assertz(traj_report(7, traj(0.09, 0.91, 0.03, 6.2, 0.82, 0.30, 0.02))),
         assertz(equilibrium_report(0.45, 0.32))
     ),
-    run_wake_sleep_cycle(0.35, Promoted),
+    run_wake_sleep_cycle(0.35, undecided, Promoted),
     format("[INDUCER] Promoted Macros this cycle: ~w~n", [Promoted]),
     (   equilibrium_report(PrevEq, CurrEq)
     ->  assess_equilibrium_shift(PrevEq, CurrEq, EqStatus),

@@ -118,6 +118,11 @@ class MorphogeneticSubstrate:
         self.axonal_delay_init = str(config.get('axonal_delay_init', 'zero'))
         assert self.axonal_delay_init in ('zero', 'uniform')
         self.delay_mutation_ms = int(config.get('delay_mutation_ms', 0))
+        # Presynaptic factor of the eligibility trace. 'instant' (default) pairs post with the presynaptic node's
+        # spike this tick (original rule). 'delivered' pairs post with the spike that arrives this tick after the
+        # axonal delay, so delayed synapses receive temporal credit. Identical when all delays are zero.
+        self.elig_presynaptic = str(config.get('elig_presynaptic', 'instant'))
+        assert self.elig_presynaptic in ('instant', 'delivered')
         assert self.delay_mutation_ms >= 0, "delay_mutation_ms must be >= 0"
 
         self.dt = 1e-3
@@ -337,7 +342,8 @@ class MorphogeneticSubstrate:
         self.y = torch.clamp(y_new, -self.state_clamp, self.state_clamp)
 
         # Three-factor STDP eligibility
-        self.elig = 0.95 * self.elig + torch.outer(spike_f, spike_f)
+        pre_spikes = delivered if self.elig_presynaptic == 'delivered' else spike_f
+        self.elig = 0.95 * self.elig + torch.outer(spike_f, pre_spikes)
         edge_mask = self.W != 0
         G_target = torch.sigmoid(8.0 * (self.elig - 0.15))
         self.G = torch.where(edge_mask, G_target, torch.zeros_like(self.G))
