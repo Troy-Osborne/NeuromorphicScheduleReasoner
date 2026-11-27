@@ -115,6 +115,8 @@ def main():
     p.add_argument("--candidates",nargs="+",choices=list(CANDIDATES),default=list(CANDIDATES))
     p.add_argument("--output",type=Path,default=ROOT/"experiments/results/functional_discovery_v0.json")
     args = p.parse_args()
+    if args.output.exists():
+        p.error("output already exists; choose a new path")
     if len(set(args.seeds)) != len(args.seeds) or len(set(args.amplitudes)) != len(args.amplitudes):
         p.error("seeds and amplitudes must be unique")
     if any(not math.isfinite(a) or a <= 0 for a in args.amplitudes):
@@ -130,9 +132,18 @@ def main():
         summary=summarize(cid,w,records)
         # Independent repeat of an identical live trial: exact equality is a
         # local deterministic replay check, not general reproducibility.
-        replay=execute(w,args.seeds[0],"live",0,0,args.amplitudes[0])
-        first=next(r for r in records if r["arm"]=="live" and r["a"]==r["b"]==0)
-        summary["replay_identical"]=replay==first
+        # Recheck all four input rows, including driven rows, in reverse order.
+        replays = []
+        for a,b in reversed(INPUTS):
+            original=next(r for r in records if r["arm"]=="live" and
+                          r["seed"]==args.seeds[0] and r["amplitude"]==args.amplitudes[0]
+                          and (r["a"],r["b"])==(a,b))
+            repeat=execute(w,args.seeds[0],"live",a,b,args.amplitudes[0])
+            replays.append(dict(a=a,b=b,identical=repeat==original))
+        summary["replay_rows"]=replays
+        summary["replay_identical"]=all(r["identical"] for r in replays)
+        if not summary["replay_identical"]:
+            raise RuntimeError("replay mismatch for "+cid)
         results.append(summary)
         print(cid, "stable rows", summary["stable_rows"], "replay",summary["replay_identical"],flush=True)
     artifact=dict(schema="functional_discovery_v0",protocol="held_carrier_v0",
@@ -143,7 +154,8 @@ def main():
                   python=platform.python_version(),torch=str(torch.__version__),
                   platform=platform.platform(),candidates=results)
     args.output.parent.mkdir(parents=True,exist_ok=True)
-    args.output.write_text(json.dumps(artifact,indent=2,allow_nan=False),encoding="utf-8")
+    with args.output.open("x",encoding="utf-8") as out:
+        json.dump(artifact,out,indent=2,allow_nan=False)
     print("Wrote",args.output)
 
 if __name__=="__main__":
