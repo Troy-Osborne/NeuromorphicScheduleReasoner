@@ -68,6 +68,12 @@ class MorphogeneticSubstrate:
         self.telemetry_mode = str(config.get('telemetry_mode', 'lazy_provenance'))
         self.input_routing = str(config.get('input_routing', 'broadcast'))
         assert self.input_routing in ('broadcast', 'anchors')
+        # Fork wiring rule. 'inherit' (default) copies the parent's incoming W/G unchanged.
+        # 'carrier_tuned' replaces the child's incoming edges with its k nearest-carrier live CON nodes.
+        self.fork_wiring = str(config.get('fork_wiring', 'inherit'))
+        assert self.fork_wiring in ('inherit', 'carrier_tuned', 'sibling_coupled')
+        self.carrier_tuned_k = int(config.get('carrier_tuned_k', 3))
+        assert self.carrier_tuned_k >= 1
         assert self.telemetry_mode in ('lazy_provenance', 'eager_telemetry')
 
         self.damping_mode = str(config.get('damping_mode', 'bandwidth'))
@@ -275,7 +281,7 @@ class MorphogeneticSubstrate:
     # =====================================================================
     # 2. FAST LOOP (1 ms)
     # =====================================================================
-    def step_oscillators(self, ext_current, dopamine=0.0):
+    def step_oscillators(self, ext_current, dopamine=0.0, drive_mask=None):
         alive = self.alpha > 0.1
         spikes = (self.y >= self.thresh) & alive
         spike_f = spikes.float() * self.alpha
@@ -286,8 +292,11 @@ class MorphogeneticSubstrate:
         delivered = self.spike_ring[self._ring_rows, read_idx]
         self.delivered_spikes = delivered
         I_syn = (self.W * self.G) @ delivered
-        route = (self.sensory_mask.float() if self.input_routing == 'anchors'
-                 else torch.ones_like(self.x))
+        if drive_mask is not None:
+            route = drive_mask.to(dtype=self.x.dtype)     # explicit per-call routing (probe protocols)
+        else:
+            route = (self.sensory_mask.float() if self.input_routing == 'anchors'
+                     else torch.ones_like(self.x))
         if torch.is_tensor(ext_current):
             I_syn = I_syn + ext_current * route
         else:
@@ -612,6 +621,10 @@ class MorphogeneticSubstrate:
         self.G[:, tgt] = self.G[:, src]
         self.W[tgt, tgt] = 0.0
         self.G[tgt, tgt] = 0.0
+        if self.fork_wiring == 'carrier_tuned':
+            self._rewire_incoming_carrier_tuned(src, tgt)
+        elif self.fork_wiring == 'sibling_coupled':
+            self._couple_siblings(src, tgt)
         self.node_delay[tgt] = self._mutate_delay(int(self.node_delay[src]))
         self.phi_basis[tgt] = self.phi_basis[src]
         self.refract_ticks[src] = 5
@@ -620,6 +633,52 @@ class MorphogeneticSubstrate:
             self.onset_mu[tgt], self.onset_var[tgt] = parent_onset[0], parent_onset[1]
             self.onset_n[tgt] = max(parent_onset[2], self.onset_baseline_ticks)
         print(f"[FORK] {src} -> {tgt}  (+{shift_hz:g} Hz harmonic shift)")
+
+    def _couple_siblings(self, src, tgt, tol_hz=0.5):
+        """Sibling-coupled fork wiring (opt-in via fork_wiring='sibling_coupled').
+
+        Keeps the original inherit rule and adds recurrent edges between the child and every other live CON node
+        whose carrier is within tol_hz of the child's carrier (its same-carrier siblings), in both directions.
+        Edge weight is the parent's mean nonzero incoming weight, as in the inherit rule. A child with no
+        same-carrier sibling gets no extra edges, so the first node at a new carrier is unchanged."""
+        row = self.W[src]
+        nz = row != 0
+        mag = float(row[nz].mean()) if bool(nz.any()) else 0.0
+        g_mag = float(self.G[src][nz].mean()) if bool(nz.any()) else 0.5
+        cand = (self.caste == CASTE_CON) & (self.alpha > 0.1)
+        cand[tgt] = False
+        hz = self.omega * 1000.0 / (2.0 * math.pi)
+        sib = torch.where(cand & ((hz - hz[tgt]).abs() <= tol_hz))[0]
+        if sib.numel() == 0:
+            return
+        self.W[tgt, sib] = mag
+        self.W[sib, tgt] = mag
+        self.G[tgt, sib] = g_mag
+        self.G[sib, tgt] = g_mag
+
+    def _rewire_incoming_carrier_tuned(self, src, tgt):
+        """Option 2 fork rule (opt-in via fork_wiring='carrier_tuned').
+
+        The child's incoming row W[tgt,:] / G[tgt,:] is replaced. Its k nearest-carrier live CON nodes (excluding the
+        child) become the presynaptic set. Each new edge carries the parent's mean nonzero incoming weight and mean
+        nonzero gain (gain fallback 0.5, the initial value). Outgoing edges W[:,tgt] are unchanged."""
+        row = self.W[src]
+        nz = row != 0
+        mag = float(row[nz].mean()) if bool(nz.any()) else 0.0
+        gmag = float(self.G[src][nz].mean()) if bool(nz.any()) else 0.5
+        self.W[tgt, :] = 0.0
+        self.G[tgt, :] = 0.0
+        cand = (self.caste == CASTE_CON) & (self.alpha > 0.1)
+        cand[tgt] = False
+        if not bool(cand.any()):
+            return
+        hz = self.omega * 1000.0 / (2.0 * math.pi)
+        idx = torch.where(cand)[0]
+        d = (hz[idx] - hz[tgt]).abs()
+        order = torch.argsort(d, stable=True)[: self.carrier_tuned_k]
+        chosen = idx[order]
+        self.W[tgt, chosen] = mag
+        self.G[tgt, chosen] = gmag
 
     def _mutate_delay(self, d):
         """Child axonal delay: inherited value plus a bounded uniform integer mutation, clamped to [0, max]."""

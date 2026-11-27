@@ -24,7 +24,8 @@ def main(argv: list[str]) -> int:
     py = sys.executable
     for label, file_name in (
         ("substrate tests", "test_substrate_fixes.py"),
-        ("fork-gate diagnostic tests", "test_fork_gate_diagnostics.py"),
+        ("fork-gate diagnostic tests", "tests/test_fork_gate_diagnostics.py"),
+        ("probe and fork factor tests", "tests/test_probe_fork_factors.py"),
         ("filter characterization", "test_step2_filter.py"),
         ("onset detector tests", "test_onset_detectors.py"),
         ("frequency task tests", "test_frequency_shift_task.py"),

@@ -14,6 +14,10 @@ The repository is an experimental research system, not yet a general adaptive re
 - Substrate, onset, frequency-task, delay and axonal-delay unit tests are present and part of the regular runner.
 - Axonal-delay coincidence tests include exact latency, matched/unmatched controls and fork/kill cleanup checks.
 - A 20-run, seed-0 G-action matrix completed without execution errors. **G-action did not pass.**
+- Sibling-coupled fork wiring (`--fork-wiring sibling_coupled`): selective and strong on the one pool that forms (zero false positives, on-target response 2.90 under v2). Still 0 of 36 passes; growth above 45 Hz is limited by anchor-routing starvation (non-anchor oscillation about 100× smaller than under broadcast). See `docs/growth_selectivity_application_status.md`.
+- Tempo-class reference baselines (Goertzel and no-growth resonator, 100 ms window, 0 dB): 0.958 and 0.922. Any substrate result on that task must be reported against these, not chance.
+- 2×2 factorial on anchor routing (48 runs, 3 seeds): probe protocol `v1` (original) or `v2` (anchors plus the probed pool's presynaptic set), crossed with fork wiring `inherit` (original) or `carrier_tuned` (new). v2 is the only factor that made a populated pool readable, and only for one pool (N). `carrier_tuned` kept the pool count but removed frequency selectivity. **0 of 48 pass.** See `docs/factorial_2x2_results.md`. Use `--probe-protocol` and `--fork-wiring` to run any combination; defaults reproduce the original behaviour.
+- Anchor-routed G-action sweep (30 runs, 5 strategies × 2 SNR modes × 3 seeds): 0 of 30 pass. Probe readout returns `no_action` for every probe. Cause: the 54 Hz pool nodes' only presynaptic sources are silent under a 54 Hz probe (`docs/anchor_pool_readout_diagnosis.md`).
 - Input-SNR conditions produced no forks in that seed-0 matrix.
 - Legacy-SNR broadcast/fan conditions reached one or all four action pools, but the strict eight-probe readout did not pass.
 - Seed 0 anchor routing produced fewer or no action pools; this is seed-specific screening evidence, not a multi-seed claim.
@@ -39,6 +43,8 @@ python experiments/fork_gate_diagnostic.py --seeds 0 1 2 --output results/fork_g
 python experiments/g_action_feasibility.py --seeds 0 1 2 --output results/g_action_feasibility.jsonl
 python experiments/arnold_locking.py --output results/arnold_locking.json
 ```
+
+Results may be written to either `experiments/results/` or `results/`; both locations are accepted and the output path is recorded in every artifact.
 
 ## Scientific evidence rules
 
