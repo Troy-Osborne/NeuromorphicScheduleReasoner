@@ -41,6 +41,10 @@ def main(argv: list[str]) -> int:
             "prolog tests",
             [swipl, "-q", "-g", "run_tests", "-t", "halt", "test_inducer.pl"],
         )
+        results["subnetwork contract tests"] = run(
+            "subnetwork contract tests",
+            [swipl, "-q", "-g", "run_tests", "-t", "halt", "test_subnetwork_contracts.pl"],
+        )
     elif "--require-prolog" in argv:
         print("\n=== prolog tests === swipl not found and --require-prolog given")
         results["prolog tests"] = 1
