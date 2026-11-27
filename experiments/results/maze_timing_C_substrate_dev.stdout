@@ -1,0 +1,8 @@
+/home/claude/venv/lib/python3.12/site-packages/torch/_subclasses/functional_tensor.py:377: UserWarning: Failed to initialize NumPy: No module named 'numpy' (Triggered internally at /__w/pytorch/pytorch/torch/csrc/utils/tensor_numpy.cpp:82.)
+  cpu = _conversion_method_template(device=torch.device("cpu"))
+[1/5] C1_static_zero             dev_100    seed=0 success=False decisions=40 no_action=0 wall=2.699s
+[2/5] C2_static_fixedrandom      dev_100    seed=0 success=False decisions=40 no_action=0 wall=2.728s
+[3/5] C3_growth_zero             dev_100    seed=0 success=False decisions=40 no_action=0 wall=2.788s
+[4/5] C4_growth_fixedrandom      dev_100    seed=0 success=False decisions=40 no_action=0 wall=2.761s
+[5/5] C5_growth_inherit_mutated  dev_100    seed=0 success=False decisions=40 no_action=0 wall=2.531s
+Wrote experiments/results/maze_timing_C_substrate_dev.jsonl
