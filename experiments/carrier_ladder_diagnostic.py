@@ -29,7 +29,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import test_substrate_fixes as T
-from symplectic_rf import MorphogeneticSubstrate
+from symplectic_rf import MorphogeneticSubstrate, CASTE_CON
 from experiments.fork_gate_diagnostic import instrument_fork_gate
 
 STRATEGIES = {
@@ -48,8 +48,31 @@ def _band(hz: float) -> float:
     return round(hz / 3.0) * 3.0
 
 
+GROWTH_ROUTINGS = ("standard", "carrier_matched")
+MATCH_HALF_WIDTH_HZ = 1.49
+
+
+def _growth_drive_mask(substrate: MorphogeneticSubstrate, frequency: float, growth_routing: str):
+    """Growth-phase drive mask for one tick, or None for standard routing.
+
+    standard       None: the substrate's own input_routing decides (the original protocol, v1g).
+    carrier_matched  anchors plus every live CON node whose carrier is within MATCH_HALF_WIDTH_HZ of the
+                     drive frequency (protocol v2g). Recomputed every tick, because carriers change as nodes fork.
+    """
+    if growth_routing == "standard":
+        return None
+    if growth_routing != "carrier_matched":
+        raise ValueError(f"unknown growth routing {growth_routing!r}")
+    con = (substrate.caste == CASTE_CON) & (substrate.alpha > 0.1)
+    hz = substrate.omega * 1000.0 / (2.0 * math.pi)
+    matched = con & ((hz - float(frequency)).abs() <= MATCH_HALF_WIDTH_HZ)
+    mask = substrate.sensory_mask.float().clone()
+    mask = torch.maximum(mask, matched.float())
+    return mask
+
+
 def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tick: int,
-        inherit_baseline: bool = False) -> dict[str, Any]:
+        inherit_baseline: bool = False, growth_routing: str = "standard") -> dict[str, Any]:
     torch.manual_seed(seed)
     config = dict(
         T.CFG,
@@ -70,9 +93,11 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
     for stage_index, frequency in enumerate(STAGES_HZ):
         n_ticks = PRE_TICKS if stage_index == 0 else STAGE_TICKS
         for _ in range(n_ticks):
+            mask = _growth_drive_mask(substrate, frequency, growth_routing)
             for sample in range(substrate.steps_per_dev_tick):
                 time_s = (tick * substrate.steps_per_dev_tick + sample) * substrate.dt
-                substrate.step_oscillators(DRIVE_AMPLITUDE * math.sin(2.0 * math.pi * frequency * time_s))
+                substrate.step_oscillators(DRIVE_AMPLITUDE * math.sin(2.0 * math.pi * frequency * time_s),
+                                           drive_mask=mask)
             local_error = substrate._err_accum / max(1, substrate._err_count)
             with contextlib.redirect_stdout(None):
                 substrate.step_metabolism_and_rewrites(local_error, reward_rebate=REWARD_REBATE)
@@ -112,6 +137,7 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
         "snr_mode": snr_mode,
         "strategy": strategy,
         "inherit_baseline": bool(inherit_baseline),
+        "growth_routing": growth_routing,
         "seed": int(seed),
         "config": {
             "pre_ticks": PRE_TICKS, "stage_ticks": STAGE_TICKS, "stages_hz": list(STAGES_HZ),
@@ -131,13 +157,15 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seeds", type=int, nargs="+", default=[0])
     p.add_argument("--max-forks-per-tick", type=int, default=4)
     p.add_argument("--inherit-baseline", action="store_true", help="children inherit the parent onset baseline")
+    p.add_argument("--growth-routing", choices=GROWTH_ROUTINGS, default="standard",
+                   help="standard = v1g (substrate input_routing); carrier_matched = v2g (anchors plus nodes at the drive carrier)")
     p.add_argument("--output", type=Path, default=Path("experiments/results/carrier_ladder.jsonl"))
     args = p.parse_args(argv)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", encoding="utf-8") as out:
         for seed in args.seeds:
             rec = run(args.routing, args.snr_mode, args.strategy, seed, args.max_forks_per_tick,
-                      inherit_baseline=args.inherit_baseline)
+                      inherit_baseline=args.inherit_baseline, growth_routing=args.growth_routing)
             out.write(json.dumps(rec, sort_keys=True) + "\n")
             out.flush()
             print(f"seed={seed} total_forks={rec['total_forks']}")
