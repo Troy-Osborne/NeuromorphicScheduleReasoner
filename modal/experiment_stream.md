@@ -9,6 +9,7 @@ In another terminal on the same machine, push a batch or inspect the stream.
 
     python -m modal.experiment_stream lab.db push quaternion.multiply real.inverse
     python -m modal.experiment_stream lab.db status
+    python -m modal.experiment_stream lab.db counterexamples --limit 5
     python -m modal.experiment_stream lab.db latest
     python -m modal.experiment_stream lab.db model
 
@@ -21,3 +22,5 @@ Numeric selectors cover real, complex, quaternion, octonion and sedenion coeffic
 Each case constructs a root with a closed compare relation to two successors. In each successor the proposition equals_reference compares its output with the reference output. Box checks every successor; diamond checks for a witness. Null represents unknown. For unary operations the swap changes the operand. The graph task reverses a directed edge, text round-trips UTF-8, and bits reverses a Boolean vector. model exports the latest frame for modal/modal_logic.pl and its evaluate/4 predicate. For example, query evaluate(Model,root,box(compare,atom(equals_reference)),Truth) with the exported term as Model.
 
 These are local, non-neural reference measurements. The worker runs while its host process is alive. To inject work from another machine, run the push command on the worker host through your existing access to it. Sensor observations and actuator commands are future integrations.
+
+The counterexamples command scans newest cases first and returns the full saved evidence for false box verdicts. Unknown outcomes are retained in the database and excluded from that query.
