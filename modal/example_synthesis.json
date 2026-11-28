@@ -1,0 +1,7 @@
+{
+  "schema":"nsr.composite_synthesis/1", "id":"three_input_or",
+  "registry":[{"key":"or_v1","arity":2,"table":[0,1,1,1]}],
+  "target":[0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  "inputs":["a","b","n"], "allow_constants":false,
+  "max_nodes":2, "max_evaluations":1000, "context":"symbolic_example_only"
+}
