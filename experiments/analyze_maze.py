@@ -45,13 +45,29 @@ def per_arm(rows: list[dict]) -> dict[str, dict]:
     return out
 
 
+def indexed_successes(rows: list[dict], arm: str) -> dict:
+    successes = {}
+    for row in rows:
+        if row["arm"] != arm:
+            continue
+        key = (row["layout_id"], row["seed"])
+        if key in successes:
+            raise ValueError(f"duplicate (layout_id, seed) for {arm}: {key!r}")
+        successes[key] = float(row["success"])
+    return successes
+
+
 def paired_diff_ci(rows: list[dict], arm: str, control: str, rng: random.Random) -> dict | None:
-    key = lambda r: (r["layout_id"], r["seed"])
-    a = {key(r): float(r["success"]) for r in rows if r["arm"] == arm}
-    c = {key(r): float(r["success"]) for r in rows if r["arm"] == control}
-    keys = [k for k in a if k in c]
-    if not keys:
+    a = indexed_successes(rows, arm)
+    c = indexed_successes(rows, control)
+    if not a or not c:
         return None
+    if a.keys() != c.keys():
+        raise ValueError(
+            f"unmatched (layout_id, seed) coverage for {arm} vs {control}: "
+            f"{len(a.keys() - c.keys())} only in {arm}, {len(c.keys() - a.keys())} only in {control}"
+        )
+    keys = a.keys()
     diffs = [a[k] - c[k] for k in keys]
     point = sum(diffs) / len(diffs)
     by_layout = collections.defaultdict(list)
@@ -75,6 +91,17 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("path", type=Path)
     args = p.parse_args(argv)
     rows = load(args.path)
+    # Validate observed arms before reporting descriptive statistics or verdicts.
+    reference = None
+    for arm in sorted({row["arm"] for row in rows}):
+        try:
+            keys = indexed_successes(rows, arm).keys()
+        except ValueError as exc:
+            p.error(str(exc))
+        if reference is None:
+            reference = (arm, keys)
+        elif keys != reference[1]:
+            p.error(f"unmatched (layout_id, seed) coverage for {arm} vs {reference[0]}")
     stats = per_arm(rows)
     rng = random.Random(0)
     print(f"{'arm':28s} {'n':>5s} {'success':>8s} {'dec|succ':>9s} {'coll/ep':>8s} {'no_act':>7s}")
