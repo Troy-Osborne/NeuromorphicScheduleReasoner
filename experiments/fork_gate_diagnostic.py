@@ -45,6 +45,10 @@ CONDITIONS: dict[str, dict[str, Any]] = {
         "routing": "anchors", "snr_mode": "legacy",
         "strategy": "fan_3_6_9", "inherit": False,
     },
+    "broadcast_projection_input_fan": {
+        "routing": "broadcast", "snr_mode": "projection_input",
+        "strategy": "fan_3_6_9", "inherit": False,
+    },
     "broadcast_input_fan": {
         "routing": "broadcast", "snr_mode": "input",
         "strategy": "fan_3_6_9", "inherit": False,
@@ -106,158 +110,79 @@ def conjunct_stats(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 
 def instrument_fork_gate(substrate: MorphogeneticSubstrate) -> None:
-    """Wrap one substrate instance to capture gate values and actual fork events."""
+    """Adapt the actual engine trace to per-node rows; never reconstruct gates."""
+    if substrate.capture_fork_gate:
+        raise ValueError("fork-gate instrumentation already enabled")
+    substrate.capture_fork_gate = True
     substrate.fork_gate_rows = []
     substrate.fork_events_this_tick = []
     original_step = substrate.step_metabolism_and_rewrites
-    original_fork = substrate._fork_node
-
-    def tracked_fork(src: int, tgt: int, shift_hz: float = 3.0) -> None:
-        original_fork(src, tgt, shift_hz)
-        substrate.fork_events_this_tick.append({
-            "source": int(src), "target": int(tgt), "shift_hz": float(shift_hz),
-        })
 
     def diagnostic_step(local_error, reward_rebate, gamma_explore=0.2):
-        # Save state used by the real gate before the implementation updates
-        # energy, confidence, refractory counters, and possibly forks nodes.
-        caste0 = substrate.caste.clone()
-        alive0 = substrate.alpha > 0.1
-        refractory0 = substrate.refract_ticks.clone()
-        age0 = substrate.node_age.clone()
-        energy0 = substrate.energy.clone()
-        free_slots0 = int((substrate.alpha <= 0.05).sum().item())
-        max_forks = int(substrate.max_forks_per_tick)
-        offsets = tuple(substrate.fork_offsets_hz)
-        freq_ok_by_offset = {
-            float(offset): substrate._fork_freq_ok(float(offset)).clone()
-            for offset in offsets
-        }
-
-        le = (local_error if torch.is_tensor(local_error)
-              else torch.full_like(substrate.x, float(local_error)))
-        direct_gain = float(reward_rebate) * (1.0 - torch.tanh(le)) * alive0.float()
-        retro_flow = 0.4 * ((substrate.elig * substrate.G).T @ direct_gain)
-        drain = substrate.energy_drain_frac * energy0.clamp(min=0)
-        energy_at_gate = torch.where(
-            alive0,
-            (energy0 - 0.02 - drain + direct_gain + retro_flow).clamp(max=substrate.energy_cap),
-            energy0,
-        )
-
-        substrate.fork_events_this_tick = []
-        substrate._fork_node = tracked_fork
-        try:
-            metrics, _, n_forks = original_step(local_error, reward_rebate, gamma_explore)
-        finally:
-            substrate._fork_node = original_fork
-
-        if substrate.onset_mode == "ols":
-            shape_ok = ((metrics["beta1"] > 0.01)
-                        & (metrics["r2"] > 0.80)
-                        & (metrics["accel"] > 0.0))
-        else:
-            shape_ok = substrate.onset_confirmed.clone()
-        snr_ok = metrics["snr"] > 3.0
-        plv_ok = metrics["sensory_plv"] > 0.65
-        prev_ok = metrics["prev"] > 0.15
-        conf_ok = metrics["conf_trend"] >= 0.0
-        age_ok = age0 >= substrate.node_warmup_ticks
-        energy_ok = energy_at_gate > 1.5
-        refractory_ok = refractory0 == 0
-        con0 = caste0 == CASTE_CON
-        freq_ok = freq_ok_by_offset[min(offsets)] if offsets else torch.ones_like(con0)
-        gate_pass = shape_ok & snr_ok & plv_ok & prev_ok & conf_ok & age_ok
-        candidate = (alive0 & refractory_ok & energy_ok & gate_pass & con0 & freq_ok)
-
-        events_by_source: dict[int, list[dict[str, Any]]] = {}
-        for event in substrate.fork_events_this_tick:
-            events_by_source.setdefault(event["source"], []).append(event)
-
+        result = original_step(local_error, reward_rebate, gamma_explore)
+        trace = substrate._last_fork_gate
+        state, metrics = trace["state"], trace["metrics"]
+        events = trace["events"]
+        if len(events) != result[2] or int(state["gate_pass"].sum()) != result[1]:
+            raise AssertionError("engine/trace count disagreement")
+        by_source = {}
+        for event in events:
+            if not bool(state["fork_candidate"][event["source"]]):
+                raise AssertionError("fork source absent from candidate mask")
+            by_source.setdefault(event["source"], []).append(event)
         rows = []
-        for idx in torch.where(con0)[0].tolist():
-            tests = (
-                (not bool(alive0[idx]), "NOT_ALIVE"),
-                (not bool(refractory_ok[idx]), "REFRACTORY"),
-                (not bool(freq_ok[idx]), "FORK_FREQUENCY_CAP"),
-                (not bool(shape_ok[idx]), "ONSET_OR_SHAPE"),
-                (not bool(snr_ok[idx]), "SNR"),
-                (not bool(plv_ok[idx]), "SENSORY_PLV"),
-                (not bool(prev_ok[idx]), "PREVIOUS_ACTIVITY"),
-                (not bool(conf_ok[idx]), "CONFIDENCE_TREND"),
-                (not bool(age_ok[idx]), "AGE_WARMUP"),
-                (not bool(energy_ok[idx]), "ENERGY"),
-            )
-            first_failure = next((name for failed, name in tests if failed), None)
-            events = events_by_source.get(idx, [])
-            if events:
+        for idx in torch.where(state["caste"] == CASTE_CON)[0].tolist():
+            row = {key: bool(state[key][idx]) for key in CONJUNCT_FIELDS}
+            first = first_failure_name(row)
+            if (first is None) != row["fork_candidate"]:
+                raise AssertionError("candidate/funnel disagreement")
+            children = by_source.get(idx, [])
+            if children:
                 outcome = "FORKED"
-            elif bool(candidate[idx]):
-                # Candidate ranking and per-tick/node budgets are applied after
-                # these gates. Distinguish obvious exhausted budgets, and leave
-                # ranking/offset interactions explicitly labelled rather than
-                # attributing them to a gate that did not fail.
-                valid_offsets = [
-                    off for off, mask in freq_ok_by_offset.items() if bool(mask[idx])
-                ]
-                if free_slots0 == 0:
-                    outcome = "NO_FREE_NODE_SLOT"
-                elif max_forks == 0:
-                    outcome = "FORKS_DISABLED"
-                elif not valid_offsets:
-                    outcome = "NO_VALID_FORK_OFFSET"
-                elif int(n_forks) >= max_forks:
-                    outcome = "PER_TICK_FORK_CAP_REACHED"
-                else:
-                    outcome = "CANDIDATE_NOT_SELECTED_OR_BUDGET_INTERACTION"
+            elif not row["fork_candidate"]:
+                outcome = first or "GATE_REJECTED"
+            elif trace["free_slots"] == 0:
+                outcome = "NO_FREE_NODE_SLOT"
+            elif trace["max_forks"] == 0:
+                outcome = "FORKS_DISABLED"
+            elif result[2] >= trace["max_forks"]:
+                outcome = "PER_TICK_FORK_CAP_REACHED"
             else:
-                outcome = first_failure or "GATE_REJECTED"
-
-            rows.append({
-                "developmental_tick": int(substrate.dev_tick_count),
-                "node": int(idx),
-                "carrier_hz": float(substrate.omega[idx].item() * 1000.0 / (2.0 * math.pi)),
-                "alive": bool(alive0[idx]),
-                "refractory_ticks": int(refractory0[idx]),
-                "onset_mode": substrate.onset_mode,
-                "onset_confirmed": bool(shape_ok[idx]),
-                "onset_z": _scalar(metrics.get("onset_z", torch.zeros_like(substrate.x)), idx),
-                "shape_ok": bool(shape_ok[idx]),
-                "snr": _scalar(metrics["snr"], idx),
-                "snr_threshold": 3.0,
-                "snr_pass": bool(snr_ok[idx]),
-                "sensory_plv": _scalar(metrics["sensory_plv"], idx),
-                "sensory_plv_threshold": 0.65,
-                "sensory_plv_pass": bool(plv_ok[idx]),
-                "previous_activity": _scalar(metrics["prev"], idx),
-                "previous_activity_threshold": 0.15,
-                "previous_activity_pass": bool(prev_ok[idx]),
-                "confidence_trend": _scalar(metrics["conf_trend"], idx),
-                "confidence_trend_pass": bool(conf_ok[idx]),
-                "age_ticks": int(age0[idx]),
-                "age_threshold": int(substrate.node_warmup_ticks),
-                "age_pass": bool(age_ok[idx]),
-                "energy_at_gate": _scalar(energy_at_gate, idx),
-                "energy_threshold": 1.5,
-                "energy_pass": bool(energy_ok[idx]),
-                "frequency_cap_pass": bool(freq_ok[idx]),
-                "gate_pass": bool(gate_pass[idx]),
-                "fork_candidate": bool(candidate[idx]),
-                "first_failed_gate": first_failure,
-                "outcome": outcome,
-                "fork_events": events,
-                "free_slots_at_tick_start": free_slots0,
-                "max_forks_per_tick": max_forks,
-                "forks_created_this_tick": int(n_forks),
-            })
+                outcome = "CANDIDATE_NOT_SELECTED_OR_BUDGET_INTERACTION"
+            rows.append(dict(row, developmental_tick=trace["developmental_tick"], node=idx,
+                carrier_hz=float(state["omega"][idx])*1000/(2*math.pi),
+                refractory_ticks=int(state["refractory_ticks"][idx]), onset_mode=substrate.onset_mode,
+                onset_confirmed=bool(state["onset_confirmed"][idx]), onset_z=_scalar(metrics["onset_z"],idx),
+                snr=_scalar(metrics["snr"],idx), snr_threshold=trace["snr_threshold"],
+                sensory_plv=_scalar(metrics["sensory_plv"],idx), sensory_plv_threshold=.65,
+                previous_activity=_scalar(metrics["prev"],idx), previous_activity_threshold=.15,
+                confidence_trend=_scalar(metrics["conf_trend"],idx), age_ticks=int(state["age"][idx]),
+                age_threshold=substrate.node_warmup_ticks, energy_at_gate=_scalar(state["energy"],idx),
+                energy_threshold=1.5, gate_pass=bool(state["gate_pass"][idx]),
+                first_failed_gate=first, outcome=outcome, fork_events=children,
+                offspring_count=len(children), free_slots_at_tick_start=trace["free_slots"],
+                max_forks_per_tick=trace["max_forks"], forks_created_this_tick=result[2],
+                schema_version=2))
+        if sum(r["offspring_count"] for r in rows) != result[2]:
+            raise AssertionError("row/engine offspring count disagreement")
         substrate.fork_gate_rows = rows
-        return metrics, int(gate_pass.sum().item()), n_forks
+        substrate.fork_events_this_tick = events
+        return result
 
     substrate.step_metabolism_and_rewrites = diagnostic_step
 
 
+def count_forks(rows):
+    """Count distinct parent node-ticks separately from actual children."""
+    return dict(parent_events=sum(bool(r["fork_events"]) for r in rows),
+                offspring=sum(len(r["fork_events"]) for r in rows))
+
+
 def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
-                  reward_rebate: float, torch_threads: int) -> tuple[dict, list[dict]]:
+                  reward_rebate: float, torch_threads: int, phase_policy: str = "continuous",
+                  snr_threshold: float = 3.0) -> tuple[dict, list[dict]]:
+    if phase_policy not in ("continuous", "abrupt"):
+        raise ValueError("unknown phase policy")
     condition = CONDITIONS[name]
     torch.manual_seed(seed)
     torch.set_num_threads(torch_threads)
@@ -266,6 +191,7 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
         onset_mode="zgate",
         input_routing=condition["routing"],
         snr_mode=condition["snr_mode"],
+        growth_snr_threshold=snr_threshold,
         fork_offsets_hz=STRATEGIES[condition["strategy"]],
         max_forks_per_tick=4,
         onset_inherit_baseline=condition["inherit"],
@@ -278,11 +204,13 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
     all_rows: list[dict] = []
     total_forks = 0
     total_gate_pass = 0
+    phase = 0.0
     for tick in range(pre_ticks + post_ticks):
         frequency = 45.0 if tick < pre_ticks else 54.0
         for sample in range(substrate.steps_per_dev_tick):
             time_s = (tick * substrate.steps_per_dev_tick + sample) * substrate.dt
-            drive = 0.85 * math.sin(2.0 * math.pi * frequency * time_s)
+            drive = 0.85 * math.sin(phase if phase_policy == "continuous" else 2.0 * math.pi * frequency * time_s)
+            phase = (phase + 2.0 * math.pi * frequency * substrate.dt) % (2.0 * math.pi)
             substrate.step_oscillators(drive)
         local_error = substrate._err_accum / max(1, substrate._err_count)
         with contextlib.redirect_stdout(None):
@@ -300,6 +228,7 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
                 "routing": condition["routing"],
                 "snr_mode": condition["snr_mode"],
                 "strategy": condition["strategy"],
+                "phase_policy": phase_policy,
                 **row,
             })
 
@@ -314,6 +243,9 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
         "pre_ticks": int(pre_ticks),
         "post_ticks": int(post_ticks),
         "total_forks_created": total_forks,
+        "parent_events": count_forks(all_rows)["parent_events"],
+        "phase_policy": phase_policy, "snr_threshold": snr_threshold,
+        "schema_version": 2,
         "total_gate_pass_node_ticks": total_gate_pass,
         "node_tick_rows": len(all_rows),
         "first_failed_gate_counts": dict(Counter(
@@ -331,14 +263,16 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("results/fork_gate_diagnostic.jsonl"))
+    parser.add_argument("--output", type=Path, default=Path("experiments/results/fork_gate_diagnostic_v2.jsonl"))
     parser.add_argument("--summary", type=Path, default=None)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0], help="Use e.g. 0 1 2 for a screening batch")
-    parser.add_argument("--conditions", nargs="+", choices=tuple(CONDITIONS), default=list(CONDITIONS))
+    parser.add_argument("--conditions", nargs="+", choices=tuple(CONDITIONS), default=[k for k in CONDITIONS if k != "broadcast_projection_input_fan"])
     parser.add_argument("--pre-ticks", type=int, default=35)
     parser.add_argument("--post-ticks", type=int, default=110)
     parser.add_argument("--reward-rebate", type=float, default=0.5)
     parser.add_argument("--torch-threads", type=int, default=1)
+    parser.add_argument("--phase-policy", choices=("continuous", "abrupt"), default="continuous")
+    parser.add_argument("--snr-threshold", type=float, default=3.0)
     args = parser.parse_args(argv)
     if not args.seeds or args.pre_ticks < 1 or args.post_ticks < 1:
         parser.error("at least one seed and positive pre/post tick counts are required")
@@ -348,15 +282,19 @@ def main(argv: list[str] | None = None) -> int:
     args.output.parent.mkdir(parents=True, exist_ok=True)
     summary_path = args.summary or args.output.with_name(args.output.stem + ".summary.json")
     summary_path.parent.mkdir(parents=True, exist_ok=True)
+    if args.output.resolve() == summary_path.resolve() or args.output.exists() or summary_path.exists():
+        parser.error("choose two fresh, distinct output paths")
+    if len(set(args.seeds)) != len(args.seeds) or len(set(args.conditions)) != len(args.conditions):
+        parser.error("duplicate conditions or seeds")
     summaries = []
     total = len(args.seeds) * len(args.conditions)
     print(f"Fork-gate diagnostic: {total} run(s); per-node JSONL={args.output}")
-    with args.output.open("w", encoding="utf-8") as out:
+    with args.output.open("x", encoding="utf-8") as out:
         for name in args.conditions:
             for seed in args.seeds:
                 summary, rows = run_condition(
                     name, seed, args.pre_ticks, args.post_ticks,
-                    args.reward_rebate, args.torch_threads)
+                    args.reward_rebate, args.torch_threads, args.phase_policy, args.snr_threshold)
                 summaries.append(summary)
                 for row in rows:
                     out.write(json.dumps(row, sort_keys=True) + "\n")
@@ -366,7 +304,7 @@ def main(argv: list[str] | None = None) -> int:
                       f"first_fail={summary['first_failed_gate_counts']}")
 
     result = {
-        "schema_version": 1,
+        "schema_version": 2,
         "record_type": "fork_gate_diagnostic_summary",
         "runs_requested": total,
         "runs_completed": len(summaries),
@@ -376,7 +314,9 @@ def main(argv: list[str] | None = None) -> int:
         },
         "conditions": summaries,
     }
-    summary_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    with summary_path.open("x", encoding="utf-8") as summary_file:
+        json.dump(result, summary_file, indent=2, sort_keys=True, allow_nan=False)
+        summary_file.write("\n")
     print(f"Detailed records: {args.output}")
     print(f"Summary:          {summary_path}")
     return 0
