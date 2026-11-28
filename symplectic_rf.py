@@ -111,7 +111,13 @@ class MorphogeneticSubstrate:
         self.anchor_slot = int(config.get('anchor_slot', 1))
 
         self.snr_mode = str(config.get('snr_mode', 'legacy'))
-        assert self.snr_mode in ('legacy', 'x_analytic', 'input', 'projection')
+        assert self.snr_mode in ('legacy', 'x_analytic', 'input', 'projection', 'projection_input')
+        # Historical threshold is retained unless a new protocol sets it explicitly.
+        self.growth_snr_threshold = float(config.get('growth_snr_threshold', 3.0))
+        if not math.isfinite(self.growth_snr_threshold) or self.growth_snr_threshold < 0:
+            raise ValueError('growth_snr_threshold must be finite and nonnegative')
+        self.capture_fork_gate = False
+        self._last_fork_gate = None
 
         self.onset_mode = str(config.get('onset_mode', 'ols'))
         assert self.onset_mode in ('ols', 'zgate', 'cusum')
@@ -409,26 +415,49 @@ class MorphogeneticSubstrate:
             shape_ok = (metrics['beta1'] > 0.01) & (metrics['r2'] > 0.80) & (metrics['accel'] > 0.0)
         else:
             shape_ok = self.onset_confirmed
-        pre_quality = (
-            shape_ok &
-            (metrics['snr'] > 3.0) &
-            (metrics['sensory_plv'] > 0.65)
-        ).float()
+        snr_ok = metrics['snr'] > self.growth_snr_threshold
+        plv_ok = metrics['sensory_plv'] > 0.65
+        pre_quality = (shape_ok & snr_ok & plv_ok).float()
 
         prev_conf = self.conf_ewma.clone()
         self.conf_ewma = 0.7 * self.conf_ewma + 0.3 * pre_quality
         conf_trend = self.conf_ewma - prev_conf
         metrics['conf_trend'] = conf_trend
 
-        pre_gate = (pre_quality > 0) & (metrics['prev'] > 0.15)
-        gate_pass = pre_gate & (conf_trend >= 0.0)
+        prev_ok = metrics['prev'] > 0.15
+        conf_ok = conf_trend >= 0.0
+        pre_gate = (pre_quality > 0) & prev_ok
+        gate_pass = pre_gate & conf_ok
         # Per-node warm-up: a newborn node's demodulator needs ~5*tau (1000 ms) to settle.
-        gate_pass = gate_pass & (self.node_age >= self.node_warmup_ticks)
+        age_ok = self.node_age >= self.node_warmup_ticks
+        gate_pass = gate_pass & age_ok
 
         # Low-Hamming vs stochastic fork ranking
-        cand = (alive & (self.refract_ticks == 0) & (self.energy > 1.5)
-                & gate_pass & (self.caste == CASTE_CON) & self._fork_freq_ok(min(self.fork_offsets_hz)))
+        refractory_ok = self.refract_ticks == 0
+        energy_ok = self.energy > 1.5
+        con = self.caste == CASTE_CON
+        freq_ok = self._fork_freq_ok(min(self.fork_offsets_hz))
+        cand = alive & refractory_ok & energy_ok & gate_pass & con & freq_ok
         cand_idx = torch.where(cand)[0]
+
+        # Record the actual decision before slot reuse, pruning, or energy splitting.
+        # No RNG draws or writes to dynamics are performed by this opt-in trace.
+        trace = None
+        if self.capture_fork_gate:
+            tensors = dict(caste=self.caste, omega=self.omega, alive=alive,
+                           refractory_ticks=self.refract_ticks, age=self.node_age,
+                           energy=self.energy, onset_confirmed=self.onset_confirmed,
+                           shape_ok=shape_ok, snr_pass=snr_ok, sensory_plv_pass=plv_ok,
+                           previous_activity_pass=prev_ok, confidence_trend_pass=conf_ok,
+                           age_pass=age_ok, refractory_ok=refractory_ok, energy_pass=energy_ok,
+                           frequency_cap_pass=freq_ok, gate_pass=gate_pass, fork_candidate=cand)
+            trace = dict(state={k:v.detach().clone() for k,v in tensors.items()},
+                         metrics={k:v.detach().clone() if torch.is_tensor(v) else v for k,v in metrics.items()},
+                         developmental_tick=self.dev_tick_count+1,
+                         free_slots=int((self.alpha <= .05).sum().item()),
+                         max_forks=self.max_forks_per_tick, ranked=[], events=[], killed=[],
+                         snr_threshold=self.growth_snr_threshold)
+        self._last_fork_gate = trace
 
         n_forks = 0
         if len(cand_idx) > 0:
@@ -441,6 +470,8 @@ class MorphogeneticSubstrate:
             rand_u = torch.rand(len(cand_idx), device=self.device)
             score = (1 - gamma_explore) * torch.exp(-0.5 * edit_dist) + gamma_explore * rand_u
             ranked = cand_idx[torch.argsort(score, descending=True)]
+            if trace is not None:
+                trace['ranked'] = ranked.tolist()
             free_slots = torch.where(self.alpha <= 0.05)[0].tolist()
             for src in ranked.tolist():
                 for off in self.fork_offsets_hz:
@@ -449,8 +480,11 @@ class MorphogeneticSubstrate:
                     src_hz = float(self.omega[src]) * 1000.0 / (2.0 * math.pi)
                     if src_hz + off >= self.fork_freq_cap_hz:
                         continue
-                    self._fork_node(src, free_slots.pop(0), shift_hz=off)
+                    tgt = free_slots.pop(0)
+                    self._fork_node(src, tgt, shift_hz=off)
                     n_forks += 1
+                    if trace is not None:
+                        trace['events'].append(dict(source=int(src), target=int(tgt), shift_hz=float(off)))
 
         # Smooth NCA apoptosis. Sensory anchors are immune: they are the grounding of the whole system.
         # Occupied (not just 'alive'): a node halved to alpha<=0.1 leaves 'alive' but must keep dying to alpha<=0.05,
@@ -462,6 +496,8 @@ class MorphogeneticSubstrate:
         fully_dead = (self.alpha <= 0.05) & (self.caste != CASTE_UNALLOCATED) & (self.caste != CASTE_ERA)
         for idx in torch.where(fully_dead)[0].tolist():
             self._kill_node(idx)
+            if trace is not None:
+                trace['killed'].append(int(idx))
 
         self.refract_ticks = torch.clamp(self.refract_ticks - 1, min=0)
         self.node_age = torch.where(alive, self.node_age + 1, torch.zeros_like(self.node_age))
@@ -524,8 +560,9 @@ class MorphogeneticSubstrate:
         Projection is a corrected carrier/residual ratio on x, not physical
         input SNR. Its developmental threshold requires calibration.
         """
-        if self.snr_mode == 'projection':
-            return carrier_projection_ratio(self.x_history, self.omega, self.dt)
+        if self.snr_mode in ('projection', 'projection_input'):
+            history = self.I_history if self.snr_mode == 'projection_input' else self.x_history
+            return carrier_projection_ratio(history, self.omega, self.dt)
         src = self.I_history if self.snr_mode == 'input' else self.x_history
         xh = src - src.mean(dim=1, keepdim=True)
         t_fast = torch.arange(self.SNR_win, dtype=torch.float32, device=self.device) * (self.dt * 1000.0)
@@ -588,7 +625,7 @@ class MorphogeneticSubstrate:
             self._update_onset(local_error_t)
         snr = self._snr()
 
-        # Exogenous sensory PLV; ignore low-amplitude nodes (constant phase would give PLV = 1)
+        # Internal sensory-anchor PLV (not an independent exogenous reference).
         amp = torch.sqrt(self.x ** 2 + self.y ** 2)
         anchor_mask = self.sensory_mask & (self.alpha > 0.1) & (amp > 0.05)
         if anchor_mask.any():

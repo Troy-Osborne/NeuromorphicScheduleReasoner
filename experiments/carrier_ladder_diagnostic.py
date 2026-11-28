@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import collections
 import contextlib
+import hashlib
 import json
 import math
 import sys
@@ -72,13 +73,17 @@ def _growth_drive_mask(substrate: MorphogeneticSubstrate, frequency: float, grow
 
 
 def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tick: int,
-        inherit_baseline: bool = False, growth_routing: str = "standard") -> dict[str, Any]:
+        inherit_baseline: bool = False, growth_routing: str = "standard",
+        phase_policy: str = "continuous", snr_threshold: float = 3.0) -> dict[str, Any]:
+    if phase_policy not in ("continuous", "abrupt"):
+        raise ValueError("unknown phase policy")
     torch.manual_seed(seed)
     config = dict(
         T.CFG,
         onset_mode="zgate",
         input_routing=routing,
         snr_mode=snr_mode,
+        growth_snr_threshold=snr_threshold,
         fork_offsets_hz=STRATEGIES[strategy],
         max_forks_per_tick=max_forks_per_tick,
         onset_inherit_baseline=bool(inherit_baseline),
@@ -90,14 +95,16 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
 
     stage_rows: dict[float, list[dict[str, Any]]] = {hz: [] for hz in STAGES_HZ}
     tick = 0
+    phase = 0.0
     for stage_index, frequency in enumerate(STAGES_HZ):
         n_ticks = PRE_TICKS if stage_index == 0 else STAGE_TICKS
         for _ in range(n_ticks):
             mask = _growth_drive_mask(substrate, frequency, growth_routing)
             for sample in range(substrate.steps_per_dev_tick):
                 time_s = (tick * substrate.steps_per_dev_tick + sample) * substrate.dt
-                substrate.step_oscillators(DRIVE_AMPLITUDE * math.sin(2.0 * math.pi * frequency * time_s),
-                                           drive_mask=mask)
+                angle = phase if phase_policy == "continuous" else 2.0 * math.pi * frequency * time_s
+                substrate.step_oscillators(DRIVE_AMPLITUDE * math.sin(angle), drive_mask=mask)
+                phase = (phase + 2.0 * math.pi * frequency * substrate.dt) % (2.0 * math.pi)
             local_error = substrate._err_accum / max(1, substrate._err_count)
             with contextlib.redirect_stdout(None):
                 substrate.step_metabolism_and_rewrites(local_error, reward_rebate=REWARD_REBATE)
@@ -112,18 +119,20 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
         by_band: dict[float, dict[str, Any]] = {}
         for row in rows:
             band = _band(float(row["carrier_hz"]))
-            entry = by_band.setdefault(band, {"node_ticks": 0, "forked": 0, "first_failed": collections.Counter()})
+            entry = by_band.setdefault(band, {"node_ticks": 0, "parent_events": 0, "offspring": 0, "first_failed": collections.Counter()})
             entry["node_ticks"] += 1
-            if row.get("outcome") == "FORKED":
-                entry["forked"] += 1
+            entry["parent_events"] += int(bool(row["fork_events"]))
+            entry["offspring"] += len(row["fork_events"])
             entry["first_failed"][row.get("first_failed_gate") or "ALL_GATES_PASSED"] += 1
         stages.append({
             "drive_hz": frequency,
-            "forks_in_stage": sum(v["forked"] for v in by_band.values()),
+            "parent_events_in_stage": sum(v["parent_events"] for v in by_band.values()),
+            "offspring_in_stage": sum(v["offspring"] for v in by_band.values()),
             "bands": {
                 f"{band:.1f}": {
                     "node_ticks": entry["node_ticks"],
-                    "forked": entry["forked"],
+                    "parent_events": entry["parent_events"],
+                    "offspring": entry["offspring"],
                     "first_failed": dict(entry["first_failed"].most_common()),
                 }
                 for band, entry in sorted(by_band.items())
@@ -131,7 +140,10 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
         })
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
+        "source_hashes": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
+                          for p in (Path(__file__).resolve(), ROOT / "symplectic_rf.py",
+                                    ROOT / "experiments/fork_gate_diagnostic.py", ROOT / "test_substrate_fixes.py")},
         "record_type": "carrier_ladder_diagnostic",
         "routing": routing,
         "snr_mode": snr_mode,
@@ -144,7 +156,9 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
             "drive_amplitude": DRIVE_AMPLITUDE, "reward_rebate": REWARD_REBATE,
             "max_forks_per_tick": max_forks_per_tick, "torch_version": torch.__version__,
         },
-        "total_forks": int(sum(s["forks_in_stage"] for s in stages)),
+        "total_parent_events": sum(s["parent_events_in_stage"] for s in stages),
+        "total_offspring": sum(s["offspring_in_stage"] for s in stages),
+        "phase_policy": phase_policy, "snr_threshold": snr_threshold,
         "stages": stages,
     }
 
@@ -152,26 +166,31 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--routing", choices=["broadcast", "anchors"], default="anchors")
-    p.add_argument("--snr-mode", choices=["input", "legacy"], default="legacy")
+    p.add_argument("--snr-mode", choices=["input", "legacy", "projection", "projection_input"], default="legacy")
     p.add_argument("--strategy", choices=sorted(STRATEGIES), default="fan_3_6_9")
     p.add_argument("--seeds", type=int, nargs="+", default=[0])
     p.add_argument("--max-forks-per-tick", type=int, default=4)
     p.add_argument("--inherit-baseline", action="store_true", help="children inherit the parent onset baseline")
     p.add_argument("--growth-routing", choices=GROWTH_ROUTINGS, default="standard",
                    help="standard = v1g (substrate input_routing); carrier_matched = v2g (anchors plus nodes at the drive carrier)")
-    p.add_argument("--output", type=Path, default=Path("experiments/results/carrier_ladder.jsonl"))
+    p.add_argument("--phase-policy", choices=("continuous", "abrupt"), default="continuous")
+    p.add_argument("--snr-threshold", type=float, default=3.0)
+    p.add_argument("--output", type=Path, default=Path("experiments/results/carrier_ladder_v2.jsonl"))
     args = p.parse_args(argv)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8") as out:
+    if len(set(args.seeds)) != len(args.seeds):
+        p.error("duplicate seeds")
+    with args.output.open("x", encoding="utf-8") as out:
         for seed in args.seeds:
             rec = run(args.routing, args.snr_mode, args.strategy, seed, args.max_forks_per_tick,
-                      inherit_baseline=args.inherit_baseline, growth_routing=args.growth_routing)
+                      inherit_baseline=args.inherit_baseline, growth_routing=args.growth_routing,
+                      phase_policy=args.phase_policy, snr_threshold=args.snr_threshold)
             out.write(json.dumps(rec, sort_keys=True) + "\n")
             out.flush()
-            print(f"seed={seed} total_forks={rec['total_forks']}")
+            print(f"seed={seed} parents={rec['total_parent_events']} offspring={rec['total_offspring']}")
             for st in rec["stages"]:
-                bands = ", ".join(f"{b}Hz nt={v['node_ticks']} f={v['forked']}" for b, v in st["bands"].items())
-                print(f"  drive {st['drive_hz']:.0f}Hz forks={st['forks_in_stage']:3d} | {bands}")
+                bands = ", ".join(f"{b}Hz nt={v['node_ticks']} p={v['parent_events']} c={v['offspring']}" for b, v in st["bands"].items())
+                print(f"  drive {st['drive_hz']:.0f}Hz offspring={st['offspring_in_stage']:3d} | {bands}")
     print(f"Wrote {args.output}")
     return 0
 
