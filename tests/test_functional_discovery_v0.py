@@ -7,7 +7,7 @@ A slow end-to-end run is kept for the golden tier, not this suite.
 Each test states the defect it guards against. Several fail on the code as it
 was uploaded; that is intended.
 """
-import importlib
+import copy
 import json
 import sys
 import tempfile
@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "experiments"))
 sys.path.insert(0, str(ROOT))
 
 import functional_discovery_v0 as FD  # noqa: E402
+from functional_discovery_evidence import validated_observations  # noqa: E402
 from testkit import discover, run  # noqa: E402
 
 CANDIDATE = "c01"
@@ -42,11 +43,12 @@ def fake_execute(flip=None, seed_dependent_input=None):
             on = bool(a or b) if arm != "disconnect" else False
         if seed_dependent_input is not None and (a, b) == seed_dependent_input and arm == "live":
             on = (seed == 0)
-        rate = 0.05 if on else 0.0
+        count = 20 if on else 0
         if flip is not None and key == flip and calls[key] > 1:
-            rate += 0.01
+            count += 4
+        rate = count / FD.MEASURE
         return dict(a=a, b=b, seed=seed, arm=arm, amplitude=amplitude,
-                    spike_counts=[0, 0, 0], output_rate=rate, output_x_rms=0.0,
+                    spike_counts=[0, 0, count], output_rate=rate, output_x_rms=0.0,
                     y=int(rate >= FD.THRESHOLD))
 
     return execute
@@ -106,11 +108,13 @@ def test_unstable_input_is_reported_explicitly_not_omitted():
 
 
 def test_stable_rows_remain_available_for_the_prolog_consumer():
-    """Compatibility: functional_discovery.pl reads stable_rows and the schema string."""
+    """The Prolog consumer receives rows recomputed from the raw observations."""
     artifact, _ = run_main([0, 1], [0.85], fake_execute())
-    assert artifact["schema"] == "functional_discovery_v0"
-    rows = candidate(artifact)["stable_rows"]
-    assert {(r["a"], r["b"]) for r in rows} == set(FD.INPUTS)
+    cand = candidate(artifact)
+    cand["trials"].reverse()
+    observation, = validated_observations(artifact)
+    assert observation["stable_rows"] == candidate(artifact)["stable_rows"]
+    assert observation["intervention_changes"] == cand["intervention_changes"]
 
 
 # ----------------------------------------------------- incomplete evidence
@@ -141,6 +145,33 @@ def test_summary_tampering_is_detected_by_recomputation():
     verify = getattr(FD, "verify_artifact", None)
     assert verify is not None, "no verifier exists"
     assert verify(artifact), "a false stable row must be reported"
+
+
+def test_rejects_invalid_raw_outcomes_and_replays():
+    artifact, _ = run_main([0], [0.85], fake_execute())
+    mutations = (
+        ("trials", lambda rows: rows.append(rows[0]), "duplicate trial"),
+        ("trials", lambda rows: rows[0].update(seed=9), "unexpected trial"),
+        ("trials", lambda rows: rows[0].update(y=1), "disagrees with spike counts"),
+        ("replay_checks", lambda rows: rows.__setitem__(0, rows[1]), "duplicate trial"),
+        ("stable_rows_by_arm", lambda rows: rows.update(live=[]), "disagrees with the trials"),
+    )
+    for field, mutate, message in mutations:
+        changed = copy.deepcopy(artifact)
+        mutate(candidate(changed)[field])
+        assert any(message in problem for problem in FD.verify_artifact(changed))
+
+
+def test_replay_failure_remains_diagnostic_and_is_refused_for_import():
+    flip = (0, "remove_a", 1, 0, 0.85)
+    artifact, _ = run_main([0], [0.85], fake_execute(flip=flip))
+    assert FD.verify_artifact(artifact) == []
+    try:
+        validated_observations(artifact)
+    except ValueError as exc:
+        assert "deterministic replay failed" in str(exc)
+    else:
+        raise AssertionError("a failed replay cannot contribute symbolic observations")
 
 
 # ----------------------------------------------------- attribution

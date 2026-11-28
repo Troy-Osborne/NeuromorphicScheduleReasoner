@@ -16,10 +16,10 @@ that match the plan's required fingerprints. From the repository root
 (PowerShell or ordinary terminal):
 
     python tests/test_experiment_batch.py
-    python experiments/experiment_batch.py preview experiments/plans/smoke_v1.json
-    python experiments/experiment_batch.py run experiments/plans/smoke_v1.json batches/smoke_v1
-    python experiments/experiment_batch.py status batches/smoke_v1
-    python experiments/experiment_batch.py pack batches/smoke_v1 smoke_v1_results.zip
+    python experiments/experiment_batch.py preview experiments/plans/smoke_v2.json
+    python experiments/experiment_batch.py run experiments/plans/smoke_v2.json batches/smoke_v2
+    python experiments/experiment_batch.py status batches/smoke_v2
+    python experiments/experiment_batch.py pack batches/smoke_v2 smoke_v2_results.zip
 
 The runner executes in the foreground, serially, with one Torch/BLAS thread per
 supported protocol. Leave your computer running and prevent sleep if appropriate.
@@ -36,12 +36,15 @@ start a fresh directory. No automatic adaptive decisions or detached service.
 
 ## Initial research queue (separate batches)
 
+The new plan versions pin the shared Functional Discovery verifier and retain the
+same job definitions. Resume older batches with their original checkout and plan.
+
 | Plan | Jobs | Scope |
 | --- | ---: | --- |
-| `smoke_v1.json` | 4 | Execution checks only: 4 cascade trials, 16 Functional Discovery trials, 6 fixed and 6 trained test observations, plus internal replays |
-| `cascade_holdout_fixed8_v1.json` | 4 | 96 cascade trials, 4 driven replays; one frozen candidate fixed8, depths 1/2/4/8 |
-| `discovery_dev_v1.json` | 7 | 672 held-carrier trials, 112 replays; all seven candidates, 3 seeds, 2 amplitudes, four input rows, four arms |
-| `matched_tempo_v3.json` | 9 | Six fixed conditions and three trained conditions, 100 held test observations per condition shared by its arms; expensive |
+| `smoke_v2.json` | 4 | Execution checks only: 4 cascade trials, 16 Functional Discovery trials, 6 fixed and 6 trained test observations, plus internal replays |
+| `cascade_holdout_fixed8_v2.json` | 4 | 96 cascade trials, 4 driven replays; one frozen candidate fixed8, depths 1/2/4/8 |
+| `discovery_dev_v2.json` | 7 | 672 held-carrier trials, 112 replays; all seven candidates, 3 seeds, 2 amplitudes, four input rows, four arms |
+| `matched_tempo_v3_batch_v2.json` | 9 | Six fixed conditions and three trained conditions, 100 held test observations per condition shared by its arms; expensive |
 
 Start with the smoke. Then prioritize the fixed8 cascade if the frozen holdout
 has not yet been opened. If already run or inspected, retain the prior artifact and
@@ -55,11 +58,11 @@ each existing protocol; additional repeat jobs are not extra independent samples
 
 Example commands:
 
-    python experiments/experiment_batch.py run experiments/plans/cascade_holdout_fixed8_v1.json batches/cascade_holdout
+    python experiments/experiment_batch.py run experiments/plans/cascade_holdout_fixed8_v2.json batches/cascade_holdout
     python experiments/experiment_batch.py pack batches/cascade_holdout cascade_holdout_results.zip
-    python experiments/experiment_batch.py run experiments/plans/discovery_dev_v1.json batches/discovery_dev
+    python experiments/experiment_batch.py run experiments/plans/discovery_dev_v2.json batches/discovery_dev
     python experiments/experiment_batch.py pack batches/discovery_dev discovery_dev_results.zip
-    python experiments/experiment_batch.py run experiments/plans/matched_tempo_v3.json batches/matched_tempo
+    python experiments/experiment_batch.py run experiments/plans/matched_tempo_v3_batch_v2.json batches/matched_tempo
     python experiments/experiment_batch.py pack batches/matched_tempo matched_tempo_results.zip
 
 `pack` may export an incomplete batch, returning a nonzero exit code to identify

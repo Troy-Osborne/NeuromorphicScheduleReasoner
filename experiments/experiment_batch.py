@@ -179,20 +179,12 @@ def verify_output(job, path, pinned_sources):
         require(a['summary']==C.summarize(rows),'cascade summary mismatch')
         return dict(trials=len(rows),scientific_passes=sum(r['passed'] for r in rows))
     if kind=='discovery':
-        from experiments import functional_discovery_v0 as F
-        require(a['seeds']==p['seeds'] and a['amplitudes']==p['amplitudes'] and a['artifact_version']==2,'discovery factors mismatch')
+        from experiments.functional_discovery_evidence import validated_observations
+        require('experiments/functional_discovery_evidence.py' in {k.replace('\\','/') for k in hashes},
+                'missing discovery verifier fingerprint')
+        require(a['seeds']==p['seeds'] and a['amplitudes']==p['amplitudes'],'discovery factors mismatch')
         exact_grid([c['id'] for c in a['candidates']],p['candidates'])
-        require(a['measure_ticks']==F.MEASURE and a['threshold']==F.THRESHOLD,'discovery measurement mismatch')
-        require(not F.verify_artifact(a),'discovery verifier rejected artifact')
-        for c in a['candidates']:
-            require(c['weights']==list(F.CANDIDATES[c['id']]),'candidate weight mismatch')
-            exact_grid([(r['seed'],r['amplitude'],r['arm'],r['a'],r['b']) for r in c['trials']],F.expected_trials(p['seeds'],p['amplitudes']))
-            for r in c['trials']:
-                require(len(r['spike_counts'])==3 and all(type(x) is int and 0<=x<=F.MEASURE for x in r['spike_counts']),'invalid discovery counts')
-                rate=r['spike_counts'][F.OUT]/F.MEASURE
-                require(r['output_rate']==rate and r['y']==int(rate>=F.THRESHOLD),'discovery outcome mismatch')
-            exact_grid([(r['seed'],r['amplitude'],r['arm'],r['a'],r['b']) for r in c['replay_checks']],F.replay_plan(p['seeds'],p['amplitudes']))
-            require(c['replay_identical'] is True and all(r['identical'] is True for r in c['replay_checks']),'discovery replay mismatch')
+        validated_observations(a)
         return dict(trials=sum(len(c['trials']) for c in a['candidates']))
     rows=a['records']; exact_grid([(r['seed'],r['snr_db']) for r in rows],itertools.product(p['seeds'],p['snrs']))
     arms={'linear','uncoupled_spiking','native','raw_fourier','raw_projection','raw_fourier_ridge','raw_projection_ridge'} if kind=='tempo_fixed' else {'trained_linear','trained_tanh','raw_projection'}
