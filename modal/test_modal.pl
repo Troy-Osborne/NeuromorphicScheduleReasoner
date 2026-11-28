@@ -23,6 +23,10 @@ test(reject_cycle,[fail]) :- base(W,Id),transition(W,rewrite(Id,not,[ref(Id)]),_
 test(reject_dangling,[fail]) :- new_world(test,W),transition(W,add(g,not,[named(missing)]),_).
 test(reject_nonground_action,[fail]) :- new_world(test,W),transition(W,add(_,not,[input(a)]),_).
 test(unknown_is_not_false) :- M=model([w],[],[],[]),evaluate(M,w,atom(p),unknown),evaluate(M,w,not(atom(p)),unknown).
+test(bound_unknown_does_not_match_false_conjunction,[fail]) :-
+    M=model([w],[],[],[]),evaluate(M,w,and(bottom,atom(p)),unknown).
+test(bound_unknown_does_not_match_true_disjunction,[fail]) :-
+    M=model([w],[],[],[]),evaluate(M,w,or(top,atom(p)),unknown).
 test(open_relation_witness_and_unknown) :- M=model([w,v],[edge(w,a,v)],[],[fact(v,p,true)]),
     evaluate(M,w,diamond(a,atom(p)),true),evaluate(M,w,box(a,atom(p)),unknown).
 test(closed_relation_necessity) :- M=model([w,v],[edge(w,a,v)],[closed(w,a)],[fact(v,p,true)]),

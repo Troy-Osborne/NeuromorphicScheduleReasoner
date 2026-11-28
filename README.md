@@ -201,7 +201,7 @@ All 13 tracked research issues #8–#20 remain open as of this review. Five have
 
 Historical audit baseline: [7b0b8c2](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/commit/7b0b8c265b1cac81b63da38b5b1398e6dcef2563). The legacy frequency probe used 1000/dt rather than 1/dt, producing 0.045/0.054 Hz instead of 45/54 Hz; old classifications are invalid for the intended stimulus. The old spectral ratio subtracted unnormalised Fourier power from time-domain energy; old tempo SNR was approximately 3 dB too optimistic; old probes inherited gain/eligibility state. These bugs are not grounds for deleting raw history. [Repair details](docs/experimental_integrity_repairs_v1.md).
 
-Known newly merged limitations: the main runner omits the three new test suites, Functional Discovery V0 replays only 00 and trusts summary rows, its output path can overwrite results, and the physical learning window is mismatched. These are D0/D4 work, not validated capabilities. Prolog singleton/choicepoint warnings remain after the passing regression run.
+Functional Discovery V0 now replays all arm/input cells and creates new output files exclusively. Validated Prolog evidence ingestion and aligned physical learning windows remain open. See the [combined integration notes](docs/INTEGRATION_2026-11-28.md).
 
 Preserve original artifacts and supersession relationships. **Epistemic rollback** means that if a measurement is invalidated, every dependent functional contract, composition rule or grammar can be reconsidered.
 
@@ -214,13 +214,7 @@ python -m pip install -r requirements.txt
 python run_all_tests.py --require-prolog
 ```
 
-Without `--require-prolog`, a missing SWI-Prolog executable is treated as a skip. Passing the suite establishes only the behaviour covered by the tests. Until D0 integrates the new suites, run them explicitly:
-
-```powershell
-python tests/test_conditional_microcircuits.py
-swipl -q -g run_tests -t halt test_microcircuit_reasoner.pl
-swipl -q -g run_tests -t halt test_functional_discovery.pl
-```
+Without `--require-prolog`, a missing SWI-Prolog executable is treated as a skip. The combined runner includes the experiment batch, modal graph and modal worlds regression suites. Passing the suite establishes only the behaviour covered by the tests. The [modal worlds demo](modal/README.md#run-tests-and-a-cross-language-experiment) exercises the Prolog-to-Python interface separately.
 
 Current exploratory smoke experiments (choose new paths; do not reuse V0 outputs):
 

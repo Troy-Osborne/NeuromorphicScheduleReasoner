@@ -36,7 +36,9 @@ def main(argv: list[str]) -> int:
         ("maze interface tests", "tests/test_maze_interface.py"),
         ("evidence validation tests", "tests/test_evidence_validation.py"),
         ("test apparatus tests", "tests/test_apparatus.py"),
+        ("experiment batch tests", "tests/test_experiment_batch.py"),
         ("functional discovery v0 tests", "tests/test_functional_discovery_v0.py"),
+        ("modal graph experiment tests", "modal/test_graph_experiment.py"),
         ("physical cascade V1 tests", "tests/test_physical_cascade_v1.py"),
         ("matched tempo V3 tests", "tests/test_matched_tempo_v3.py"),
         ("growth gate V2 tests", "tests/test_growth_gate_v2.py"),
@@ -46,22 +48,14 @@ def main(argv: list[str]) -> int:
 
     swipl = shutil.which("swipl")
     if swipl:
-        results["prolog tests"] = run(
-            "prolog tests",
-            [swipl, "-q", "-g", "run_tests", "-t", "halt", "test_inducer.pl"],
-        )
-        results["subnetwork contract tests"] = run(
-            "subnetwork contract tests",
-            [swipl, "-q", "-g", "run_tests", "-t", "halt", "test_subnetwork_contracts.pl"],
-        )
-        results["functional discovery prolog tests"] = run(
-            "functional discovery prolog tests",
-            [swipl, "-q", "-g", "run_tests", "-t", "halt", "test_functional_discovery.pl"],
-        )
-        results["microcircuit reasoner prolog tests"] = run(
-            "microcircuit reasoner prolog tests",
-            [swipl, "-q", "-g", "run_tests", "-t", "halt", "test_microcircuit_reasoner.pl"],
-        )
+        for label, file_name in (
+            ("prolog tests", "test_inducer.pl"),
+            ("subnetwork contract tests", "test_subnetwork_contracts.pl"),
+            ("functional discovery prolog tests", "test_functional_discovery.pl"),
+            ("microcircuit reasoner prolog tests", "test_microcircuit_reasoner.pl"),
+            ("modal worlds prolog tests", "modal/test_modal.pl"),
+        ):
+            results[label] = run(label, [swipl, "-q", "-g", "run_tests", "-t", "halt", file_name])
     elif "--require-prolog" in argv:
         print("\n=== prolog tests === swipl not found and --require-prolog given")
         results["prolog tests"] = 1
