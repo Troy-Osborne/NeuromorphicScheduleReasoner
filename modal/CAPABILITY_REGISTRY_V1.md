@@ -8,11 +8,10 @@ or scoped observation, not a rigid identity of a runtime node.
 ## Workflow
 
 1. The existing Functional Discovery raw verifier recomputes observations and
-   requires successful recorded replay. The new adapter additionally checks
-   declared source hashes against discovery_dev_v2.json, and the local verifier
-   against its pin. Windows path separators are normalized; duplicate normalized
-   paths are refused. This is consistency and declared provenance checking, not
-   independent execution attestation. It is specific to the V2 producer.
+   requires successful recorded replay. The adapter checks declared producer
+   hashes against the plan for the artifact version and checks the running
+   verifier against the current plan's pin. It accepts V2 and V3 artifacts,
+   normalizes Windows path separators and rejects duplicate normalized paths.
 2. A candidate with all four stable rows becomes a provisional observed table.
    Partial rows remain unresolved, with all consistent deterministic hypotheses
    retained. They do not become total specialist entries. Even complete
@@ -36,7 +35,7 @@ or scoped observation, not a rigid identity of a runtime node.
     swipl -q -g run_tests -t halt modal/test_capability_registry.pl
     python modal/composite_contract.py modal/example_composite_contract.json composite_result.json
 
-Use a real V2 discovery result from a completed job:
+Use a V2 or V3 discovery result from a completed job:
 
     python modal/discovery_registry.py path/to/result.json
 

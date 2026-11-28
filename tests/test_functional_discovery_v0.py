@@ -20,6 +20,7 @@ sys.path.insert(0, str(ROOT))
 
 import functional_discovery_v0 as FD  # noqa: E402
 from functional_discovery_evidence import validated_observations  # noqa: E402
+from research.shadow_state import fingerprint, rng_state  # noqa: E402
 from testkit import discover, run  # noqa: E402
 
 CANDIDATE = "c01"
@@ -34,7 +35,7 @@ def fake_execute(flip=None, seed_dependent_input=None):
     """
     calls = Counter()
 
-    def execute(weights, seed, arm, a, b, amplitude):
+    def execute(snapshot, seed, arm, a, b, amplitude):
         key = (seed, arm, a, b, amplitude)
         calls[key] += 1
         if arm == "live":
@@ -47,9 +48,15 @@ def fake_execute(flip=None, seed_dependent_input=None):
         if flip is not None and key == flip and calls[key] > 1:
             count += 4
         rate = count / FD.MEASURE
+        initial = snapshot.state_sha256
+        rng = snapshot.rng_sha256
+        ports = FD.REMOVED_PORTS[arm]
+        state = fingerprint((initial, ports)) if any(WEIGHTS[port] != 0 for port in ports) else initial
+        receipt = dict(initial_state=initial, intervention_state=state, final_state=state,
+                       initial_rng=rng, intervention_rng=rng, final_rng=rng)
         return dict(a=a, b=b, seed=seed, arm=arm, amplitude=amplitude,
                     spike_counts=[0, 0, count], output_rate=rate, output_x_rms=0.0,
-                    y=int(rate >= FD.THRESHOLD))
+                    y=int(rate >= FD.THRESHOLD), state=receipt)
 
     return execute
 
@@ -172,6 +179,41 @@ def test_replay_failure_remains_diagnostic_and_is_refused_for_import():
         assert "deterministic replay failed" in str(exc)
     else:
         raise AssertionError("a failed replay cannot contribute symbolic observations")
+
+
+def test_receipts_and_raw_replays_are_verified():
+    artifact, _ = run_main([0], [0.85], fake_execute())
+    changed = copy.deepcopy(artifact)
+    trials = candidate(changed)["trials"]
+    first = trials[0]["state"]
+    first.update(initial_state="a" * 64, intervention_state="a" * 64)
+    assert any("unmatched initial state" in reason for reason in FD.verify_artifact(changed))
+
+    changed = copy.deepcopy(artifact)
+    candidate(changed)["replay_checks"][0]["trial"]["output_x_rms"] = 1.0
+    assert any("replay flag disagrees" in reason for reason in FD.verify_artifact(changed))
+
+
+def test_version_two_evidence_retains_its_original_validation():
+    artifact, _ = run_main([0], [0.85], fake_execute())
+    artifact["artifact_version"] = 2
+    for trial in candidate(artifact)["trials"]:
+        del trial["state"]
+    for check in candidate(artifact)["replay_checks"]:
+        del check["trial"]
+    assert FD.verify_artifact(artifact) == []
+
+
+def test_real_shadow_trials_are_matched_and_reordered():
+    caller = fingerprint(rng_state())
+    snapshot = FD.build_snapshot(FD.CANDIDATES["c06"], 0)
+    forward = {arm: FD.execute(snapshot, 0, arm, 1, 1, 0.85) for arm in FD.ARMS}
+    reverse = {arm: FD.execute(snapshot, 0, arm, 1, 1, 0.85) for arm in reversed(FD.ARMS)}
+    assert forward == reverse
+    assert fingerprint(rng_state()) == caller
+    assert {r["state"]["initial_state"] for r in forward.values()} == {snapshot.state_sha256}
+    assert {r["state"]["initial_rng"] for r in forward.values()} == {snapshot.rng_sha256}
+    assert len({r["state"]["intervention_state"] for r in forward.values()}) == 4
 
 
 # ----------------------------------------------------- attribution

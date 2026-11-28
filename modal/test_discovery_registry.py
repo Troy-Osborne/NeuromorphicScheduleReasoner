@@ -43,6 +43,14 @@ class RegistryTests(unittest.TestCase):
         a['source_sha256']['experiments\\functional_discovery_v0.py'] = 'a'*64
         with self.assertRaises(ValueError): D.check_sources(a,self.pins)
 
+    def test_version_three_requires_shadow_source_pin(self):
+        self.artifact['artifact_version'] = 3
+        with self.assertRaises(ValueError):
+            D.check_sources(self.artifact, self.pins)
+        self.pins['research/shadow_state.py'] = 'b' * 64
+        self.artifact['source_sha256']['research/shadow_state.py'] = 'b' * 64
+        self.assertEqual(D.check_sources(self.artifact, self.pins), self.pins)
+
     def test_strict_json(self):
         for raw in (b'{"a":1,"a":2}', b'{"a":NaN}'):
             with self.assertRaises(ValueError): D.decode(raw)

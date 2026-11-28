@@ -27,6 +27,10 @@ CANDIDATES = {
 }
 INPUTS = list(itertools.product((0,1), repeat=2))
 ARMS = ("live", "remove_a", "remove_b", "disconnect")
+REMOVED_PORTS = {"live": (), "remove_a": (A,), "remove_b": (B,), "disconnect": (A, B)}
+ARTIFACT_VERSION = 3
+STATE_FIELDS = {"initial_state", "initial_rng", "intervention_state",
+                "intervention_rng", "final_state", "final_rng"}
 THRESHOLD = 0.02  # fraction of measurement ticks with an output spike
 SETTLE = 400
 MEASURE = 400
@@ -163,7 +167,33 @@ def check_trial(trial):
             "invalid output RMS")
 
 
-def check_candidate(candidate, seeds, amplitudes, require_replay):
+def check_receipt(trial, weights):
+    receipt = trial["state"]
+    require(type(receipt) is dict and receipt.keys() == STATE_FIELDS
+            and all(type(value) is str and re.fullmatch(r"[0-9a-f]{64}", value)
+                    for value in receipt.values()),
+            "invalid shadow state or RNG fingerprint")
+    changed = any(weights[port] != 0 for port in REMOVED_PORTS[trial["arm"]])
+    require((receipt["initial_state"] != receipt["intervention_state"]) is changed,
+            "intervention receipt disagrees with the removed edges")
+    require(receipt["initial_rng"] == receipt["intervention_rng"] == receipt["final_rng"],
+            "unexpected RNG change in deterministic trial")
+    return receipt
+
+
+def check_matched_receipts(trials, weights):
+    initial, interventions = {}, {}
+    for trial in trials:
+        receipt = check_receipt(trial, weights)
+        seed, arm = trial["seed"], trial["arm"]
+        baseline = receipt["initial_state"], receipt["initial_rng"]
+        require(initial.setdefault(seed, baseline) == baseline, "unmatched initial state or RNG")
+        action = receipt["intervention_state"]
+        require(interventions.setdefault((seed, arm), action) == action,
+                "unmatched post-intervention state")
+
+
+def check_candidate(candidate, seeds, amplitudes, require_replay, shadow_receipts):
     name = candidate["id"]
     require(json_value(candidate["weights"]) == json_value(CANDIDATES[name]),
             "candidate weights disagree with the protocol")
@@ -172,6 +202,8 @@ def check_candidate(candidate, seeds, amplitudes, require_replay):
     check_grid([trial_key(trial) for trial in trials], seeds, amplitudes)
     for trial in trials:
         check_trial(trial)
+    if shadow_receipts:
+        check_matched_receipts(trials, CANDIDATES[name])
 
     recomputed = summarize(name, CANDIDATES[name], trials, seeds, amplitudes)
     for field in ("input_status", "stable_rows", "unstable_rows", "incomplete_rows",
@@ -198,6 +230,16 @@ def check_candidate(candidate, seeds, amplitudes, require_replay):
     require(type(checks) is list, "replay checks must be a list")
     check_grid([trial_key(check) for check in checks], seeds[:1], amplitudes[:1])
     require(all(type(check["identical"]) is bool for check in checks), "invalid replay outcomes")
+    if shadow_receipts:
+        originals = {trial_key(trial): trial for trial in trials}
+        for check in checks:
+            key = trial_key(check)
+            replay = check["trial"]
+            require(trial_key(replay) == key, "replay trial key disagrees")
+            check_trial(replay)
+            check_receipt(replay, CANDIDATES[name])
+            require(check["identical"] is (json_value(replay) == json_value(originals[key])),
+                    "replay flag disagrees with the raw trial")
     identical = all(check["identical"] for check in checks)
     require(candidate["replay_identical"] is identical, "replay summary disagrees with its checks")
     require(not require_replay or identical, "deterministic replay failed")
@@ -206,9 +248,11 @@ def check_candidate(candidate, seeds, amplitudes, require_replay):
 
 def validated_observations(artifact, *, require_replay=True):
     """Return observations derived from complete, internally consistent raw trials."""
+    version = artifact["artifact_version"]
     require(artifact["schema"] == "functional_discovery_v0"
-            and type(artifact["artifact_version"]) is int and artifact["artifact_version"] == 2
+            and type(version) is int and version in (2, ARTIFACT_VERSION)
             and artifact["protocol"] == "held_carrier_v0", "unsupported evidence format")
+    shadow_receipts = version == ARTIFACT_VERSION
     require(json_value(artifact["config"]) == json_value(CONFIG)
             and json_value(artifact["measure_ticks"]) == json_value(MEASURE)
             and json_value(artifact["settle_ticks"]) == json_value(SETTLE)
@@ -222,6 +266,9 @@ def validated_observations(artifact, *, require_replay=True):
     require(len(paths) == len(sources) and
             {"experiments/functional_discovery_v0.py", "symplectic_rf.py",
              "functional_discovery.pl"} <= paths, "missing or duplicate source fingerprints")
+    if shadow_receipts:
+        require({"research/shadow_state.py", "experiments/functional_discovery_evidence.py"} <= paths,
+                "missing shadow or verifier source fingerprints")
 
     seeds, amplitudes = artifact["seeds"], artifact["amplitudes"]
     require(type(seeds) is list and seeds and all(type(s) is int for s in seeds)
@@ -238,7 +285,8 @@ def validated_observations(artifact, *, require_replay=True):
     observations = []
     for candidate in candidates:
         try:
-            observations.append(check_candidate(candidate, seeds, amplitudes, require_replay))
+            observations.append(check_candidate(candidate, seeds, amplitudes, require_replay,
+                                                 shadow_receipts))
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"{candidate['id']}: {exc}") from exc
     return observations
