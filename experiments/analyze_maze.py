@@ -3,6 +3,11 @@
 Usage (no torch needed):
     python experiments/analyze_maze.py experiments/results/maze_v2_held.jsonl
 
+For a planned run, pass --manifest plan.json. Before collecting episodes, declare the
+benchmark's full factorial grid in JSON, for example:
+    {"arms": ["random", "oracle_bfs"], "layout_ids": ["L"], "seeds": [0, 1]}
+The three lists specify the exact expected coverage; their order is immaterial.
+
 Reports, per arm: success rate, mean decisions among successes, collisions per episode, no-action rate.
 For each substrate arm: paired difference in success against each linear matched control, matched on
 (layout_id, seed). Intervals are bootstrap 95% over LAYOUTS (the unit of generalisation), resampling layouts with
@@ -12,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -25,6 +31,41 @@ BOOTSTRAP = 2000
 
 def load(path: Path) -> list[dict]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def validate_manifest(path: Path, rows: list[dict]) -> dict:
+    raw = path.read_bytes()
+    plan = json.loads(raw)
+    axes = {"arms": str, "layout_ids": str, "seeds": int}
+    if not isinstance(plan, dict) or plan.keys() != axes.keys():
+        raise ValueError("manifest requires exactly arms, layout_ids and seeds")
+    for name, kind in axes.items():
+        values = plan[name]
+        if not isinstance(values, list) or not values:
+            raise ValueError(f"manifest {name} must be a nonempty list")
+        if any(type(v) is not kind or (kind is str and not v.strip()) for v in values):
+            raise ValueError(f"invalid value in manifest {name}")
+        if len(values) != len(set(values)):
+            raise ValueError(f"duplicate value in manifest {name}")
+
+    expected = {(arm, layout, seed) for arm in plan["arms"]
+                for layout in plan["layout_ids"] for seed in plan["seeds"]}
+    observed = set()
+    for i, row in enumerate(rows, 1):
+        if (not isinstance(row, dict) or not isinstance(row.get("arm"), str)
+                or not isinstance(row.get("layout_id"), str) or type(row.get("seed")) is not int):
+            raise ValueError(f"invalid episode key in record {i}")
+        key = (row["arm"], row["layout_id"], row["seed"])
+        if key in observed:
+            raise ValueError(f"duplicate episode {key!r}")
+        observed.add(key)
+    if expected != observed:
+        missing, extra = expected - observed, observed - expected
+        details = [f"{len(keys)} {label} (e.g. {min(keys)!r})"
+                   for label, keys in (("missing", missing), ("unexpected", extra)) if keys]
+        raise ValueError("manifest coverage mismatch: " + ", ".join(details))
+    return {"mode": "planned", "episodes": len(expected), "manifest_file": path.name,
+            "manifest_sha256": hashlib.sha256(raw).hexdigest()}
 
 
 def per_arm(rows: list[dict]) -> dict[str, dict]:
@@ -45,13 +86,29 @@ def per_arm(rows: list[dict]) -> dict[str, dict]:
     return out
 
 
+def indexed_successes(rows: list[dict], arm: str) -> dict:
+    successes = {}
+    for row in rows:
+        if row["arm"] != arm:
+            continue
+        key = (row["layout_id"], row["seed"])
+        if key in successes:
+            raise ValueError(f"duplicate (layout_id, seed) for {arm}: {key!r}")
+        successes[key] = float(row["success"])
+    return successes
+
+
 def paired_diff_ci(rows: list[dict], arm: str, control: str, rng: random.Random) -> dict | None:
-    key = lambda r: (r["layout_id"], r["seed"])
-    a = {key(r): float(r["success"]) for r in rows if r["arm"] == arm}
-    c = {key(r): float(r["success"]) for r in rows if r["arm"] == control}
-    keys = [k for k in a if k in c]
-    if not keys:
+    a = indexed_successes(rows, arm)
+    c = indexed_successes(rows, control)
+    if not a or not c:
         return None
+    if a.keys() != c.keys():
+        raise ValueError(
+            f"unmatched (layout_id, seed) coverage for {arm} vs {control}: "
+            f"{len(a.keys() - c.keys())} only in {arm}, {len(c.keys() - a.keys())} only in {control}"
+        )
+    keys = a.keys()
     diffs = [a[k] - c[k] for k in keys]
     point = sum(diffs) / len(diffs)
     by_layout = collections.defaultdict(list)
@@ -73,8 +130,26 @@ def paired_diff_ci(rows: list[dict], arm: str, control: str, rng: random.Random)
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("path", type=Path)
+    p.add_argument("--manifest", type=Path, help="JSON file declaring expected arms, layout_ids and seeds")
     args = p.parse_args(argv)
     rows = load(args.path)
+    coverage = {"mode": "observed_only"}
+    if args.manifest is not None:
+        try:
+            coverage = validate_manifest(args.manifest, rows)
+        except (OSError, ValueError) as exc:
+            p.error(str(exc))
+    # Validate observed arms before reporting descriptive statistics or verdicts.
+    reference = None
+    for arm in sorted({row["arm"] for row in rows}):
+        try:
+            keys = indexed_successes(rows, arm).keys()
+        except ValueError as exc:
+            p.error(str(exc))
+        if reference is None:
+            reference = (arm, keys)
+        elif keys != reference[1]:
+            p.error(f"unmatched (layout_id, seed) coverage for {arm} vs {reference[0]}")
     stats = per_arm(rows)
     rng = random.Random(0)
     print(f"{'arm':28s} {'n':>5s} {'success':>8s} {'dec|succ':>9s} {'coll/ep':>8s} {'no_act':>7s}")
@@ -127,7 +202,7 @@ def main(argv: list[str] | None = None) -> int:
     print("\nVerdicts:")
     for arm, v in verdicts.items():
         print(f"  {arm:26s} {v}")
-    summary = {"source": args.path.name, "per_arm": stats, "precondition_met": precondition_ok,
+    summary = {"coverage": coverage, "source": args.path.name, "per_arm": stats, "precondition_met": precondition_ok,
                "margin_checks": margin_checks, "verdicts": verdicts,
                "claims": {f"{a} vs {c}": v for (a, c), v in claims.items()}}
     out = args.path.with_suffix("").with_name(args.path.stem + ".analysis.json")
