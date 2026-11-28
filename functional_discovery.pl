@@ -5,6 +5,7 @@
 :- use_module(library(lists)).
 :- use_module(library(http/json)).
 :- use_module(library(error)).
+:- use_module(library(process)).
 
 % Boolean interface, row order 00,01,10,11. No assumption about internals.
 bit(0).
@@ -52,13 +53,19 @@ classify_rows(Rows, Result) :-
     ; Result = unresolved(Candidates)
     ).
 
-% Read only the observation summary, never expected circuit labels or
-% topology. Raw trials are retained by Python for independent audit.
+% Import only observations derived from raw trials by the data-only verifier.
+% The Python standard library suffices to verify a completed artifact.
 read_pilot(Path, Reports) :-
-    setup_call_cleanup(open(Path,read,S), json_read_dict(S,D), close(S)),
-    D.schema == "functional_discovery_v0",
-    D.protocol == "held_carrier_v0",
-    maplist(pilot_report,D.candidates,Reports).
+    source_file(functional_discovery:read_pilot(_, _), Source),
+    file_directory_name(Source, Root),
+    directory_file_path(Root, 'experiments/functional_discovery_evidence.py', Verifier),
+    setup_call_cleanup(
+        process_create(path(python), [Verifier, '--', Path], [stdout(pipe(Stream)), process(Pid)]),
+        read_string(Stream, _, Json),
+        (close(Stream), process_wait(Pid, Status))),
+    Status == exit(0),
+    atom_json_dict(Json, Validated, []),
+    maplist(pilot_report, Validated.candidates, Reports).
 
 pilot_report(C, report(C.id, Status, Rows, InterventionChanges, Next)) :-
     maplist(json_row,C.stable_rows,Rows),

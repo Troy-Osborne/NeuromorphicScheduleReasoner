@@ -23,7 +23,7 @@ Then run the full pilot:
     python experiments/functional_discovery_v0.py --output experiments/results/functional_discovery_v0.json
     swipl -q -s functional_discovery.pl -g "report_pilot('experiments/results/functional_discovery_v0.json')" -t halt
 
-The full pilot is 672 independent trials plus seven replay checks. Return both JSON artifacts and Prolog stdout; record any failures without editing the protocol.
+The full pilot is 672 trials plus 112 replay checks, one for each arm and input per candidate at the first seed and amplitude. Keep the raw JSON and its run sidecar together with the Prolog report.
 
 ## Interpretation gates
 
@@ -36,8 +36,10 @@ The full pilot is 672 independent trials plus seven replay checks. Return both J
 
 ## Expert-machine interface
 
-functional_discovery.pl enumerates all 16 deterministic Boolean truth tables, filters them from observations and selects a balanced discriminating input. It consumes the pilot's stable observations, not weights or candidate function names. The pilot runs the whole truth table for calibration; the planner is not yet wired to drive the runner interactively. The current finite hypothesis language is deliberately tiny. A noisy or context-dependent response remains unresolved rather than forcing a label.
+`functional_discovery.pl` enumerates all 16 deterministic Boolean truth tables, filters them from observations and selects a balanced discriminating input. The reporter calls the data-only verifier using `python` on PATH. The verifier requires an artifact version 2 trial grid with complete, unique keys, recomputes output bits from spike counts, checks stored summaries against the raw trials and requires a recorded successful replay for every arm and input at the declared replay seed and amplitude. Only recomputed stable rows and intervention summaries reach Prolog. A noisy or context-dependent response remains unresolved.
+
+Summary-only files and failed replays are refused by the reporter. The producer retains failed replays for diagnosis. The importer checks evidence structure and internal consistency; source hashes identify the reported producer, and the batch runner checks them against its pinned sources. Planner-driven experiment execution remains future work.
 
 Next: add a request/result protocol for the Prolog planner to call the executor, then a typed observation ledger with provenance and persistent identities. Distinguish empirical contract, inferred function and independently measured intervention. Compose two known functions using explicit ports, predict the composite table *before* compiling, then execute the composite and compare. Only then introduce candidate-generating graph rewrites and grammar induction. Preserve boundaries and do not mutate existing contracts in place.
 
-This is an exploratory implementation; neither the pilot nor the new PLUnit tests were executed by the author before submission.
+These reports describe observations within the tested contexts. A validated contract requires independently reproduced evidence.

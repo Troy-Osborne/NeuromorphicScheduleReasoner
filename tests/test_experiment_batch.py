@@ -11,7 +11,7 @@ sys.path.insert(0,str(ROOT))
 from experiments import experiment_batch as B
 
 
-def plan(name='smoke_v1'):
+def plan(name='smoke_v2'):
     return B.read(ROOT/'experiments/plans'/f'{name}.json')
 
 
@@ -22,18 +22,18 @@ def rejects(fn):
 
 
 def test_expansion_is_deterministic_and_complete():
-    p=plan('cascade_holdout_fixed8_v1'); jobs=B.compile_plan(p)
+    p=plan('cascade_holdout_fixed8_v2'); jobs=B.compile_plan(p)
     assert jobs==B.compile_plan(copy.deepcopy(p)) and len(jobs)==4
     assert [j['params']['depths'] for j in jobs]==[[1],[2],[4],[8]]
     assert len({j['id'] for j in jobs})==4
-    assert len(B.compile_plan(plan('discovery_dev_v1')))==7
-    assert len(B.compile_plan(plan('matched_tempo_v3')))==9
+    assert len(B.compile_plan(plan('discovery_dev_v2')))==7
+    assert len(B.compile_plan(plan('matched_tempo_v3_batch_v2')))==9
 
 
 def test_job_budget_and_overlap_rejected():
-    p=plan('cascade_holdout_fixed8_v1'); p['max_jobs']=3
+    p=plan('cascade_holdout_fixed8_v2'); p['max_jobs']=3
     rejects(lambda:B.compile_plan(p))
-    p=plan('cascade_holdout_fixed8_v1'); p['groups'][0]['matrix']['depths']=[[1,2],[2,4]]
+    p=plan('cascade_holdout_fixed8_v2'); p['groups'][0]['matrix']['depths']=[[1,2],[2,4]]
     rejects(lambda:B.compile_plan(p))
 
 
@@ -47,7 +47,7 @@ def test_unknown_protocol_and_injected_option_rejected():
 
 
 def test_holdout_cannot_select_multiple_candidates():
-    p=plan('cascade_holdout_fixed8_v1'); g=copy.deepcopy(p['groups'][0]); g['id']='other'; g['params']['candidates']=['native8']; p['groups'].append(g)
+    p=plan('cascade_holdout_fixed8_v2'); g=copy.deepcopy(p['groups'][0]); g['id']='other'; g['params']['candidates']=['native8']; p['groups'].append(g)
     rejects(lambda:B.compile_plan(p))
 
 
