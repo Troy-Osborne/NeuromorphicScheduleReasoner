@@ -87,8 +87,8 @@ compose_components(Left, Right, Connections, Composition, Result) :-
         composition_error(Left, Right, Connections, LeftResult, RightResult, Error),
         Errors),
     (   Errors = []
-    ->  Left = subnetwork(LeftId, LeftVersion, LeftMembers, _, LeftPorts, _, _, _, _),
-        Right = subnetwork(RightId, RightVersion, RightMembers, _, RightPorts, _, _, _, _),
+    ->  Left = subnetwork(LeftId, LeftVersion, _, _, LeftPorts, _, _, _, _),
+        Right = subnetwork(RightId, RightVersion, _, _, RightPorts, _, _, _, _),
         external_ports(LeftId, LeftPorts, Connections, left, LeftBoundary),
         external_ports(RightId, RightPorts, Connections, right, RightBoundary),
         append(LeftBoundary, RightBoundary, Boundary),
@@ -145,7 +145,10 @@ connected_port(Name, Connections, left) :-
 connected_port(Name, Connections, right) :-
     member(connect(_, Name), Connections).
 
-% Confirms the original component record remains intact inside a composition.
-boundary_preserved(Component,
-    composition(Components, _, _)) :-
-    member(component_ref(_, _, Component), Components).
+% Check a stored boundary against the complete original record and its reference.
+boundary_preserved(Component, Composition) :-
+    ground(Component), ground(Composition),
+    Component = subnetwork(Id, Version, _, _, _, _, _, _, _),
+    Composition = composition(Components, _, _),
+    is_list(Components),
+    memberchk(component_ref(Id, Version, Component), Components).

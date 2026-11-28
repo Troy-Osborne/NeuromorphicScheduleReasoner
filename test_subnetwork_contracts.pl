@@ -41,6 +41,20 @@ test(composes_compatible_ports_and_retains_boundaries) :-
     \+ memberchk(port_ref(sensor_pool, pulse, out, _, _), Boundary),
     \+ memberchk(port_ref(readout, input, in, _, _), Boundary).
 
+test(boundary_check_rejects_partial_component, [fail]) :-
+    component_left(Left), component_right(Right),
+    compose_components(Left, Right, [], Composition, ok),
+    boundary_preserved(subnetwork(sensor_pool, 1, _, _, _, _, _, _, _), Composition).
+
+test(boundary_check_rejects_partial_composition, [fail]) :-
+    component_left(Left),
+    boundary_preserved(Left, composition([component_ref(sensor_pool, 1, _)], [], [])).
+
+test(boundary_check_requires_matching_reference_identity) :-
+    component_left(Left),
+    \+ boundary_preserved(Left, composition([component_ref(other, 1, Left)], [], [])),
+    \+ boundary_preserved(Left, composition([component_ref(sensor_pool, 2, Left)], [], [])).
+
 test(rejects_incompatible_signal) :-
     component_left(Left), component_right(Right),
     BadRight = subnetwork(readout, 2, [c], [],

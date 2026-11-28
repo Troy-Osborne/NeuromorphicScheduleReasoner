@@ -20,6 +20,11 @@
 
 ingest_telemetry(TelemetryFile) :-
     exists_file(TelemetryFile),
+    with_mutex(meta_inducer_telemetry_ingest, transaction(replace_telemetry(TelemetryFile))),
+    format("[INDUCER] Ingested runtime telemetry from '~w'.~n", [TelemetryFile]).
+
+% Commit the new snapshot only after the entire file has been read.
+replace_telemetry(TelemetryFile) :-
     retractall(traj_report(_, _)),
     retractall(equilibrium_report(_, _)),
     retractall(active_band_report(_, _, _, _)),
@@ -28,14 +33,14 @@ ingest_telemetry(TelemetryFile) :-
     retractall(auditor:causal_edge(_, _)),
     retractall(auditor:sensory_anchor(_)),
     retractall(auditor:axonal_delay(_, _)),
-    setup_call_cleanup(open(TelemetryFile, read, Stream), read_telemetry_terms(Stream), close(Stream)),
-    format("[INDUCER] Ingested runtime telemetry from '~w'.~n", [TelemetryFile]).
+    setup_call_cleanup(open(TelemetryFile, read, Stream), read_telemetry_terms(Stream), close(Stream)).
 
 read_telemetry_terms(Stream) :-
     read(Stream, Term),
     (   Term == end_of_file
     ->  true
-    ;   assert_telemetry_term(Term),
+    ;   must_be(ground, Term),
+        assert_telemetry_term(Term),
         read_telemetry_terms(Stream)
     ).
 
