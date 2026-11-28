@@ -1,0 +1,259 @@
+{
+  "error_count": 0,
+  "groups": [
+    {
+      "all_four_pools_reached_runs": 0,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.0,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 8,
+        "correct_fraction": null,
+        "false_positive_fraction": 0.0,
+        "leak_rms": 0.0,
+        "off_target_rms": null,
+        "on_target_rms": null,
+        "populated_pools": 0.0,
+        "present_probes": 0,
+        "selectivity_ratio": null
+      },
+      "snr_mode": "input",
+      "strategy": "fan_3_6_9"
+    },
+    {
+      "all_four_pools_reached_runs": 0,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.0,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 8,
+        "correct_fraction": null,
+        "false_positive_fraction": 0.0,
+        "leak_rms": 0.0,
+        "off_target_rms": null,
+        "on_target_rms": null,
+        "populated_pools": 0.0,
+        "present_probes": 0,
+        "selectivity_ratio": null
+      },
+      "snr_mode": "input",
+      "strategy": "fan_3_6_9_inherit"
+    },
+    {
+      "all_four_pools_reached_runs": 0,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.0,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 8,
+        "correct_fraction": null,
+        "false_positive_fraction": 0.0,
+        "leak_rms": 0.0,
+        "off_target_rms": null,
+        "on_target_rms": null,
+        "populated_pools": 0.0,
+        "present_probes": 0,
+        "selectivity_ratio": null
+      },
+      "snr_mode": "input",
+      "strategy": "no_fork"
+    },
+    {
+      "all_four_pools_reached_runs": 0,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.0,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 8,
+        "correct_fraction": null,
+        "false_positive_fraction": 0.0,
+        "leak_rms": 0.0,
+        "off_target_rms": null,
+        "on_target_rms": null,
+        "populated_pools": 0.0,
+        "present_probes": 0,
+        "selectivity_ratio": null
+      },
+      "snr_mode": "input",
+      "strategy": "single_plus3"
+    },
+    {
+      "all_four_pools_reached_runs": 0,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.0,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 8,
+        "correct_fraction": null,
+        "false_positive_fraction": 0.0,
+        "leak_rms": 0.0,
+        "off_target_rms": null,
+        "on_target_rms": null,
+        "populated_pools": 0.0,
+        "present_probes": 0,
+        "selectivity_ratio": null
+      },
+      "snr_mode": "input",
+      "strategy": "single_plus3_inherit"
+    },
+    {
+      "all_four_pools_reached_runs": 1,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.375,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 0,
+        "correct_fraction": 0.375,
+        "false_positive_fraction": null,
+        "leak_rms": null,
+        "off_target_rms": 2.831565737724304,
+        "on_target_rms": 2.807652562856674,
+        "populated_pools": 4.0,
+        "present_probes": 8,
+        "selectivity_ratio": 0.9915547873217139
+      },
+      "snr_mode": "legacy",
+      "strategy": "fan_3_6_9"
+    },
+    {
+      "all_four_pools_reached_runs": 1,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.25,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 0,
+        "correct_fraction": 0.25,
+        "false_positive_fraction": null,
+        "leak_rms": null,
+        "off_target_rms": 2.9122247099876404,
+        "on_target_rms": 2.898146331310272,
+        "populated_pools": 4.0,
+        "present_probes": 8,
+        "selectivity_ratio": 0.9951657649806055
+      },
+      "snr_mode": "legacy",
+      "strategy": "fan_3_6_9_inherit"
+    },
+    {
+      "all_four_pools_reached_runs": 0,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.0,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 8,
+        "correct_fraction": null,
+        "false_positive_fraction": 0.0,
+        "leak_rms": 0.0,
+        "off_target_rms": null,
+        "on_target_rms": null,
+        "populated_pools": 0.0,
+        "present_probes": 0,
+        "selectivity_ratio": null
+      },
+      "snr_mode": "legacy",
+      "strategy": "no_fork"
+    },
+    {
+      "all_four_pools_reached_runs": 0,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.0,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 8,
+        "correct_fraction": null,
+        "false_positive_fraction": 0.0,
+        "leak_rms": 0.0,
+        "off_target_rms": null,
+        "on_target_rms": null,
+        "populated_pools": 0.0,
+        "present_probes": 0,
+        "selectivity_ratio": null
+      },
+      "snr_mode": "legacy",
+      "strategy": "single_plus3"
+    },
+    {
+      "all_four_pools_reached_runs": 0,
+      "fork_wiring": "inherit",
+      "g_action_pass_runs": 0,
+      "mean_balanced_accuracy": 0.125,
+      "probe_protocol": "v1",
+      "routing": "broadcast",
+      "run_count": 1,
+      "seeds": [
+        0
+      ],
+      "selectivity": {
+        "absent_probes": 2,
+        "correct_fraction": 0.16666666666666666,
+        "false_positive_fraction": 1.0,
+        "leak_rms": 2.6967880725860596,
+        "off_target_rms": 2.7093549569447837,
+        "on_target_rms": 2.666061798731486,
+        "populated_pools": 3.0,
+        "present_probes": 6,
+        "selectivity_ratio": 0.9840208614591727
+      },
+      "snr_mode": "legacy",
+      "strategy": "single_plus3_inherit"
+    }
+  ],
+  "pass_count": 0,
+  "record_type": "g_action_feasibility_summary",
+  "run_count": 10,
+  "schema_version": 2
+}
