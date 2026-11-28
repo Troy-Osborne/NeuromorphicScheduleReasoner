@@ -63,6 +63,7 @@ def write(path, value):
 
 def sources():
     files = [*ROOT.glob('*.py'), *ROOT.glob('*.pl'), *ROOT.glob('experiments/*.py')]
+    files.append(ROOT / 'research/shadow_state.py')
     return {p.relative_to(ROOT).as_posix():sha(p) for p in sorted(files)}
 
 
@@ -179,9 +180,10 @@ def verify_output(job, path, pinned_sources):
         require(a['summary']==C.summarize(rows),'cascade summary mismatch')
         return dict(trials=len(rows),scientific_passes=sum(r['passed'] for r in rows))
     if kind=='discovery':
-        from experiments.functional_discovery_evidence import validated_observations
+        from experiments.functional_discovery_evidence import ARTIFACT_VERSION, validated_observations
         require('experiments/functional_discovery_evidence.py' in {k.replace('\\','/') for k in hashes},
                 'missing discovery verifier fingerprint')
+        require(a['artifact_version'] == ARTIFACT_VERSION, 'unexpected discovery evidence version')
         require(a['seeds']==p['seeds'] and a['amplitudes']==p['amplitudes'],'discovery factors mismatch')
         exact_grid([c['id'] for c in a['candidates']],p['candidates'])
         validated_observations(a)

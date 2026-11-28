@@ -10,7 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-REVIEWED_PLAN = ROOT / 'experiments/plans/discovery_dev_v2.json'
+REVIEWED_PLANS = {
+    version: ROOT / f'experiments/plans/discovery_dev_v{version}.json' for version in (2, 3)
+}
 PRODUCER_SOURCES = {
     'experiments/functional_discovery_v0.py', 'symplectic_rf.py',
     'functional_discovery.pl', 'experiments/functional_discovery_evidence.py',
@@ -38,8 +40,11 @@ def check_sources(artifact, pins):
     declared = artifact['source_sha256']
     normalized = {k.replace('\\', '/'): v for k, v in declared.items()}
     require(len(normalized) == len(declared), 'duplicate normalized source')
-    require(set(normalized) == PRODUCER_SOURCES, 'unexpected or missing producer sources')
-    require(all(normalized[k] == pins[k] for k in PRODUCER_SOURCES),
+    required = PRODUCER_SOURCES
+    if artifact.get('artifact_version', 2) == 3:
+        required = required | {'research/shadow_state.py'}
+    require(set(normalized) == required, 'unexpected or missing producer sources')
+    require(all(normalized[k] == pins[k] for k in required),
             'artifact does not match reviewed producer pins')
     return normalized
 
@@ -52,6 +57,7 @@ def project(artifact, observations, digest, sources):
                                        'python', 'torch', 'platform')}
     context['stimulus'] = 'shared_phase_45_hz_held_carrier'
     context['revision'] = artifact.get('revision')
+    context['artifact_version'] = artifact.get('artifact_version', 2)
     for obs in observations:
         rows = obs['stable_rows']
         observed = {2*r['a'] + r['b']: r['y'] for r in rows}
@@ -76,10 +82,11 @@ def import_artifact(path):
     from experiments import functional_discovery_evidence as verifier
     raw = path.read_bytes()
     artifact = decode(raw)
-    pins = decode(REVIEWED_PLAN.read_bytes())['required_sources']
+    current_pins = decode(REVIEWED_PLANS[verifier.ARTIFACT_VERSION].read_bytes())['required_sources']
     actual = hashlib.sha256(Path(verifier.__file__).read_bytes()).hexdigest()
-    require(actual == pins['experiments/functional_discovery_evidence.py'],
+    require(actual == current_pins['experiments/functional_discovery_evidence.py'],
             'local verifier differs from reviewed pin')
+    pins = decode(REVIEWED_PLANS[artifact['artifact_version']].read_bytes())['required_sources']
     sources = check_sources(artifact, pins)
     observations = verifier.validated_observations(artifact, require_replay=True)
     return project(artifact, observations, hashlib.sha256(raw).hexdigest(), sources)

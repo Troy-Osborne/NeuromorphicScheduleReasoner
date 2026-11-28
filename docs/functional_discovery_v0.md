@@ -8,22 +8,26 @@ This branch is additive. Existing substrate dynamics, tests, maze and G-action p
 
 Readout is fixed before running: output spike fraction >= 0.02 during the last 400 of 800 ticks. Record continuous output rate, RMS and input/output spike counts as well as the bit. Threshold, input representation, carrier and settling time are part of the contract. Do not retune them using these results and present that as held-out evidence. A new protocol is required for changed settings.
 
-The four interventions are live, remove input A edge, remove input B edge, and disconnect both. Each executes separately from a fresh matched initial state. These measure intervention effects, not a fabricated accuracy margin. A disconnected control should not produce persistent output; if it does, investigate the interface. A positive bit change is not required for every circuit: some are deliberately null or redundant. No circuit is promoted automatically.
+The four arms are live, remove input A, remove input B, and disconnect both. The CPU runner captures one live substrate and RNG state per candidate and seed. Each arm restores that snapshot, applies its edge removal, and records state and RNG fingerprints before the intervention, after the intervention, and after the drive. The run checks that weights stay fixed during the drive. Gains and eligibility continue to evolve. [Shadow snapshot scope](../research/SHADOW_STATE.md)
 
 ## Run locally (repository root)
 
     python -m pip install -r requirements.txt
     python run_all_tests.py --require-prolog
     swipl -q -g run_tests -t halt test_functional_discovery.pl
-    python experiments/functional_discovery_v0.py --candidates c00 c01 c03 --seeds 0 1 --amplitudes 0.4 0.85 --output experiments/results/functional_discovery_v0_smoke.json
-    swipl -q -s functional_discovery.pl -g "report_pilot('experiments/results/functional_discovery_v0_smoke.json')" -t halt
+    python experiments/functional_discovery_v0.py --candidates c00 c01 c03 --seeds 0 1 --amplitudes 0.4 0.85 --output experiments/results/functional_discovery_v0_shadow_smoke_v3.json
+    swipl -q -s functional_discovery.pl -g "report_pilot('experiments/results/functional_discovery_v0_shadow_smoke_v3.json')" -t halt
 
 Then run the full pilot:
 
-    python experiments/functional_discovery_v0.py --output experiments/results/functional_discovery_v0.json
-    swipl -q -s functional_discovery.pl -g "report_pilot('experiments/results/functional_discovery_v0.json')" -t halt
+    python experiments/functional_discovery_v0.py --output experiments/results/functional_discovery_v0_shadow_v3.json
+    swipl -q -s functional_discovery.pl -g "report_pilot('experiments/results/functional_discovery_v0_shadow_v3.json')" -t halt
 
 The full pilot is 672 trials plus 112 replay checks, one for each arm and input per candidate at the first seed and amplitude. Keep the raw JSON and its run sidecar together with the Prolog report.
+
+The archived c06 smoke run covers one seed and amplitude, with 16 measured
+trials and 16 recorded replays. [Raw results](../experiments/results/functional_discovery_shadow_c06_v3.json)
+[Run sidecar](../experiments/results/functional_discovery_shadow_c06_v3.json.run.json)
 
 ## Interpretation gates
 
@@ -36,9 +40,11 @@ The full pilot is 672 trials plus 112 replay checks, one for each arm and input 
 
 ## Expert-machine interface
 
-`functional_discovery.pl` enumerates all 16 deterministic Boolean truth tables, filters them from observations and selects a balanced discriminating input. The reporter calls the data-only verifier using `python` on PATH. The verifier requires an artifact version 2 trial grid with complete, unique keys, recomputes output bits from spike counts, checks stored summaries against the raw trials and requires a recorded successful replay for every arm and input at the declared replay seed and amplitude. Only recomputed stable rows and intervention summaries reach Prolog. A noisy or context-dependent response remains unresolved.
+`functional_discovery.pl` enumerates all 16 deterministic Boolean truth tables, filters them from observations and selects a balanced discriminating input. The reporter calls the data-only verifier using `python` on PATH. It checks complete and unique trial keys, recomputes output bits from spike counts, checks summaries, and requires successful replay for every arm and input at the declared replay seed and amplitude. Only recomputed stable rows and intervention summaries reach Prolog.
 
-Summary-only files and failed replays are refused by the reporter. The producer retains failed replays for diagnosis. The importer checks evidence structure and internal consistency; source hashes identify the reported producer, and the batch runner checks them against its pinned sources. Planner-driven experiment execution remains future work.
+Version 3 adds checks for matching initial state and RNG fingerprints within each candidate and seed, and consistent post-intervention state across contexts within each arm. The raw replay trials are recorded in reverse order. The verifier compares their keys, measurements and receipts to recompute the replay flags. Historical version 2 artifacts use their earlier replay records and retain their original producer pins.
+
+Summary-only files and failed replays are refused by the reporter. The producer retains failed replays for diagnosis. The importer checks evidence structure and internal consistency. The batch runner and modal registry check declared hashes against the appropriate producer pins. Planner-driven physical execution remains future work.
 
 Next: add a request/result protocol for the Prolog planner to call the executor, then a typed observation ledger with provenance and persistent identities. Distinguish empirical contract, inferred function and independently measured intervention. Compose two known functions using explicit ports, predict the composite table *before* compiling, then execute the composite and compare. Only then introduce candidate-generating graph rewrites and grammar induction. Preserve boundaries and do not mutate existing contracts in place.
 

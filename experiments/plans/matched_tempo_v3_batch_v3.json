@@ -1,0 +1,91 @@
+{
+  "schema": "nsr.batch/1",
+  "name": "matched_tempo_v3_batch_v3",
+  "purpose": "R3 paired corrected comparison, historical-sized. Keep all results including negative ones; confirm protocol before claim-grade interpretation.",
+  "required_sources": {
+    "symplectic_rf.py": "898a17f3c9a542d9f62e815d9621f02ce96ede335f1a669adb95f9d0f41953b1",
+    "experiments/physical_cascade_v1.py": "c65783f90e5e33691a05db786aa534fa576b4f2fecd3925c4a1669fe6919cb8d",
+    "experiments/functional_discovery_v0.py": "182c457b552d81995dfb4b4eaf9976218d5dd4a58d4e46a0056a4b36a32bd669",
+    "experiments/functional_discovery_evidence.py": "2288379f0593295af3a5184dc6a992daed86b74741d187ab2a264f05f164c007",
+    "research/shadow_state.py": "460a33095b7dd6dfb54cbcfd3477d8e55b6a16c117f32bc792ccc361dd5b8b2c",
+    "experiments/matched_tempo_v3.py": "e23160b8223179f0e44aa133294df5dc157f1a1643a9478e41c4fb5a4fbb3a27",
+    "experiments/experiment_batch.py": "8d88326dfe4924eac003302db711e289dd92fc8616c5d7a44d9dd55aaea678bf",
+    "experiments/trial_state.py": "1d94d8fd1a46984425c92103495282e9fad35c0856260c3a4f5bb64589f0d0f1",
+    "experiments/evidence_validation.py": "be4a06723e9116ae349436f7fa30261dc686dbab90ff507994bf0f8536b4dbb6",
+    "experiments/run_environment.py": "3ace380f4b09fe24a0f2cfa1e82fd739e456a344635865d5d2e5cb36bfdc375f",
+    "experiments/tempo_readout_only.py": "f381321cacedd523133b0f3bd92e5b14af205e7d22df253b0444ade16309babd",
+    "experiments/tempo_reference_baselines.py": "430afcd09a77b9b67fb9a1fd47976d8e3abf2fca2875cf19e0aa9c7980195abb",
+    "experiments/trained_specialist_gate.py": "7bc46ac115cb4c7f9450a2da819cb789f377318c4de72400a6eced574c006817",
+    "test_substrate_fixes.py": "37c0b4f091f80bd4838509191e318c9e056e53ec6337e1439245f1ba853b3631",
+    "functional_discovery.pl": "ab7d94caed70f62072260f5899fc01254fb1a1406fc566374571a264a0aca4fa"
+  },
+  "max_jobs": 64,
+  "groups": [
+    {
+      "id": "fixed",
+      "protocol": "tempo_fixed",
+      "params": {
+        "window_ms": 333,
+        "n_train": 200,
+        "n_test": 100,
+        "drive_amplitude": 0.05
+      },
+      "matrix": {
+        "seeds": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ],
+        "snrs": [
+          [
+            0
+          ],
+          [
+            -10
+          ]
+        ]
+      },
+      "timeout_seconds": 7200,
+      "claim": "R3 fixed matched controls"
+    },
+    {
+      "id": "trained",
+      "protocol": "tempo_trained",
+      "params": {
+        "window_ms": 333,
+        "n_train": 200,
+        "n_test": 100,
+        "n_osc": 64,
+        "epochs": 150,
+        "lr_grid": [
+          0.003,
+          0.01
+        ],
+        "snrs": [
+          -10
+        ]
+      },
+      "matrix": {
+        "seeds": [
+          [
+            0
+          ],
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ]
+      },
+      "timeout_seconds": 14400,
+      "claim": "R3 paired trained specialists"
+    }
+  ]
+}
