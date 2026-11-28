@@ -181,11 +181,11 @@ Additional negative results are valuable when kept in context: the initial train
 
 ## Open issues and experimental integrity
 
-All 13 tracked research issues #8–#20 remain open as of this review. Five have tested partial implementations from [PR #21](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/pull/21); the other eight retain substantive outstanding work. No full issue meets every original acceptance criterion yet. #8 and #11 are closest to closure; their narrow timing/noise implementation tasks are done, but corrected reruns and remaining requirements have not been completed. Do not close broad research issues merely because unit tests passed.
+Issues #8–#20 track the experimental integrity audit. Review each issue against its acceptance criteria, including corrected runs where applicable. Live priorities and status labels are maintained in [GitHub issues](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues).
 
 | Issue | Status / remaining acceptance work |
 | --- | --- |
-| [#8](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/8) Probe timebase | Corrected and regression tested; versioned frequency rerun, ambiguous pools/ties and phase provenance remain. |
+| [#8](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/8) Probe timebase | Both probe frequencies and phases pass waveform regression. The validated V3 reproduction covers 40 runs and 160 probes. [Results and manifest](docs/frequency_shift_r1_v3.md). |
 | [#9](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/9) Spectral energy | Corrected projection/residual ratio added and tested; legacy invalid metric remains for historical reproduction. Calibrate gate thresholds and rerun before claiming useful growth. |
 | [#10](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/10) Independent trials | Deterministic probe isolation and matched tensor-state interventions demonstrated; general snapshots with scalar/config/RNG coverage and intervention provenance remain. |
 | [#11](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/11) Tempo noise | Expected noise power and train-only majority corrected; realised SNR recording and versioned benchmark reruns remain. |

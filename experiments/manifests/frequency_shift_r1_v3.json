@@ -1,0 +1,80 @@
+{
+  "schema": "nsr.frequency_shift_manifest/1",
+  "protocol": "frequency_shift_independent_probes_phase_continuous_v3",
+  "producer_revision": "7347c3e775d22b8a37eaf8f97d9705dba2694c5d",
+  "source_sha256": {
+    "experiments/frequency_shift_task.py": "be8d7038988a4fc9bae85d040b2ae5b7cd195049aa6a5f685c46d30893416c2c",
+    "experiments/trial_state.py": "1d94d8fd1a46984425c92103495282e9fad35c0856260c3a4f5bb64589f0d0f1",
+    "symplectic_rf.py": "898a17f3c9a542d9f62e815d9621f02ce96ede335f1a669adb95f9d0f41953b1",
+    "test_substrate_fixes.py": "37c0b4f091f80bd4838509191e318c9e056e53ec6337e1439245f1ba853b3631"
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "common_config": {
+    "pre_ticks": 35,
+    "post_ticks": 110,
+    "probe_ms": 1000,
+    "probe_window_ms": 500,
+    "drive_amplitude": 0.85,
+    "reward_rebate": 0.5,
+    "pre_shift_hz": 45.0,
+    "onset_mode": "zgate",
+    "snr_mode": "input",
+    "probe_targets_hz": [
+      45.0,
+      54.0
+    ],
+    "probe_phases_rad": [
+      0.0,
+      1.5707963267948966
+    ],
+    "shift_phase_policy": "continuous",
+    "tie_policy": "abstain_count_as_wrong",
+    "max_nodes": 256,
+    "seed_nodes": 24,
+    "torch_version": "2.15.0+cpu",
+    "python_version": "3.12.14"
+  },
+  "conditions": {
+    "no_fork_shift": {
+      "post_shift_hz": 54.0,
+      "fork_offsets_hz": [
+        3.0
+      ],
+      "max_forks_per_tick": 0
+    },
+    "single_plus3_shift": {
+      "post_shift_hz": 54.0,
+      "fork_offsets_hz": [
+        3.0
+      ],
+      "max_forks_per_tick": 4
+    },
+    "fan_3_6_9_shift": {
+      "post_shift_hz": 54.0,
+      "fork_offsets_hz": [
+        3.0,
+        6.0,
+        9.0
+      ],
+      "max_forks_per_tick": 4
+    },
+    "no_fork_stationary": {
+      "post_shift_hz": 45.0,
+      "fork_offsets_hz": [
+        3.0
+      ],
+      "max_forks_per_tick": 0
+    }
+  }
+}

@@ -45,10 +45,13 @@ def test_probe_timebase():
             return out
         def step_oscillators(self,drive):
             self.samples.append(drive)
-    s = Probe()
-    measure_probe(s,45,1000)
-    peak = int(torch.fft.rfft(torch.tensor(s.samples)).abs().argmax())
-    assert peak == 45, peak
+    for target in (45, 54):
+        for phase in (0.0, math.pi / 2):
+            s = Probe()
+            measure_probe(s, target, 1000, phase_offset=phase)
+            peak = int(torch.fft.rfft(torch.tensor(s.samples)).abs().argmax())
+            assert peak == target, (target, phase, peak)
+            assert math.isclose(s.samples[0], 0.85 * math.sin(phase), abs_tol=1e-12)
 
 
 def test_projection_tone_noise_and_silence():
