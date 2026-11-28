@@ -1,0 +1,7 @@
+{
+  "schema":"nsr.composite_contract/1", "id":"or_then_and_example",
+  "registry":[{"key":"or_v1","arity":2,"table":[0,1,1,1]},{"key":"and_v1","arity":2,"table":[0,0,0,1]}],
+  "nodes":[{"id":"g","key":"or_v1","args":[{"input":"a"},{"input":"b"}]},{"id":"h","key":"and_v1","args":[{"out":"g"},{"input":"n"}]}],
+  "output":{"out":"h"}, "expected_table":[0,0,0,0,0,0,1,1,0,0,1,1,0,0,1,1],
+  "context":"symbolic_demo", "physical_obligations":[]
+}
