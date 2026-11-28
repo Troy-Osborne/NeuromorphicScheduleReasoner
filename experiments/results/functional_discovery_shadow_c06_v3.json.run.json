@@ -1,0 +1,34 @@
+{
+  "argv": [
+    "experiments/functional_discovery_v0.py",
+    "--seeds",
+    "0",
+    "--amplitudes",
+    "0.85",
+    "--candidates",
+    "c06",
+    "--output",
+    "experiments/results/functional_discovery_shadow_c06_v3.json"
+  ],
+  "environment": {
+    "machine": "x86_64",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "python_version": "3.12.14",
+    "torch_cuda_build": null,
+    "torch_threads": 1,
+    "torch_version": "2.15.0+cpu"
+  },
+  "extra": {
+    "artifact_version": 3
+  },
+  "output": "functional_discovery_shadow_c06_v3.json",
+  "schema": "nsr.run_sidecar/1",
+  "source_hashes": {
+    "experiments/functional_discovery_evidence.py": "2288379f0593295af3a5184dc6a992daed86b74741d187ab2a264f05f164c007",
+    "experiments/functional_discovery_v0.py": "182c457b552d81995dfb4b4eaf9976218d5dd4a58d4e46a0056a4b36a32bd669",
+    "functional_discovery.pl": "ab7d94caed70f62072260f5899fc01254fb1a1406fc566374571a264a0aca4fa",
+    "research/shadow_state.py": "460a33095b7dd6dfb54cbcfd3477d8e55b6a16c117f32bc792ccc361dd5b8b2c",
+    "symplectic_rf.py": "898a17f3c9a542d9f62e815d9621f02ce96ede335f1a669adb95f9d0f41953b1"
+  },
+  "started_utc": "2026-11-28T19:12:57+00:00"
+}
