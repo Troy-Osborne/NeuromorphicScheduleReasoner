@@ -38,6 +38,11 @@ from collections import Counter
 from pathlib import Path
 from typing import Any
 
+_EXPERIMENTS_DIR = Path(__file__).resolve().parent
+if str(_EXPERIMENTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_EXPERIMENTS_DIR))
+from evidence_validation import refuse_existing, write_new_text  # noqa: E402
+
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -717,6 +722,11 @@ def main(argv: list[str] | None = None) -> int:
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     summary_path = args.summary or args.output.with_name(args.output.stem + ".summary.json")
+    # Fail before any computation: historical artifacts are never overwritten.
+    refuse_existing(args.output, summary_path)
+    # Attribute the run before computing: environment, arguments, sources.
+    from run_environment import write_run_sidecar
+    write_run_sidecar(args.output, sys.argv, _source_hashes())
     summary_path.parent.mkdir(parents=True, exist_ok=True)
     source_hashes = _source_hashes()
 
@@ -787,7 +797,7 @@ def main(argv: list[str] | None = None) -> int:
 
     summary = _build_summary(records)
     summary["error_count"] = errors
-    summary_path.write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_new_text(summary_path, json.dumps(summary, indent=2, sort_keys=True) + "\n")
 
     print(f"\nCompleted {len(records)}/{total} run(s); errors={errors}.")
     print(f"Detailed records: {args.output}")

@@ -1,0 +1,65 @@
+{
+  "dimensions": {
+    "fork_wiring": [
+      "carrier_tuned",
+      "inherit"
+    ],
+    "probe_protocol": [
+      "v1",
+      "v2"
+    ],
+    "routing": [
+      "anchors"
+    ],
+    "seed": [
+      0,
+      1,
+      2
+    ],
+    "snr_mode": [
+      "input",
+      "legacy"
+    ],
+    "strategy": [
+      "fan_3_6_9",
+      "single_plus3"
+    ]
+  },
+  "expected_config_fixed": {
+    "initial_energy_budget": 19.0,
+    "input_routing": "anchors",
+    "macro_clones": 3,
+    "max_bridge_latency_ms": 35,
+    "max_forks_per_tick": 4,
+    "max_nodes": 256,
+    "onset_inherit_baseline": false,
+    "onset_mode": "zgate",
+    "phasor_dim": 4096,
+    "resonant_band_hz": [
+      42,
+      48
+    ],
+    "seed_nodes": 24,
+    "telemetry_mode": "lazy_provenance",
+    "verification_tolerance": 0.05,
+    "verified_test_set": "temporal_hold_suite_v1"
+  },
+  "expected_source_hashes": {
+    "g_action_feasibility.py": "a99fa0a1a0c95446692b837e37ef5181d3d1895e1635effb5b7fc853d40eae93",
+    "symplectic_rf.py": "d147d624d43b059ce4842433bd73ae61d2a9a60d048819e45c5b1a7a8a3c4663",
+    "test_substrate_fixes.py": "37c0b4f091f80bd4838509191e318c9e056e53ec6337e1439245f1ba853b3631"
+  },
+  "experiment_id": "g_action_2x2",
+  "paired_on": [
+    "seed",
+    "routing",
+    "snr_mode",
+    "probe_protocol",
+    "fork_wiring"
+  ],
+  "provenance": "retrospective",
+  "provenance_note": "Declared from existing records after the fact; fingerprints and fixed configuration are copied from those records.",
+  "record_type": "g_action_feasibility",
+  "schema": "nsr.experiment_manifest/1",
+  "schema_version": 1
+}

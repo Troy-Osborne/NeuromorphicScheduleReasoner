@@ -14,11 +14,15 @@ import math
 import platform
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evidence_validation import refuse_existing, write_new_text  # noqa: E402
+from run_environment import write_run_sidecar  # noqa: E402
 sys.path.insert(0, str(ROOT))
 from symplectic_rf import MorphogeneticSubstrate
 
@@ -75,36 +79,144 @@ def execute(weights, seed, arm, a, b, amplitude):
                 output_x_rms=math.sqrt(ss/MEASURE),
                 y=int(rate >= THRESHOLD))
 
-def stable_rows(records, arm):
+def expected_n(seeds, amplitudes):
+    """Trials each (arm, input) cell must contain for a complete comparison."""
+    return len(seeds) * len(amplitudes)
+
+
+def input_status(records, arm, n_expected):
+    """Per-input status for one arm: stable_0, stable_1, unstable or incomplete.
+
+    'incomplete' means the cell has fewer or more trials than declared. It is never
+    treated as stable: one trial is not evidence that an input is consistent.
+    """
+    status = {}
+    for a, b in INPUTS:
+        vals = [r["y"] for r in records if r["arm"] == arm and (r["a"], r["b"]) == (a, b)]
+        if len(vals) != n_expected:
+            state = "incomplete"
+        elif len(set(vals)) == 1:
+            state = f"stable_{vals[0]}"
+        else:
+            state = "unstable"
+        status[f"{a}{b}"] = state
+    return status
+
+
+def _rows_with(status, want):
     rows = []
-    for a,b in INPUTS:
-        vals = {r["y"] for r in records if r["arm"] == arm and
-                (r["a"],r["b"]) == (a,b)}
-        if len(vals) == 1:
-            rows.append(dict(a=a,b=b,y=vals.pop()))
+    for a, b in INPUTS:
+        state = status[f"{a}{b}"]
+        if want == "stable" and state.startswith("stable_"):
+            rows.append(dict(a=a, b=b, y=int(state[-1])))
+        if want == "unstable" and state == "unstable":
+            rows.append(dict(a=a, b=b))
+        if want == "incomplete" and state == "incomplete":
+            rows.append(dict(a=a, b=b))
     return rows
 
-def summarize(cid, weights, records):
-    live = {(r["a"],r["b"],r["seed"],r["amplitude"]):r
-            for r in records if r["arm"] == "live"}
+
+def stable_rows(records, arm, n_expected):
+    """Kept for the Prolog consumer: only inputs with complete, agreeing observations."""
+    return _rows_with(input_status(records, arm, n_expected), "stable")
+
+
+def summarize(cid, weights, records, seeds, amplitudes):
+    n = expected_n(seeds, amplitudes)
+    live = {(r["a"], r["b"], r["seed"], r["amplitude"]): r for r in records if r["arm"] == "live"}
     changes = {}
     for arm in ARMS[1:]:
-        comparisons = [(live[(r["a"],r["b"],r["seed"],r["amplitude"])],r)
-                       for r in records if r["arm"] == arm]
-        changes[arm] = dict(n=len(comparisons),
-                            changed_bits=sum(x["y"] != y["y"] for x,y in comparisons),
-                            mean_abs_rate_delta=sum(abs(x["output_rate"]-y["output_rate"])
-                                                    for x,y in comparisons)/len(comparisons))
-    return dict(id=cid,weights=list(weights),stable_rows=stable_rows(records,"live"),
-                stable_rows_by_arm={arm:stable_rows(records,arm) for arm in ARMS},
-                intervention_changes=changes, trials=records)
+        pairs, unpaired = [], 0
+        for r in records:
+            if r["arm"] != arm:
+                continue
+            base = live.get((r["a"], r["b"], r["seed"], r["amplitude"]))
+            if base is None:
+                unpaired += 1  # intervention without its matched live trial: reported, never paired
+            else:
+                pairs.append((base, r))
+        changes[arm] = dict(
+            n=len(pairs),
+            unpaired=unpaired,
+            changed_bits=sum(x["y"] != y["y"] for x, y in pairs),
+            mean_abs_rate_delta=(sum(abs(x["output_rate"] - y["output_rate"]) for x, y in pairs) / len(pairs))
+            if pairs else None,
+        )
+    status = {arm: input_status(records, arm, n) for arm in ARMS}
+    return dict(
+        id=cid,
+        weights=list(weights),
+        input_status=status,
+        stable_rows=_rows_with(status["live"], "stable"),
+        unstable_rows=_rows_with(status["live"], "unstable"),
+        incomplete_rows=_rows_with(status["live"], "incomplete"),
+        stable_rows_by_arm={arm: _rows_with(status[arm], "stable") for arm in ARMS},
+        intervention_changes=changes,
+        trials=records,
+    )
+
+
+def replay_plan(seeds, amplitudes):
+    """One trial per (arm, input) at the first seed and amplitude, re-executed and compared."""
+    seed, amp = seeds[0], amplitudes[0]
+    return [(seed, amp, arm, a, b) for arm in ARMS for a, b in INPUTS]
+
+
+def expected_trials(seeds, amplitudes):
+    return {(seed, amp, arm, a, b) for seed in seeds for amp in amplitudes
+            for arm in ARMS for a, b in INPUTS}
+
+
+def verify_artifact(artifact):
+    """Recompute every derived field from the raw trials; return a list of problems.
+
+    An empty list means the stored summaries agree with the evidence they claim
+    to summarise. Nothing here trusts a stored summary.
+    """
+    problems = []
+    seeds, amplitudes = artifact["seeds"], artifact["amplitudes"]
+    for cand in artifact["candidates"]:
+        cid = cand["id"]
+        trials = cand["trials"]
+        keyed = Counter((t["seed"], t["amplitude"], t["arm"], t["a"], t["b"]) for t in trials)
+        for key in sorted(expected_trials(seeds, amplitudes) - set(keyed)):
+            problems.append(f"{cid}: missing trial {key[2]} input {key[3]}{key[4]} seed {key[0]} amplitude {key[1]}")
+        for key, count in keyed.items():
+            if count > 1:
+                problems.append(f"{cid}: duplicate trial {key} appears {count} times")
+        recomputed = summarize(cid, cand["weights"], trials, seeds, amplitudes)
+        for arm in ARMS:
+            for key_in, state in recomputed["input_status"][arm].items():
+                stored = cand.get("input_status", {}).get(arm, {}).get(key_in)
+                if stored != state:
+                    problems.append(f"{cid}: input_status {arm} {key_in} stored {stored!r}, evidence gives {state!r}")
+        for name in ("stable_rows", "unstable_rows", "incomplete_rows"):
+            if cand.get(name) != recomputed[name]:
+                problems.append(f"{cid}: {name} disagrees with the trials")
+        for arm in ARMS[1:]:
+            got, want = cand.get("intervention_changes", {}).get(arm), recomputed["intervention_changes"][arm]
+            if got is None or got.get("unpaired") != want["unpaired"] or got["n"] != want["n"] \
+                    or got["changed_bits"] != want["changed_bits"]:
+                problems.append(f"{cid}: intervention_changes {arm} disagrees with the trials")
+            elif want["mean_abs_rate_delta"] is not None and abs(got["mean_abs_rate_delta"] - want["mean_abs_rate_delta"]) > 1e-9:
+                problems.append(f"{cid}: intervention_changes {arm} mean delta disagrees with the trials")
+        checks = cand.get("replay_checks")
+        if checks is None:
+            problems.append(f"{cid}: no replay checks recorded")
+        else:
+            if len(checks) != len(replay_plan(seeds, amplitudes)):
+                problems.append(f"{cid}: replay covers {len(checks)} of {len(replay_plan(seeds, amplitudes))} cells")
+            if cand.get("replay_identical") != all(c["identical"] for c in checks):
+                problems.append(f"{cid}: replay_identical disagrees with the replay checks")
+    return problems
+
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 def revision():
     try:
-        return subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip()
+        return subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True,stderr=subprocess.DEVNULL).strip()
     except (OSError,subprocess.CalledProcessError):
         return None
 
@@ -115,47 +227,49 @@ def main():
     p.add_argument("--candidates",nargs="+",choices=list(CANDIDATES),default=list(CANDIDATES))
     p.add_argument("--output",type=Path,default=ROOT/"experiments/results/functional_discovery_v0.json")
     args = p.parse_args()
-    if args.output.exists():
-        p.error("output already exists; choose a new path")
+    refuse_existing(args.output)  # fail before the run; never overwrite a result
     if len(set(args.seeds)) != len(args.seeds) or len(set(args.amplitudes)) != len(args.amplitudes):
         p.error("seeds and amplitudes must be unique")
     if any(not math.isfinite(a) or a <= 0 for a in args.amplitudes):
         p.error("amplitudes must be positive and finite")
     if len(set(args.candidates)) != len(args.candidates):
         p.error("candidates must be unique")
+    sources = {str(p.relative_to(ROOT)): digest(p) for p in
+               (Path(__file__).resolve(), ROOT/"symplectic_rf.py", ROOT/"functional_discovery.pl")}
+    write_run_sidecar(args.output, sys.argv, sources, extra={"artifact_version": 2})
     torch.set_num_threads(1)
     results=[]
     for cid in args.candidates:
         w=CANDIDATES[cid]
         records=[execute(w,seed,arm,a,b,amp)
                  for seed,amp,(a,b),arm in itertools.product(args.seeds,args.amplitudes,INPUTS,ARMS)]
-        summary=summarize(cid,w,records)
-        # Independent repeat of an identical live trial: exact equality is a
-        # local deterministic replay check, not general reproducibility.
-        # Recheck all four input rows, including driven rows, in reverse order.
-        replays = []
-        for a,b in reversed(INPUTS):
-            original=next(r for r in records if r["arm"]=="live" and
-                          r["seed"]==args.seeds[0] and r["amplitude"]==args.amplitudes[0]
-                          and (r["a"],r["b"])==(a,b))
-            repeat=execute(w,args.seeds[0],"live",a,b,args.amplitudes[0])
-            replays.append(dict(a=a,b=b,identical=repeat==original))
-        summary["replay_rows"]=replays
-        summary["replay_identical"]=all(r["identical"] for r in replays)
-        if not summary["replay_identical"]:
-            raise RuntimeError("replay mismatch for "+cid)
+        summary=summarize(cid,w,records,args.seeds,args.amplitudes)
+        # Replay every (arm, input) cell once at the first seed and amplitude and
+        # compare with the stored trial. Exact equality is a local determinism
+        # check, not general reproducibility.
+        checks=[]
+        for seed, amp, arm, a, b in replay_plan(args.seeds, args.amplitudes):
+            stored=next(r for r in records if (r["seed"],r["amplitude"],r["arm"],r["a"],r["b"])==(seed,amp,arm,a,b))
+            again=execute(w,seed,arm,a,b,amp)
+            checks.append(dict(arm=arm,a=a,b=b,seed=seed,amplitude=amp,identical=again==stored))
+        summary["replay_checks"]=checks
+        summary["replay_identical"]=all(c["identical"] for c in checks)
         results.append(summary)
-        print(cid, "stable rows", summary["stable_rows"], "replay",summary["replay_identical"],flush=True)
-    artifact=dict(schema="functional_discovery_v0",protocol="held_carrier_v0",
-                  revision=revision(),source_sha256={str(p.relative_to(ROOT)):digest(p) for p in
-                      (Path(__file__).resolve(),ROOT/"symplectic_rf.py",ROOT/"functional_discovery.pl")},
+        print(cid, "stable rows", summary["stable_rows"], "unstable", summary["unstable_rows"],
+              "incomplete", summary["incomplete_rows"], "replay", summary["replay_identical"], flush=True)
+    artifact=dict(schema="functional_discovery_v0",artifact_version=2,protocol="held_carrier_v0",
+                  revision=revision(),source_sha256=sources,
                   config=CONFIG,seeds=args.seeds,amplitudes=args.amplitudes,
                   settle_ticks=SETTLE,measure_ticks=MEASURE,threshold=THRESHOLD,
                   python=platform.python_version(),torch=str(torch.__version__),
                   platform=platform.platform(),candidates=results)
+    problems=verify_artifact(artifact)
+    if problems:
+        # Never write an artifact that disagrees with its own evidence.
+        for line in problems: print("VERIFY", line, file=sys.stderr)
+        raise SystemExit(f"{len(problems)} verification problem(s); nothing written")
     args.output.parent.mkdir(parents=True,exist_ok=True)
-    with args.output.open("x",encoding="utf-8") as out:
-        json.dump(artifact,out,indent=2,allow_nan=False)
+    write_new_text(args.output, json.dumps(artifact,indent=2,allow_nan=False))
     print("Wrote",args.output)
 
 if __name__=="__main__":
