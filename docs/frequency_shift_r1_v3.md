@@ -8,8 +8,8 @@ tied or silent scores.
 
 The reproduction used seeds 0–9, all four conditions, 35 pre-shift ticks,
 110 post-shift ticks and four probes per condition and seed. Every condition
-retained the V3 input-projection growth metric and its default threshold of
-3.0. The manifest pins the reviewed producer at revision
+retained the V3 analytic input-current carrier score (`snr_mode=input`) and its
+default growth threshold of 3.0. The manifest pins the reviewed producer at revision
 `7347c3e775d22b8a37eaf8f97d9705dba2694c5d` and the recorded source hashes and
 settings. [Frozen manifest](../experiments/manifests/frequency_shift_r1_v3.json)
 
