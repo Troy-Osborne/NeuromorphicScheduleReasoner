@@ -11,9 +11,9 @@ claim can request measurements, but the result is not a proof of the claim.
 
 ## Run
 
-Use the exact combined source ZIP provided with this release. Python and PyTorch
-are the existing prerequisites; no additional dependencies are required. From the
-repository root (PowerShell or ordinary terminal):
+Install the Python dependencies from `requirements.txt` and use source files
+that match the plan's required fingerprints. From the repository root
+(PowerShell or ordinary terminal):
 
     python tests/test_experiment_batch.py
     python experiments/experiment_batch.py preview experiments/plans/smoke_v1.json
@@ -153,6 +153,5 @@ incomplete attempts, revalidation/tamper detection, preserved failed retries).
 All four real smoke jobs ran successfully with PyTorch 2.10.0+cpu and were
 revalidated/skipped on resume; a complete evidence ZIP was produced. Full
 research runs, Windows-specific execution and SWI-Prolog are not tested here.
-The original combined repository files and historical data are unchanged. The
-new tests are standalone; registration in the combined runner is deferred to the
-next integration commit to avoid altering the pinned base in this release.
+The original batch release preserved the combined repository files and historical
+data. The batch tests now run through `python run_all_tests.py` as well.

@@ -24,8 +24,9 @@ formula(diamond(_,F)) :- formula(F).
 formula(box(_,F)) :- formula(F).
 formula(executable_box(_,F)) :- formula(F).
 
+% Compute the truth value before matching a caller's expected result.
 evaluate(M,W,F,V) :- valid_model(M),M=model(Ws,_,_,_), memberchk(W,Ws),
-    ground(F),formula(F),eval(M,W,F,V), !.
+    ground(F),formula(F),eval(M,W,F,Value), !, V=Value.
 neg(true,false). neg(false,true). neg(unknown,unknown).
 conj(false,_,false) :- !.
 conj(_,false,false) :- !.

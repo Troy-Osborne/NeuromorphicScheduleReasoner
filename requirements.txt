@@ -1,2 +1,4 @@
 # Python 3.9+; SWI-Prolog 9.x must be installed separately and on PATH (swipl)
 torch>=2.0
+# Trial fingerprints convert CPU tensors to NumPy arrays.
+numpy>=1.24
