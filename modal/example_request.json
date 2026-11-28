@@ -1,0 +1,104 @@
+{
+  "schema": "nsr.symbolic_graph/1",
+  "id": "test",
+  "graphs": [
+    {
+      "name": "intact",
+      "world": "world_intact",
+      "nodes": [
+        {
+          "handle": "g0",
+          "name": "g",
+          "rigid_id": "entity_0",
+          "revision": 0,
+          "op": "or",
+          "args": [
+            "a",
+            "b"
+          ],
+          "parent": "none"
+        },
+        {
+          "handle": "g1",
+          "name": "h",
+          "rigid_id": "entity_1",
+          "revision": 0,
+          "op": "and",
+          "args": [
+            "g0",
+            "n"
+          ],
+          "parent": "none"
+        }
+      ],
+      "output": "g1",
+      "expected_table": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "name": "rewritten",
+      "world": "world_rewritten",
+      "nodes": [
+        {
+          "handle": "g0",
+          "name": "g",
+          "rigid_id": "entity_0",
+          "revision": 1,
+          "op": "xor",
+          "args": [
+            "a",
+            "b"
+          ],
+          "parent": "none"
+        },
+        {
+          "handle": "g1",
+          "name": "h",
+          "rigid_id": "entity_1",
+          "revision": 0,
+          "op": "and",
+          "args": [
+            "g0",
+            "n"
+          ],
+          "parent": "none"
+        }
+      ],
+      "output": "g1",
+      "expected_table": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  ]
+}
