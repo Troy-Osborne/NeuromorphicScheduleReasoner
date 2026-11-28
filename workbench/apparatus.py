@@ -1,0 +1,181 @@
+"""Local SQLite adapter for the Prolog workbench. All requests are data."""
+import hashlib
+import os
+import json
+from pathlib import Path
+import sqlite3
+import sys
+
+from workbench import operations
+from modal import encoded_worlds as W
+from workbench import symbolic_queue as Q
+
+ROOT = Path(__file__).resolve().parents[1]
+DB = Path(os.environ.get("NSR_WORKBENCH_DB", ROOT / ".nsr" / "workbench.sqlite")).resolve()
+OPS = {"identity": lambda x: x, "negate": lambda x: -x, "square": lambda x: x*x,
+       "double": lambda x: 2*x, "absolute": abs}
+PROPERTIES = ("even", "odd", "nonnegative", "zero_preserving")
+DOMAIN = tuple(range(-4, 5))
+
+
+def open_db():
+    # Startup precedes HTTP listening. A second server reuses the same stream.
+    DB.parent.mkdir(parents=True, exist_ok=True)
+    if not DB.exists():
+        try:
+            Q.initialize(DB, ["real", "complex", "quaternion.multiply", "graph"], True, 17)
+        except FileExistsError:
+            pass
+    db = Q.connect(DB)
+    db.executescript("""
+        CREATE TABLE IF NOT EXISTS structures(name TEXT PRIMARY KEY, ops TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS classes(name TEXT PRIMARY KEY, criteria TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS probes(id INTEGER PRIMARY KEY, name TEXT UNIQUE, record TEXT NOT NULL);
+    """)
+    from workbench import catalog
+    catalog.initialize(db)
+    from workbench import native
+    native.initialize(db)
+    return db
+
+
+def check_name(name):
+    if not isinstance(name, str) or not name.strip() or len(name) > 64:
+        raise ValueError("Enter a name of 1 to 64 characters")
+    return name.strip()
+
+
+def analyze(stages):
+    rows = []
+    for x in DOMAIN:
+        value = x
+        for stage in stages:
+            value = OPS[stage](value)
+        rows.append([x, value])
+    lookup = dict(rows)
+    checks = {"even": lambda x: lookup[x] == lookup[-x],
+              "odd": lambda x: lookup[x] == -lookup[-x],
+              "nonnegative": lambda x: lookup[x] >= 0,
+              "zero_preserving": lambda x: x != 0 or lookup[x] == 0}
+    properties = {k: {"holds": all(f(x) for x in DOMAIN),
+                      "counterexamples": [x for x in DOMAIN if not f(x)]} for k,f in checks.items()}
+    return {"scope": "exact_integer_domain_-4_to_4", "stages": stages, "rows": rows,
+            "properties": properties, "processor_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()}
+
+
+def state(db):
+    structures = [r[0] for r in db.execute("SELECT name FROM structures ORDER BY name")]
+    classes = {k: json.loads(v) for k,v in db.execute("SELECT name,criteria FROM classes ORDER BY name")}
+    probes = []
+    for ident,name,raw in db.execute("SELECT id,name,record FROM probes ORDER BY id DESC"):
+        rec = json.loads(raw)
+        matches = [k for k,criteria in classes.items() if all(rec["properties"][p]["holds"] for p in criteria)]
+        probes.append(dict(id=ident, name=name, matches=matches, **rec))
+    recent = [dict(id=i, selector=t, **json.loads(e)) for i,t,e in db.execute(
+        "SELECT id,task,evidence FROM results ORDER BY id DESC LIMIT 6")]
+    has_submissions = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='submissions'").fetchone()
+    published = []
+    if has_submissions:
+        published = [digest for (digest,) in db.execute("SELECT digest FROM submissions")]
+    demo = json.loads((Path(__file__).parent/"plans"/"swap_order.json").read_text())
+    digest = hashlib.sha256(json.dumps(demo, sort_keys=True, separators=(",",":")).encode()).hexdigest()
+    from workbench import native
+    return dict(native=native.snapshot(db, ROOT), catalog=catalog_state(db), desk=operations.dashboard(db), campaign_available=digest not in published, selectors=W.SELECTORS, operations=list(OPS), properties=PROPERTIES, structures=structures,
+                classes=classes, probes=probes, unprobed=[s for s in structures if s not in {p["name"] for p in probes}],
+                completed=db.execute("SELECT COUNT(*) FROM results").fetchone()[0],
+                pending=db.execute("SELECT COUNT(*) FROM pending").fetchone()[0], recent=recent)
+
+
+def catalog_state(db):
+    from workbench import catalog
+    return catalog.snapshot(db)
+
+
+def apply(db, action, data):
+    from workbench import catalog
+    from workbench import native
+    if action == "native_load": return {"plan": native.load(ROOT, data["name"])}
+    if action == "native_make": return native.save(db, ROOT, data["plan"])
+    if action == "native_preview": return {"jobs":native.validate(ROOT, data["plan"])}
+    if action == "native_queue": return native.enqueue(db,data["plan_id"],data.get("priority",0))
+    if action == "native_change": return native.change(db,data["run_id"],data["transition"],data.get("priority",0))
+    if action == "native_recover": return native.recover(db,data["run_id"],data.get("confirmed"))
+    if action == "native_list": return native.snapshot(db,ROOT)
+    if action == "pattern_save": return native.save_pattern(db,data)
+    if action == "save_view": return native.save_view(db,data)
+    if action == "scan_repository":
+        return catalog.scan(db, ROOT)
+    if action == "annotate_artifact":
+        return catalog.annotate(db, data["artifact_id"], data["grade"], data["validity"], data["note"])
+    if action == "state":
+        db.execute("BEGIN")
+        try:
+            return state(db)
+        finally:
+            db.rollback()
+    if action in ("pause","resume","enable_refill","disable_refill","retry"):
+        statements = {"pause":"SET paused=1", "resume":"SET paused=0", "enable_refill":"SET refill=1",
+                      "disable_refill":"SET refill=0", "retry":"SET fault=NULL"}
+        db.execute("UPDATE operator "+statements[action])
+    elif action == "brief":
+        return operations.brief(db,data["campaign_id"])
+    elif action == "review":
+        operations.review(db,data["campaign_id"],data.get("note",""))
+    elif action == "new_campaign":
+        from workbench.campaign import submit
+        selectors = data["selectors"]
+        if not isinstance(selectors, list) or not selectors:
+            raise ValueError("Select at least one task")
+        return submit(db, {"schema":"nsr.workbench.mix/1","question":data["question"],
+                           "selectors":selectors,"rounds":int(data["rounds"]),"shuffle_seed":int(data["seed"])})
+    elif action == "push":
+        selector = data["selector"]
+        count = int(data["count"])
+        if selector not in W.SELECTORS or not 1 <= count <= 10000:
+            raise ValueError("Choose a selector and 1–10000 cases")
+        Q.push(db, [selector]*count)
+    elif action == "campaign":
+        from workbench.campaign import submit
+        plan = json.loads((Path(__file__).parent/"plans"/"swap_order.json").read_text())
+        return submit(db, plan)
+    elif action == "step":
+        if Q.step(db) is None:
+            raise ValueError("Execution is paused or blocked")
+    elif action in ("structure", "class"):
+        name = check_name(data["name"])
+        pair = [data["first"], data["second"]]
+        valid = OPS if action == "structure" else PROPERTIES
+        if any(p not in valid for p in pair) or (action == "class" and pair[0] == pair[1]):
+            raise ValueError("Select two valid stages or two distinct properties")
+        with Q.transaction(db):
+            if action == "structure":
+                db.execute("INSERT INTO structures VALUES(?,?)", (name,json.dumps(pair)))
+            else:
+                db.execute("INSERT INTO classes VALUES(?,?)", (name,json.dumps(pair)))
+    elif action == "probe":
+        with Q.transaction(db):
+            name = data["name"]
+            row = db.execute("SELECT ops FROM structures WHERE name=?", (name,)).fetchone()
+            if row is None:
+                raise ValueError("Unknown structure")
+            db.execute("INSERT INTO probes(name,record) VALUES(?,?)", (name,json.dumps(analyze(json.loads(row[0])))))
+    elif action == "test":
+        import unittest
+        import io
+        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog"])
+        output = io.StringIO()
+        result = unittest.TextTestRunner(stream=output).run(suite)
+        return dict(ok=result.wasSuccessful(), tests=result.testsRun, log=output.getvalue())
+    else:
+        raise ValueError("Unknown action")
+    return {"ok": True}
+
+
+if __name__ == "__main__":
+    db = open_db()
+    try:
+        print(json.dumps(apply(db, sys.argv[1], json.load(sys.stdin))))
+    except (ValueError, KeyError, TypeError, sqlite3.IntegrityError) as exc:
+        print(json.dumps({"error": str(exc)}))
+    finally:
+        db.close()

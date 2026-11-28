@@ -1,0 +1,7 @@
+{
+  "schema": "nsr.workbench.mix/1",
+  "question": "For which sampled coefficient pairs does swapping inputs change multiplication in each encoding?",
+  "selectors": ["real.multiply", "complex.multiply", "quaternion.multiply", "octonion.multiply", "sedenion.multiply"],
+  "rounds": 200,
+  "shuffle_seed": 17
+}

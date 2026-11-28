@@ -1,0 +1,113 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSR · Experiment workbench</title>
+<style>
+:root{color-scheme:dark;--bg:#121918;--panel:#1a2422;--line:#34423d;--ink:#eaf1e8;--mint:#a3e7c4;--muted:#b4c4ba}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}header,main{max-width:1120px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}header b{letter-spacing:.04em}nav{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:2rem}button,input,select,textarea{font:inherit;padding:.45rem .8rem;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}button{cursor:pointer}button:hover,button:focus-visible{border-color:var(--mint)}nav [aria-current=page],button.primary{background:var(--mint);color:#11261e}h1{font-size:clamp(2rem,5vw,3rem);margin:.4em 0}h2{font-size:1.12rem;margin:0 0 .65em}section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1.15rem;margin:.8rem 0}p{color:var(--muted)}form{display:flex;gap:.8rem;align-items:end;flex-wrap:wrap}label{display:grid;gap:.25rem}pre{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 monospace}#note{color:var(--mint);min-height:1.6em}small{color:var(--muted)}details{margin:.55rem 0}summary{cursor:pointer}table{border-collapse:collapse;width:100%}td,th{padding:.45em;text-align:left;border-bottom:1px solid var(--line)}
+progress{display:block;width:100%;height:.55rem;accent-color:var(--mint);margin:1rem 0}section button{margin:.4rem .5rem .1rem 0}.worker{border-left:4px solid var(--mint)}.worker strong{font-size:1.45rem}.worker small{display:block}fieldset{width:100%;max-height:11em;overflow:auto;border:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}fieldset label{display:block}fieldset input{margin-right:.6rem}button:focus-visible{outline:2px solid var(--mint)}nav{row-gap:.6rem}textarea{width:100%;min-height:20rem;font:13px/1.5 monospace;resize:vertical}.wide{width:100%}.queue-row{border-top:1px solid var(--line);padding:.7rem 0}.queue-row code{overflow-wrap:anywhere}
+</style><header><b>NSR / Experiment workbench</b><button id="refresh">Refresh</button></header><main><nav aria-label="Workbench sections" id="tabs"></nav><div role="status" id="note"></div><article id="body"></article></main>
+<script>
+const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+const body=document.querySelector('#body'),note=document.querySelector('#note');
+let active='desk', model, testRun, planDraft='', planPreview=null, patternDraft='', patternPreview=null;
+async function api(action,data={}){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-NSR-Workbench':'1'},body:JSON.stringify({...data,action})});const v=await r.json();if(!r.ok||v.error)throw Error(v.error||r.statusText);return v}
+function panel(title){const p=el('section');p.append(el('h2',title));body.append(p);return p}
+function raw(p,title,obj){const d=el('details');d.append(el('summary',title),el('pre',JSON.stringify(obj,null,2)));p.append(d)}
+function field(form,key,label,choices,initial){const l=el('label',label);const n=el(choices?'select':'input');n.name=key;n.required=true;if(choices)for(const x of choices){const o=el('option',x);o.value=x;n.append(o)}if(initial!==undefined)n.value=initial;if(key==='count'){n.type='number';n.min=1;n.max=10000}l.append(n);form.append(l)}
+const labels={new_campaign:'Design a campaign',campaign:'Input-swap campaign · 1,000 cases',push:'Queue priority cases',step:'Run one case',test:'Run auto-tests',structure:'Save concrete structure',class:'Define abstract class',probe:'Probe structure'};
+function actionForm(action,s){const p=panel(labels[action]);const f=el('form');
+if(action==='new_campaign'){
+ field(f,'question','Research question');const group=el('fieldset');group.append(el('legend','Selectors'));
+ for(const name of s.selectors){const l=el('label');const n=el('input');n.type='checkbox';n.value=name;n.name='selectors';l.append(n,document.createTextNode(name));group.append(l)}f.append(group);
+ field(f,'rounds','Cases per selector',null,20);field(f,'seed','Shuffle seed',null,17);
+}
+if(action==='push'){field(f,'selector','Experiment',s.selectors);field(f,'count','Cases',null,100)}
+if(action==='structure'||action==='class'){const cls=action==='class';field(f,'name','Name');const opts=cls?s.properties:s.operations;field(f,'first',cls?'Requires':'First stage',opts);field(f,'second',cls?'Also requires':'Then apply',opts,opts[1])}
+if(action==='probe')field(f,'name','Structure',s.unprobed);
+const go=el('button',({new_campaign:'Queue this plan',campaign:'Queue campaign',push:'Queue',step:'Run',test:'Test',structure:'Save',class:'Save',probe:'Measure'})[action]);go.className='primary';f.append(go);p.append(f);
+f.onsubmit=async e=>{e.preventDefault();go.disabled=true;try{const form=new FormData(f);const data=Object.fromEntries(form);if(action==='new_campaign')data.selectors=form.getAll('selectors');const v=await api(action,data);if(action==='test')testRun=v;await refresh();note.textContent=action==='test'?(v.ok?v.tests+' tests passed':'Tests failed; see output'):'Saved'}catch(err){note.textContent=err.message}finally{go.disabled=false}}}
+function render(){const s=model.state;const tabs=document.querySelector('#tabs');tabs.replaceChildren();for(const t of model.tabs){const b=el('button',t.title);if(t.key===active)b.setAttribute('aria-current','page');b.onclick=()=>{active=t.key;note.textContent='';render()};tabs.append(b)}
+body.replaceChildren();const tab=model.tabs.find(t=>t.key===active);if(!tab){active='desk';return render()}body.append(el('h1',tab.title));
+if(active==='experiments'){body.append(el('p',s.completed+' completed · '+s.pending+' queued'));const p=panel('Recent observations');if(!s.recent.length)p.append(el('p','Run a case to record the first observation.'));for(const r of s.recent)raw(p,'#'+r.id+' · '+r.selector+' · '+r.operation,r)}
+if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)actionForm(a,s);
+if(active==='test'&&testRun)panel('Last test run').append(el('pre',testRun.log));
+if(active==='composites'){const p=panel('Registered definitions');for(const [name,criteria] of Object.entries(s.classes))p.append(el('p',name+' requires '+criteria.join(' and ')));for(const n of s.structures)p.append(el('p',n+(s.unprobed.includes(n)?' · ready to probe':' · measured')));if(!s.structures.length&&!Object.keys(s.classes).length)p.append(el('p','Save a structure or define a class above.'))}
+for(const x of tab.items)panel(x.name).append(el('p',x.detail));
+if(active==='insights'){body.append(el('p','Integer probes cover −4 through 4. Expand an observation to inspect its rows and counterexamples.'));if(!s.probes.length)panel('No measurements yet').append(el('p','Save and probe a concrete structure in Composite development.'));for(const r of s.probes){const p=panel(r.name+' · probe #'+r.id);p.append(el('p',r.stages.join(' → ')));p.append(el('p','Supported properties: '+Object.keys(r.properties).filter(k=>r.properties[k].holds).join(', ')));p.append(el('p','Matching classes: '+(r.matches.join(', ')||'none')));raw(p,'Observations and derivation',r)}}
+}
+function repository(s){
+ const c=s.catalog,p=panel('Repository evidence · '+c.artifacts.length+' indexed versions');
+ p.append(el('p','Read-only inventory of NSR plans, manifests, results and native batches. Discovery is not validation. Previous file versions and review annotations are retained.'));
+ command(p,'Rescan existing directories','scan_repository');
+ if(c.last_scan)p.append(el('small','Last scan: '+new Date(Number(c.last_scan)*1000).toLocaleString()));if(c.errors.length)raw(p,'Scan warnings',c.errors);
+ for(const a of c.artifacts){const card=panel(a.path);card.append(el('p',a.kind+' · '+(a.current?'current':'historical / missing')+' · '+a.grade+' · '+a.validity));
+ raw(card,'Fingerprint and metadata',a);const f=el('form');field(f,'grade','Evidence grade',c.grades,a.grade);field(f,'validity','Validity',c.validities,a.validity);field(f,'note','Review / issue / scope',null,a.note||'');const b=el('button','Save annotation');f.append(b);card.append(f);
+ f.onsubmit=async e=>{e.preventDefault();try{await api('annotate_artifact',{artifact_id:a.id,...Object.fromEntries(new FormData(f))});await refresh();note.textContent='Annotation recorded (not automatic verification)'}catch(err){note.textContent=err.message}};
+ }
+}
+function command(parent,label,action,data={}){
+ const b=el('button',label);parent.append(b);b.onclick=async()=>{b.disabled=true;
+ try{const result=await api(action,typeof data==='function'?data():data);
+ if(action==='brief'){const url=URL.createObjectURL(new Blob([JSON.stringify(result)],{type:'application/json'}));
+ const a=el('a');a.href=url;a.download='nsr-'+result.plan_id.slice(0,12)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),10000)}
+ await refresh();note.textContent=action==='brief'?'Campaign data exported':'Saved';
+ }catch(err){note.textContent=err.message}finally{b.disabled=false}}}
+function desk(s,tab){
+ const d=s.desk, unread=d.runs.filter(r=>r.done===r.budget&&!r.reviewed);
+ const bar=panel('Worker');bar.classList.add('worker');
+ const status=d.fault?'Blocked':d.paused?'Paused':!d.online?'No recent heartbeat':s.pending?'Processing queue':d.refill?'Refilling':'Waiting for work';
+ bar.append(el('strong',status),el('p',s.pending+' queued · '+s.completed+' observations · '+unread.length+' campaigns to review'));
+ if(d.fault)bar.append(el('pre',d.fault));
+ if(!d.online)bar.append(el('small','Start the local worker with python -m workbench.launch, or use --worker-only alongside a running server.'));
+ const actions=el('div');bar.append(actions);const titles={pause:'Pause after case',resume:'Resume',retry:'Retry blocked work',enable_refill:'Enable continuous refill',disable_refill:'Stop refilling'};
+ for(const action of tab.actions)if(titles[action])command(actions,titles[action],action);
+ if(!d.runs.length){const p=panel('Choose a research question');p.append(el('p','Queue the input-swap campaign or design a mix of your own.'));const b=el('button','Open experiments');b.className='primary';b.onclick=()=>{active='experiments';render()};p.append(b);return}
+ const ordered=[...unread,...d.runs.filter(r=>!unread.includes(r)&&!r.reviewed),...d.runs.filter(r=>r.reviewed)];
+ for(const r of ordered){const p=panel(r.question);
+ p.append(el('small',r.reviewed?'Reviewed':r.done===r.budget?'Ready for review':'Campaign in progress'));
+ const meter=el('progress');meter.max=r.budget;meter.value=r.done;meter.setAttribute('aria-label',r.question);p.append(meter);
+ p.append(el('p',r.done+' / '+r.budget+' cases · '+(r.counts.true||0)+' necessary · '+(r.counts.false||0)+' counterexamples · '+(r.counts.unknown||0)+' unknown'));
+ const dt=el('details');dt.append(el('summary','Outcomes by selector'));const table=el('table');const head=el('tr');for(const title of ['Selector','Necessary','Counterexamples','Unknown','Pending'])head.append(el('th',title));table.append(head);
+ for(const [selector,counts] of Object.entries(r.breakdown)){const tr=el('tr');for(const cell of [selector,counts.true||0,counts.false||0,counts.unknown||0,counts.pending||0])tr.append(el('td',cell));table.append(tr)}dt.append(table);p.append(dt);
+ if(r.review_note)p.append(el('p','Review: '+r.review_note));
+ if(r.sample)raw(p,'Inspect counterexample · observation '+r.sample.result_id,r.sample.evidence);
+ if(tab.actions.includes('brief'))command(p,'Export campaign evidence','brief',{campaign_id:r.id});
+ if(r.done===r.budget&&!r.reviewed&&tab.actions.includes('review')){const l=el('label','Interpretation or follow-up (optional)');const n=el('input');n.maxLength=2000;l.append(n);p.append(l);command(p,'Mark reviewed','review',()=>({campaign_id:r.id,note:n.value}))}}
+}
+
+function nativeLab(s,actions){
+ const n=s.native, has=a=>actions.includes(a);
+ if(has('native_make')||has('native_preview')||has('native_load')){
+  const p=panel('Experiment construction · nsr.batch/1');p.append(el('p','Load an existing pinned plan, edit the JSON, preview its native job matrix, and save a new immutable plan version. The original plan remains unchanged.'));
+  const f=el('form');field(f,'name','Existing NSR plan',n.existing);const load=el('button','Load template');f.append(load);p.append(f);load.disabled=!n.existing.length||!has('native_load');
+  const editor=el('textarea');editor.setAttribute('aria-label','Experiment plan JSON');editor.value=planDraft;editor.placeholder='Paste an nsr.batch/1 plan here';editor.oninput=()=>{planDraft=editor.value;planPreview=null};p.append(editor);
+  f.onsubmit=async e=>{e.preventDefault();try{const r=await api('native_load',Object.fromEntries(new FormData(f)));planDraft=JSON.stringify(r.plan,null,2);planPreview=null;render()}catch(err){note.textContent=err.message}};
+  const submit=async action=>{try{const plan=JSON.parse(editor.value);const r=await api(action,{plan});planPreview=r;await refresh();note.textContent=action==='native_make'?'Immutable plan saved':'Native plan compiled'}catch(err){note.textContent=err.message}};
+  for(const [a,t] of [['native_preview','Preview jobs'],['native_make','Save new plan version']])if(has(a)){const b=el('button',t);b.onclick=()=>submit(a);p.append(b)}
+  if(planPreview)raw(p,'Latest compiler / save response',planPreview);
+ }
+ if(has('native_queue')){const p=panel('Queue a saved plan');for(const plan of n.plans){const r=el('div');r.className='queue-row';r.append(el('strong',plan.name+' · '+plan.id.slice(0,12)));const f=el('form');field(f,'priority','Priority (−100 to 100)',null,0);const b=el('button','Queue new run');f.append(b);r.append(f);p.append(r);f.onsubmit=async e=>{e.preventDefault();try{await api('native_queue',{plan_id:plan.id,priority:Number(new FormData(f).get('priority'))});await refresh()}catch(err){note.textContent=err.message}}}if(!n.plans.length)p.append(el('p','Save a plan first.'));}
+ if(has('native_list')||has('native_change')||has('native_recover')){const p=panel('Persistent run queue');p.append(el('p','Pause at the Research desk to prevent new runs. A running native batch is not cancelled by pause. Completed means the native runner returned success, not that a hypothesis was confirmed.'));
+ for(const r of n.runs){const card=el('div');card.className='queue-row';card.append(el('strong',r.status.toUpperCase()+' · '+(n.plans.find(p=>p.id===r.plan_id)?.name||r.plan_id.slice(0,12))),el('p','Priority '+r.priority+' · attempt '+r.attempt+' · batches/workbench-'+r.id));if(r.message)card.append(el('p',r.message));if(r.log_tail){const d=el('details');d.append(el('summary','Latest log'),el('pre',r.log_tail));card.append(d)}raw(card,'Run event history',r.events);p.append(card);
+ if(has('native_change')){if(r.status==='queued'){command(card,'Cancel queued run','native_change',{run_id:r.id,transition:'cancel'});const f=el('form');field(f,'priority','New priority',null,r.priority);const b=el('button','Set priority');f.append(b);card.append(f);f.onsubmit=async e=>{e.preventDefault();try{await api('native_change',{run_id:r.id,transition:'priority',priority:Number(new FormData(f).get('priority'))});await refresh()}catch(err){note.textContent=err.message}}}if(['failed','interrupted','cancelled'].includes(r.status))command(card,'Retry / resume same run','native_change',{run_id:r.id,transition:'retry'})}
+ if(r.status==='running'&&has('native_recover')){const b=el('button','Recover stopped runner');b.onclick=async()=>{if(!confirm('Confirm the original native runner and its child processes have stopped. Never recover an active runner.'))return;try{await api('native_recover',{run_id:r.id,confirmed:true});await refresh()}catch(err){note.textContent=err.message}};card.append(b)}
+ }if(!n.runs.length)p.append(el('p','No native runs queued.'));}
+}
+function designer(s){const n=s.native,p=panel('Live declarative view editor');p.append(el('p','Define a tab, visibility rule and permitted actions. Prolog reevaluates these facts on every state request. Save another revision to modify it; disable to hide it. This does not evaluate arbitrary Prolog source.'));
+ const f=el('form');field(f,'name','Stable ID (lowercase)',null,'research_queue');field(f,'title','Tab title',null,'My research queue');field(f,'condition','Show when',n.conditions);const group=el('fieldset');group.append(el('legend','Available actions'));for(const a of n.view_actions){const l=el('label');const cb=el('input');cb.type='checkbox';cb.name='actions';cb.value=a;l.append(cb,document.createTextNode(a));group.append(l)}f.append(group);field(f,'enabled','Enabled',['yes','no']);const b=el('button','Save view revision');f.append(b);p.append(f);
+ f.onsubmit=async e=>{e.preventDefault();try{const d=new FormData(f);await api('save_view',{...Object.fromEntries(d),enabled:d.get('enabled')==='yes',actions:d.getAll('actions')});await refresh();note.textContent='Prolog view revision saved'}catch(err){note.textContent=err.message}};
+ for(const v of n.views){const c=panel(v.title+' · revision '+v.revision);raw(c,'Definition',v);const b=el('button','Edit this definition');b.onclick=()=>{for(const k of ['name','title','condition'])f.elements[k].value=v[k];f.elements.enabled.value=v.enabled?'yes':'no';for(const x of group.querySelectorAll('input'))x.checked=v.actions.includes(x.value);f.scrollIntoView({block:'center'})};c.append(b);command(c,v.enabled?'Disable':'Enable','save_view',{...v,enabled:!v.enabled})}
+}
+
+function patternLab(s){
+ const p=panel('Recursive construction grammar');p.append(el('p','Describe specialists, banks of independent ports, repeated chains, or heterogeneous sequences. Prolog checks matching abstract signal types and port widths and computes logical neuron and link counts without instantiating the graph. No physical capability is certified.'));
+ const sample={kind:'repeat',mode:'chain',count:100,child:{kind:'repeat',mode:'bank',count:1000,child:{kind:'leaf',name:'relay_candidate',neurons:32,input:'spike',output:'spike'}}};
+ const e=el('textarea');e.value=patternDraft||JSON.stringify(sample,null,2);e.oninput=()=>{patternDraft=e.value};p.append(e);
+ for(const [a,t] of [['pattern_preview','Check and estimate'],['pattern_save','Save immutable pattern']]){const b=el('button',t);p.append(b);b.onclick=async()=>{try{patternDraft=e.value;patternPreview=await api(a,{pattern:JSON.parse(e.value)});await refresh()}catch(err){note.textContent=err.message}}}
+ if(patternPreview){const m=patternPreview.summary||patternPreview;p.append(el('p',m.nodes.toLocaleString()+' neurons · '+m.instances.toLocaleString()+' leaf instances · '+m.links.toLocaleString()+' inter-module links · physical: '+m.physical));raw(p,'Pattern analysis',patternPreview)}
+ const saved=panel('Saved abstract patterns');for(const v of s.native.patterns){const b=el('button','Load '+v.id.slice(0,12));b.onclick=()=>{patternDraft=JSON.stringify(v.pattern,null,2);patternPreview=null;render()};saved.append(b);raw(saved,v.id,v.pattern)}
+}
+function frontier(){for(const t of model.frontier){const p=panel(t.title);p.append(el('p',t.acceptance),el('small','Prerequisites: '+(t.requires.join(', ')||'none')+' · '+t.status));}}
+
+async function refresh(){try{model=await api('state');render()}catch(err){note.textContent=err.message;throw err}}
+setInterval(()=>{if(active==='desk'&&!document.hidden&&!body.querySelector('details[open]')&&![...body.querySelectorAll('input')].some(n=>n.value)&&!body.contains(document.activeElement))refresh().catch(()=>{})},5000);
+document.querySelector('#refresh').onclick=()=>refresh().catch(()=>{});refresh().catch(()=>{});
+</script></html>

@@ -1,0 +1,75 @@
+# NSR integrated research workbench (v0.3)
+
+Install by extracting the archive **into the existing NSR repository root**. It adds
+only `workbench/` and `docs/workbench_v0_3.md`; it does not replace `modal/`,
+`experiments/`, `research/`, source-pinned plans or historical artifacts. The
+existing `modal/encoded_worlds.py` at main 39e20899 matches the tested fixture
+(Git blob a73275907d01540bb38096b7caffd4eb93ffa2b3).
+
+From the root, install NSR's normal dependencies and SWI-Prolog (`swipl` on PATH):
+
+```sh
+python -m workbench.launch
+```
+
+Open http://127.0.0.1:8080/ (or use `--port 8081`). For the worker without HTTP:
+`python -m workbench.launch --worker-only`. The server binds loopback only. It
+requires a custom request header and checks the request Host. Do not expose it
+through a proxy, port forward or public network; it has no authentication.
+
+## Native repository integration
+
+* Native batch lab loads actual `experiments/plans/*.json`, previews via
+  `experiments.experiment_batch.compile_plan`, saves content-addressed plan
+  versions, queues, reprioritizes, cancels waiting jobs, and retries the same
+  native batch folder. Source drift is rejected by the existing native runner.
+  Preview is structural compilation, not source-pin or environment verification.
+* The worker runs `experiments/experiment_batch.py run` with no shell and preserves
+  native outputs, manifests and receipts under `batches/workbench-<run-id>/`.
+  Launcher logs and copied immutable plans live in `.nsr/runs/<run-id>/`.
+* Pause prevents new work; it does not kill a running native experiment. The
+  running child may outlive the launcher. After a crash, confirm all original
+  runner and child processes have stopped before recovering a stale run. Retry
+  uses native resume and retains earlier attempt logs; a new queue entry is a
+  separate repeat, not an independent sample or fresh holdout.
+* SQLite stores campaigns, runs, immutable plans, pattern definitions, views,
+  events, and catalog annotations in `.nsr/workbench.sqlite`. Add `.nsr/` and
+  local `batches/workbench-*/` to your local git exclude (or root .gitignore after
+  review); don't commit SQLite WAL files or local outputs by accident. Keep raw
+  evidence in its original files; the DB is an index and execution ledger.
+* Evidence catalog scans existing plans, manifests, result files, and batches.
+  Changed content creates a different SHA-256 version. Review labels are manual,
+  not verification or scientific promotion. Re-scan to see newly produced files.
+* Browser designer edits versioned, allowlisted navigation facts. Prolog derives
+  visibility and available actions from current state. It cannot evaluate arbitrary
+  browser-supplied Prolog or shell code. Existing symbolic campaigns remain
+  separate from native batch plans and from the existing modal experiment stream.
+
+## Network pattern lab (Prolog)
+
+A data-only recursive grammar: `leaf(name,neurons,input,output)` describes a
+candidate specialist with one input and output; `repeat(bank,count,child)`
+replicates independently exposed ports; `repeat(chain,count,child)` binds
+corresponding ports between copies; `sequence(children)` joins different
+compatible patterns. The JSON forms use `kind`, `mode`, `count`, `child`, and
+`children` keys. Signal names are spike, rate, event, bit, symbol. Typed
+compatibility checks exact labels and widths, not latency or physical behaviour.
+The summary counts leaf instances, declared neurons and inter-module links
+(not internal synapses) without materializing them. Depth, repetition and counts
+are bounded. Saved designs are immutable, content-addressed hypotheses;
+physical validity is always `unknown`. The next step is a compiler into NSR's
+existing physical graph machinery, not more features in this counting grammar.
+
+## Verification
+
+```sh
+python -m unittest discover -s workbench -p 'test_*.py' -v
+swipl -q -g run_tests -t halt -s workbench/test_workbench.pl -s workbench/test_patterns.pl
+python -m workbench.http_smoke
+```
+
+Python tests include temporary SQLite stores, fixture native subprocess execution,
+recovery, priority, immutable definitions and evidence indexing. The integration
+build has not run a real pinned NSR physical batch, SWI-Prolog, or HTTP runtime
+in this environment. Run the commands above on the actual repository before
+using it for long-running research. No scientific results were generated here.

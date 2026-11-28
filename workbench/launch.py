@@ -1,0 +1,58 @@
+"""Start the local workbench and its unattended worker together."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+from workbench import apparatus as A
+
+
+def tick(db):
+    try:
+        return A.Q.step(db, passive=True)
+    except (ValueError, RuntimeError, ArithmeticError) as exc:
+        db.execute("UPDATE operator SET fault=?, heartbeat=?", (f"{type(exc).__name__}: {exc}",time.time()))
+        return None
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--worker-only", action="store_true")
+    parser.add_argument("--port", type=int, default=8080)
+    args = parser.parse_args()
+    os.chdir(A.ROOT)
+    db = A.open_db()
+    from workbench import catalog
+    catalog.scan(db, A.ROOT)
+    from workbench.native import Worker
+    worker = Worker(db, A.ROOT)
+    server = None
+    try:
+        if not args.worker_only:
+            if not shutil.which("swipl"):
+                parser.error("Install SWI-Prolog or use --worker-only with a CLI campaign")
+            if not 1 <= args.port <= 65535:
+                parser.error("invalid port")
+            server = subprocess.Popen(["swipl","-q","-s","workbench/workbench.pl","-g",
+                f"workbench:serve({args.port}),thread_get_message(_)"],env=dict(os.environ,NSR_PYTHON=sys.executable,NSR_WORKBENCH_DB=str(A.DB)))
+            print(f"Local desk: http://127.0.0.1:{args.port}/",flush=True)
+        while server is None or server.poll() is None:
+            worker.tick()
+            result = tick(db)
+            time.sleep(.25 if result else 1)
+        return server.returncode
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        if server is not None and server.poll() is None:
+            server.terminate()
+            server.wait()
+        worker.close()
+        db.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

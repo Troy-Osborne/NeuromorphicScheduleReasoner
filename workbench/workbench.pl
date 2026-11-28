@@ -1,0 +1,126 @@
+:- module(workbench, [serve/0, serve/1, available/3]).
+:- use_module(library(http/thread_httpd)).
+:- use_module(library(http/http_dispatch)).
+:- use_module(library(http/http_json)).
+:- use_module(library(http/http_files)).
+:- use_module(library(http/json)).
+:- use_module(library(process)).
+:- use_module(library(readutil)).
+:- use_module(library(lists)).
+:- use_module(library(error)).
+:- use_module(patterns).
+:- dynamic root_directory/1.
+:- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
+:- http_handler(root(.), home, [method(get)]).
+:- http_handler(root(api), api, [method(post)]).
+
+% Trusted local extensions may contribute more navigation facts/rules.
+:- multifile tab/2, available/3.
+tab(desk, 'Research desk').
+tab(experiments, 'Experiments').
+tab(repository, 'NSR evidence registry').
+tab(native, 'Native batch lab').
+tab(builder, 'Workbench designer').
+tab(test, 'Auto-test').
+tab(plugins, 'Plugins').
+tab(interfaces, 'Interfaces').
+tab(composites, 'Composite development').
+tab(patterns, 'Network pattern lab').
+tab(frontier, 'Research frontier').
+tab(insights, 'Insights').
+
+available(desk, S, pause) :- S.desk.paused == false.
+available(desk, S, resume) :- S.desk.paused == true.
+available(desk, S, enable_refill) :- S.desk.refill == false.
+available(desk, S, disable_refill) :- S.desk.refill == true.
+available(desk, S, retry) :- S.desk.fault \== null.
+available(desk, S, brief) :- S.desk.runs = [_|_].
+available(desk, S, review) :- member(R,S.desk.runs), R.done =:= R.budget, R.reviewed == false.
+available(experiments, _, new_campaign).
+available(experiments, _, push).
+available(experiments, S, step) :- S.desk.paused == false, S.desk.fault == null.
+available(experiments, S, campaign) :- S.campaign_available == true.
+available(native, _, native_load).
+available(native, _, native_preview).
+available(native, _, native_make).
+available(native, _, native_queue).
+available(native, _, native_change).
+available(native, _, native_recover).
+available(native, _, native_list).
+available(builder, _, save_view).
+available(patterns, _, pattern_preview).
+available(patterns, _, pattern_save).
+available(repository, _, scan_repository).
+available(repository, _, annotate_artifact).
+available(test, _, test).
+available(composites, _, structure).
+available(composites, _, class).
+available(composites, S, probe) :- S.unprobed = [_|_].
+capability(plugins, 'Exact component evaluator', 'Built in • symbolic').
+capability(plugins, 'Finite-domain property analysis', 'Built in • deterministic').
+capability(interfaces, 'Browser', 'Loopback HTTP • JSON').
+capability(interfaces, 'Experiment queue', 'SQLite • Python worker').
+capability(interfaces, 'Native experiment batches', 'Existing pinned NSR plans and receipts; durable local queue').
+capability(interfaces, 'Prolog model export', 'Latest case • worker CLI').
+
+serve :- serve(8080).
+serve(Port) :-
+    bridge(state, _{}, _),
+    http_server(http_dispatch, [port('127.0.0.1':Port)]).
+
+home(Request) :-
+    root_directory(Root), directory_file_path(Root, 'workbench/index.html', File),
+    http_reply_file(File, [unsafe(true)], Request).
+
+python(Exe) :- (getenv('NSR_PYTHON', Exe) -> true ; Exe = path(python)).
+bridge(Action, Data, Reply) :-
+    python(Exe),
+    root_directory(Root),
+    process_create(Exe, ['-m', 'workbench.apparatus', Action],
+                   [cwd(Root), stdin(pipe(In)), stdout(pipe(Out)), process(PID)]),
+    setup_call_cleanup(true, json_write_dict(In, Data), close(In)),
+    setup_call_cleanup(true, read_string(Out, _, Text), close(Out)),
+    process_wait(PID, Status),
+    ( Status == exit(0) -> atom_string(Atom, Text), atom_json_dict(Atom, Reply, [])
+    ; throw(error(process_error(Action, Status), _)) ).
+
+% Custom views are persistent declarative facts, never consulted as executable code.
+view_condition("always", _).
+view_condition("queue_empty", S) :- \+ (member(R,S.native.runs), R.status == "queued").
+view_condition("queue_waiting", S) :- member(R,S.native.runs), R.status == "queued", !.
+view_condition("has_failure", S) :- member(R,S.native.runs), memberchk(R.status,["failed","interrupted"]), !.
+view_condition("has_completed", S) :- member(R,S.native.runs), R.status == "completed", !.
+view_tab(S, _{key:Key,title:T,actions:Actions,items:[],custom:true}) :-
+    member(V,S.native.views), V.enabled == true,
+    view_condition(V.condition,S), T=V.title,
+    string_concat("custom:",V.name,Key),
+    findall(A,(member(X,V.actions),atom_string(A,X),once(available(_,S,A))),Actions).
+
+api(Request) :-
+    ( memberchk(x_nsr_workbench('1'), Request), local_host(Request)
+    -> catch(dispatch_request(Request), E, failure_reply(E))
+    ; reply_json_dict(_{error:"Missing workbench header"}, [status(403)]) ).
+% Reject DNS rebinding as well as cross-origin requests (no CORS is enabled).
+local_host(Request) :-
+    memberchk(host(H),Request),
+    ( memberchk(H,['127.0.0.1',localhost])
+    ; atom(H), atomic_list_concat([Base,Port],':',H),
+      memberchk(Base,['127.0.0.1',localhost]), atom_number(Port,N), between(1,65535,N) ).
+failure_reply(E) :- message_to_string(E, S), reply_json_dict(_{error:S}, [status(400)]).
+dispatch_request(Request) :-
+    http_read_json_dict(Request, D), atom_string(A, D.action),
+    bridge(state, _{}, S),
+    ( A == state ->
+        findall(_{key:K,title:T,actions:Actions,items:Items},
+                (tab(K,T), findall(X,available(K,S,X),Actions),
+                 findall(_{name:N,detail:V},capability(K,N,V),Items)), BaseTabs),
+        findall(V,view_tab(S,V),CustomTabs), append(BaseTabs,CustomTabs,Tabs),
+        research_frontier(Tracks),
+        reply_json_dict(_{tabs:Tabs, state:S, frontier:Tracks})
+    ; A == pattern_preview -> pattern_summary(D.pattern, M), reply_json_dict(M)
+    ; A == pattern_save -> pattern_summary(D.pattern, M), bridge(A,D,R),
+        (get_dict(error,R,_) -> reply_json_dict(R,[status(400)]) ; reply_json_dict(R.put(summary,M)))
+    ; once(available(_, S, A)) ->
+        bridge(A, D, R),
+        (get_dict(error,R,_) -> reply_json_dict(R,[status(400)]) ; reply_json_dict(R))
+    ; reply_json_dict(_{error:"Action unavailable in current state"}, [status(409)]) ).
