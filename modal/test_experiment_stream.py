@@ -65,6 +65,23 @@ class QueueTests(unittest.TestCase):
                 writer.close()
                 db.close()
 
+    def test_counterexamples_skip_unknown_and_keep_newest(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "queue.db"
+            Q.initialize(path, ["real.inverse"], False, 0)
+            db = Q.connect(path)
+            try:
+                first = Q.step(db)
+                unknown = Q.step(db)
+                self.assertIsNone(unknown["box"])
+                Q.push(db, ["quaternion.multiply", "real.add"])
+                second = Q.step(db)
+                Q.step(db)
+                self.assertEqual(Q.counterexamples(db, 1), [second])
+                self.assertEqual(Q.counterexamples(db, 5), [second, first])
+            finally:
+                db.close()
+
     def test_shuffled_cycles(self):
         with tempfile.TemporaryDirectory() as tmp:
             sequences = []
