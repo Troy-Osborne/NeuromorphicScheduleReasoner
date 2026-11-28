@@ -12,7 +12,7 @@ From the repository root, run the bundled Boolean graph request with Python. Giv
 python modal/graph_experiment.py modal/example_request.json modal_example_result.json
 ```
 
-Open the resulting JSON and compare the intact graph, the XOR rewrite, and the fork. Each variant is evaluated on all 16 input rows. The recorded example found that the rewrite changed rows 14 and 15 and the unused fork preserved all 16 outputs. The bundled request exercises the Python consumer. To generate a request from Prolog and follow it through the independent evaluator, use the [modal worlds walkthrough](modal/README.md).
+Open the resulting JSON and compare the intact graph with the XOR rewrite. Each variant is evaluated on all 16 input rows. The fuller Prolog demo also builds an unused fork, so you can compare a change that affects the output with one that preserves it. The bundled request exercises the Python consumer. To generate a request from Prolog and follow it through the independent evaluator, use the [modal worlds walkthrough](modal/README.md).
 
 For the combined regression suite, install SWI-Prolog separately with `swipl` on your path, then run:
 
