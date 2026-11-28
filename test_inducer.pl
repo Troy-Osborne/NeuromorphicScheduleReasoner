@@ -75,6 +75,24 @@ test(axonal_delay_facts_do_not_survive_reingest) :-
     fixture(F), once(ingest_telemetry(F)),
     \+ auditor:axonal_delay(_, _).
 
+test(truncated_telemetry_preserves_previous_snapshot) :-
+    rejected_snapshot("sensory_anchor(99).\ncausal_edge(99,\n", syntax_error(_)).
+
+test(nonground_telemetry_preserves_previous_snapshot) :-
+    rejected_snapshot("sensory_anchor(99).\ncausal_edge(99, _).\n", instantiation_error).
+
+rejected_snapshot(Text, Error) :-
+    fixture(F), once(ingest_telemetry(F)),
+    tmp_file(tel, Tmp),
+    setup_call_cleanup(
+        setup_call_cleanup(open(Tmp, write, Stream), format(Stream, '~s', [Text]), close(Stream)),
+        (catch(ingest_telemetry(Tmp), error(Error, _), Rejected = true),
+         assertion(Rejected == true),
+         findall(Anchor, auditor:sensory_anchor(Anchor), Anchors),
+         assertion(Anchors == [0, 1, 2]),
+         assertion(auditor:causal_edge(0, 17))),
+        delete_file(Tmp)).
+
 test(mdl_gain_negative_for_single_occurrence) :-
     compute_mdl_gain([a,b,c], 1, G), G < 0.
 
