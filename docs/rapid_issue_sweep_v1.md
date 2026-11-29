@@ -28,6 +28,36 @@ A successful check says its declared experiment ran and its invariants held.
 Some checks deliberately measure counterexamples. Read the observations in each
 receipt before drawing a research conclusion.
 
+
+## Archived verification
+
+[Experiment results and issue-level observations](../experiments/results/rapid_issue_evidence_v1.json)
+and [raw trials, manifests and receipts](../experiments/results/rapid_issue_evidence_v1.tar.gz)
+record the CPU verification. All ten rapid diagnostics ran successfully.
+
+- The 333 ms fixed tempo replay completed six conditions across three seeds and two SNRs.
+  The matched linear and classical projection controls scored 600/600. The native arm scored 599/600.
+  V3 trained runs encountered nonfinite loss. The V4 successor constrains both trained arms
+  to the same parameter bounds, checks finite gradients and local pole radii, and keeps learning-rate
+  selection inside the training fold. The 64-oscillator, 16-epoch run uses a shorter training budget
+  and new recurrent bounds. Its outcomes apply to that protocol.
+- The developed routing probe recorded 40 offspring. Only the 54 Hz action pool was present in the
+  final topology. Each route selected correctly on 4 of 16 trials. Label-conditioned results are
+  reported separately in the G-action runner.
+- The maze decoder predicted 41 of 48 development-fold labels. A training-majority control
+  predicted 27. Two fresh layouts at each size produced 64 complete episodes across paired
+  controls. The minimum control margins needed for a navigation claim were unmet in both size groups.
+- Prolog requested the unresolved `01` input for candidate `c03`. The executor ran the live and
+  three cut arms from matched CPU snapshots and replayed them in reverse order. Each arm freezes
+  `W` after its intervention while allowing `G` to evolve. Shadow snapshots reject non-CPU devices.
+  Physical contract promotion requires independently validated evidence.
+
+Run the stable paired tempo protocol with a fresh output path.
+
+```sh
+python -m experiments.trained_matched_stable_v4 tempo-v4-64osc.json --n-osc 64
+```
+
 ## Boolean library and physical candidates
 
 ```sh

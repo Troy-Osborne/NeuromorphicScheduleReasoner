@@ -67,6 +67,7 @@ def followup(pilot, seed, amplitude):
     return {
         "schema": "nsr.discovery_followup/1", "pilot_sha256": file_sha256(pilot),
         "seed": seed, "amplitude": amplitude, "scope": "follow-up trials in one new context",
+        "device": "cpu", "weight_policy": "W frozen after the intervention; G evolves during each trial",
         "source_sha256": {name: file_sha256(ROOT / name) for name in
                           sorted(relevant | {"experiments/discovery_followup.py", "experiments/discovery_followup.pl"})},
         "environment": environment_fingerprint(), "cases": cases,
