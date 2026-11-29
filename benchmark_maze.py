@@ -10,7 +10,7 @@ Arms
                               (input_routing='anchors'); an optional dev-trained readout compares it with the centroid.
 
 Every episode is a (layout, seed) pair; arms are paired on the same manifest. Output: one JSONL record per episode.
-Stage-scale runs are costly for the substrate arms (about 100 steps per decision, up to 40 decisions); use --episodes
+Stage-scale runs are costly for the substrate arms (about 100 steps per decision, up to 40 decisions); use --max-decisions
 or a subset of layouts for timing checks first.
 
 Run from the repository root:
@@ -340,13 +340,17 @@ def source_hashes() -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--arms", nargs="+", default=list(ARMS), choices=list(ARMS))
-    p.add_argument("--split", choices=["dev", "held", "held2"], default="dev")
+    p.add_argument("--split", choices=["dev", "held", "held2", "fresh"], default="dev")
     p.add_argument("--layouts", nargs="*", default=None, help="layout ids; default = all in the split")
+    p.add_argument("--fresh-layout-seeds", nargs="+", type=int, help="predeclared new layout seeds for --split fresh")
+    p.add_argument("--layout-size", type=int, choices=(M.DEV_SIZE, M.HELD_SIZE),
+                   help="explicit size for --split fresh")
     p.add_argument("--seeds", type=int, nargs="+", default=[0])
     p.add_argument("--output", type=Path, default=Path("experiments/results/maze_v3.jsonl"))
     p.add_argument("--resume", action="store_true", help="resume an exactly matching prospective manifest")
     p.add_argument("--max-decisions", type=int, default=M.MAX_DECISIONS)
     p.add_argument("--decoder", choices=("dev_ridge", "spatial_centroid"), default="dev_ridge")
+    p.add_argument("--supersedes", type=Path, help="record the fingerprint of the earlier run this output replaces")
     args = p.parse_args(argv)
 
     dev = M.dev_layouts()
@@ -355,7 +359,18 @@ def main(argv: list[str] | None = None) -> int:
     M.check_disjoint(dev, held)
     M.check_disjoint(dev, held2)
     M.check_disjoint(held, held2)
-    layouts = {"dev": dev, "held": held, "held2": held2}[args.split]
+    if args.split == "fresh":
+        if args.layout_size is None or not args.fresh_layout_seeds:
+            p.error("fresh layouts require --layout-size and --fresh-layout-seeds")
+        layouts = [M.make_layout(seed, args.layout_size, "fresh") for seed in args.fresh_layout_seeds]
+        prior = {layout.sha256 for layout in dev + held + held2} | M.calibration_pool_hashes()
+        hashes = {layout.sha256 for layout in layouts}
+        if hashes & prior or len(hashes) != len(layouts):
+            p.error("fresh layout hashes must be distinct from each other and recorded pools")
+    else:
+        if args.fresh_layout_seeds or args.layout_size is not None:
+            p.error("fresh-layout options require --split fresh")
+        layouts = {"dev": dev, "held": held, "held2": held2}[args.split]
     if args.layouts is not None:
         selected = set(args.layouts)
         known = {layout.layout_id for layout in layouts}
@@ -380,6 +395,10 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def collect_run(args, layouts, dev, manifest_file):
+    if args.supersedes is not None and args.supersedes.resolve() == args.output.resolve():
+        raise ValueError("choose a new output when superseding an earlier run")
+    supersedes = ({"file": args.supersedes.name, "sha256": hashlib.sha256(args.supersedes.read_bytes()).hexdigest()}
+                  if args.supersedes is not None else None)
     bfs_policy = fit_bfs_ridge(dev) if "linear_matched_bfs" in args.arms else None
     filter_policy = history_policy = substrate_policy = calibration = None
     if args.output.exists() and not args.resume:
@@ -405,7 +424,7 @@ def collect_run(args, layouts, dev, manifest_file):
             "layouts": {layout.layout_id: {"sha256": layout.sha256, "size": layout.size} for layout in layouts},
             "seeds": sorted(args.seeds), "max_decisions": args.max_decisions,
             "decoder": args.decoder, "decoder_calibration": calibration, "scent_radius": M.SCENT_RADIUS,
-            "source_hashes": source_hashes(), "environment": environment_fingerprint()}
+            "source_hashes": source_hashes(), "environment": environment_fingerprint(), "supersedes": supersedes}
     if args.resume:
         if read(manifest_file) != plan:
             raise ValueError("resume manifest differs in protocol, factors, source, configuration or environment")

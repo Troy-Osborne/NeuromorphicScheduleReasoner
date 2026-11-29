@@ -21,6 +21,21 @@ python -m pip install -r requirements.txt
 python run_all_tests.py --require-prolog
 ```
 
+
+## Open the research workbench
+
+Run `python -m workbench launch` and open `http://127.0.0.1:8080/`. Use **Guided mode**
+to walk through a quick-check pack, a reduction pattern, or a Boolean composite.
+The same local database is available through `python -m workbench --help`.
+
+```sh
+python -m workbench composite check full_adder_carry
+python -m workbench issues list
+python -m workbench issues run batches/rapid-issue-check-01
+```
+
+[Workbench guide and verification commands](workbench/README.md)
+
 ## Choose a research path
 
 | Question | Where to start |

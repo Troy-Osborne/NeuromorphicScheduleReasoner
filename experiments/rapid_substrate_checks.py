@@ -13,7 +13,7 @@ import torch
 
 from experiments.run_environment import environment_fingerprint, file_sha256
 from research.shadow_state import ShadowSnapshot
-from symplectic_rf import MorphogeneticSubstrate
+from symplectic_rf import CASTE_CON, MorphogeneticSubstrate
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -81,16 +81,51 @@ def spectral():
 
 
 
+
+ROUTING_POLICIES = ("anchors", "fixed_union", "broadcast", "oracle_target")
+ROUTING_AMPLITUDES = (.05, .85)
+ROUTING_PHASES = (0., math.pi / 2)
+
+
+def verify_routing(rows):
+    """Check the full planned grid and shared inputs before comparing policies."""
+    expected = set(itertools.product(range(4), ROUTING_AMPLITUDES, ROUTING_PHASES, ROUTING_POLICIES))
+    found = set()
+    fixed, waveforms, states = {}, {}, set()
+    for row in rows:
+        key = (row["label"], row["amplitude"], row["phase"], row["policy"])
+        if key not in expected or key in found:
+            raise ValueError("Duplicate or unexpected routing condition")
+        found.add(key)
+        if waveforms.setdefault(key[:3], row["waveform_sha256"]) != row["waveform_sha256"]:
+            raise ValueError("Waveform differs across policies")
+        states.add((row["state"]["initial_state"], row["state"]["initial_rng"]))
+        policy = row["policy"]
+        if policy != "oracle_target" and fixed.setdefault(policy, row["route"]) != row["route"]:
+            raise ValueError("Blind route varied with the evaluation label")
+        if row["correct"] is not (row["prediction"] == row["label"]):
+            raise ValueError("Routing outcome disagrees with the prediction")
+    if found != expected or len(states) != 1:
+        raise ValueError("Incomplete routing grid or unmatched initial states")
+
+
 def routing():
-    """Develop with anchor routing, then freeze routes before evaluating labels."""
+    """Develop with broadcast routing, then freeze routes before evaluating labels."""
     from research.blind_routing_v1 import FREQS, blind_route, inventory, oracle_route, probe
 
-    s = make_substrate()
-    s.max_forks_per_tick = 2
+    torch.manual_seed(7)
+    config = {"max_nodes": 64, "seed_nodes": 24, "phasor_dim": 32,
+              "initial_energy_budget": 19., "resonant_band_hz": (42, 48),
+              "onset_mode": "zgate", "input_routing": "broadcast", "snr_mode": "legacy",
+              "fork_offsets_hz": (3., 6., 9.), "max_forks_per_tick": 4,
+              "telemetry_mode": "lazy_provenance"}
+    s = MorphogeneticSubstrate(config, device="cpu")
+    with contextlib.redirect_stdout(None):
+        s.instantiate_macro_clones(3, 8)
     stimulus_phase = 0.
     forks = 0
-    for tick in range(12):
-        frequency = 45. if tick < 10 else 54.
+    for tick in range(75):
+        frequency = 45. if tick < 35 else 54.
         for _ in range(s.steps_per_dev_tick):
             s.step_oscillators(.85 * math.sin(stimulus_phase))
             stimulus_phase = (stimulus_phase + math.tau * frequency * s.dt) % math.tau
@@ -101,10 +136,9 @@ def routing():
         s._err_accum.zero_()
         s._err_count = 0
     snapshot = ShadowSnapshot(s)
-    policies = ("anchors", "fixed_union", "broadcast", "oracle_target")
-    masks = {policy: blind_route(s, policy) for policy in policies if policy != "oracle_target"}
+    masks = {policy: blind_route(s, policy) for policy in ROUTING_POLICIES if policy != "oracle_target"}
     rows = []
-    for label, amplitude, phase, policy in itertools.product(range(4), (.05, .85), (0., math.pi / 2), policies):
+    for label, amplitude, phase, policy in itertools.product(range(4), ROUTING_AMPLITUDES, ROUTING_PHASES, ROUTING_POLICIES):
         time = torch.arange(100, dtype=torch.float64) * s.dt
         signal = amplitude * torch.sin(math.tau * FREQS[label] * time + phase)
         route = oracle_route(s, label) if policy == "oracle_target" else masks[policy]
@@ -114,11 +148,10 @@ def routing():
                      "waveform_sha256": hashlib.sha256(signal.numpy().tobytes()).hexdigest(),
                      "route": route.tolist(), "pool_inventory": inventory(s, route), "state": state,
                      "correct": observations["prediction"] == label, **observations})
-    for name, mask in masks.items():
-        if any(row["route"] != mask.tolist() for row in rows if row["policy"] == name):
-            raise ValueError("Blind route varied with the evaluation label")
+    verify_routing(rows)
     return {"development_ticks": s.dev_tick_count, "offspring": forks, "rows": rows,
-            "development_routing": "anchors", "scope": "one developed topology; no task claim"}
+            "development_routing": config["input_routing"], "development_config": config,
+            "scope": "one developed legacy-metric topology; no task claim"}
 
 
 
@@ -153,14 +186,35 @@ def isolation():
     delta = float((separated - composed).abs().max())
     if delta != 0:
         raise ValueError("Disconnected frozen branch changed its neighbour")
+    # Six synchronously firing CON nodes and one global guard cross the
+    # guardrail, even though the second branch has no synaptic route to slot 0.
+    shared = make_substrate()
+    for slot in range(6):
+        shared._init_con_node(slot, 45.)
+    shared._init_police_node(6)
+    shared.W.zero_()
+    shared.G.zero_()
+    shared.y[0] = 1.1
+    guard_snapshot = ShadowSnapshot(shared)
+
+    def guard_trial(trial):
+        trial.step_oscillators(0.)
+        return float(trial.I_history[0, -1])
+
+    quiet, _ = guard_snapshot.execute(lambda _trial: None, guard_trial)
+    fired, _ = guard_snapshot.execute(lambda trial: trial.y[1:6].fill_(1.1), guard_trial)
+    if quiet != 0. or fired != -1.5:
+        raise ValueError("Global guard control did not activate as planned")
     return {"samples": len(separated), "max_abs_observation_difference": delta,
-            "scope": "disconnected frozen branches, explicit local input; rewrites disabled"}
+            "scope": "disconnected frozen branches, explicit local input; rewrites disabled",
+            "global_guard_counterexample": {"quiet_other_branch_current": quiet,
+                                            "synchronous_other_branch_current": fired}}
 
 
 def dynamics():
     """Probe the dense simulator's damping and retrograde credit conventions."""
     s = make_substrate()
-    con = (s.caste != 0) & (s.alpha > .1)
+    con = (s.caste == CASTE_CON) & (s.alpha > .1)
     poles = []
     for omega, damp in zip(s.omega[con].tolist(), s.b_damp[con].tolist()):
         decay = 1 + damp * s.dt

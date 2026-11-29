@@ -28,6 +28,17 @@ const guidedWorkflows = {
     manual:true}
   ],
   finish:'Download the analysis to keep a record of the tested Boolean rows.'
+ },
+ composite: {
+  title: 'Inspect a Boolean composite',
+  steps: [
+   {tab:'composites', area:'boolean-library', target:'component_check', title:'Check the full-adder carry',
+    hint:'Full-adder carry is selected by default. Run the check to see how its half-adders, NOT gates and NAND fit together.'},
+   {tab:'composites', area:'boolean-library', target:'component-results', title:'Read the truth table and wiring',
+    hint:'A and B are the operand bits. N is carry-in. The output is high when at least two inputs are high. Expand Instances and wiring to see the internal stages.',
+    manual:true}
+  ],
+  finish:'Download the truth table and bindings, or select another gate from the library.'
  }
 };
 
@@ -65,6 +76,10 @@ function startGuide(key) {
  guideIndex = 0;
  guidePack = null;
  guideActionsDone.clear();
+ if (key === 'composite') {
+  componentSelection = 'full_adder_carry';
+  componentReport = null;
+ }
  active = walkthrough.steps[0].tab;
  render();
  document.querySelector('#guide h2').focus();
@@ -156,7 +171,11 @@ function guideButton(label, id, handler) {
 function moveGuide(direction) {
  guideIndex += direction;
  const step = walkthrough.steps[guideIndex];
- if (step) active = step.tab;
- render();
+ if (step && active !== step.tab) {
+  active = step.tab;
+  render();
+ } else {
+  renderGuide();
+ }
  document.querySelector('#guide h2').focus();
 }

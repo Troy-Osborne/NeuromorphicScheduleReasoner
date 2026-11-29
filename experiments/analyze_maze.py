@@ -28,6 +28,7 @@ if __package__ in (None, ""):
 
 from experiments import maze_receipts
 from experiments.experiment_batch import read
+from maze_env import MAX_DECISIONS
 
 LINEAR_CONTROLS = ("linear_matched_centroid", "linear_matched_bfs", "linear_matched_filter")
 HISTORY_CONTROL = "linear_matched_history"
@@ -48,6 +49,8 @@ def validate_manifest(path: Path, rows: list[dict]) -> dict:
         maze_receipts.verify_rows(plan, rows, complete=True)
         return {"mode": "versioned_manifest", "episodes": len(rows), "split": plan["split"],
                 "decoder_calibrated": bool((plan.get("decoder_calibration") or {}).get("calibrated")),
+                "decision_budget": plan["max_decisions"],
+                "layout_sizes": sorted({layout["size"] for layout in plan["layouts"].values()}),
                 "manifest_file": path.name, "manifest_sha256": hashlib.sha256(raw).hexdigest()}
     axes = {"arms": str, "layout_ids": str, "seeds": int}
     if not isinstance(plan, dict) or plan.keys() != axes.keys():
@@ -182,8 +185,8 @@ def main(argv: list[str] | None = None) -> int:
     except (KeyError, OSError, TypeError, ValueError) as exc:
         p.error(str(exc))
     controls = (*LINEAR_CONTROLS, HISTORY_CONTROL) if coverage["mode"] == "versioned_manifest" else LINEAR_CONTROLS
-    eligible = (coverage["mode"] == "versioned_manifest" and coverage["split"] in ("held", "held2")
-                and coverage["decoder_calibrated"])
+    eligible = (coverage["mode"] == "versioned_manifest" and coverage["split"] == "fresh"
+                and coverage["decoder_calibrated"] and coverage["decision_budget"] == MAX_DECISIONS)
     # Validate observed arms before reporting descriptive statistics or verdicts.
     reference = None
     for arm in sorted({row["arm"] for row in rows}):

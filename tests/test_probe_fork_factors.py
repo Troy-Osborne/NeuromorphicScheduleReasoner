@@ -135,6 +135,13 @@ def test_v2_mask_is_anchors_plus_pool_presynaptic_set():
     assert float(mask[40]) == 0.0, "unrelated node was driven"
 
 
+
+def test_oracle_routing_is_excluded_from_independent_classification():
+    assert G.probe_routing_scope("anchors", "v2") == "label_conditioned_diagnostic"
+    assert G.probe_routing_scope("anchors", "v1") == "independent"
+    assert G.probe_routing_scope("broadcast", "v2") == "independent"
+
+
 def test_v2_mask_is_none_under_broadcast():
     s = _build(input_routing="broadcast")
     assert G._probe_drive_mask(s, 54.0, "v2", 1.49) is None

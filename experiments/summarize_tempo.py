@@ -14,6 +14,7 @@ import collections
 import json
 import math
 import itertools
+import hashlib
 from pathlib import Path
 
 METHOD_ORDER = [
@@ -95,6 +96,8 @@ def main(argv: list[str] | None = None) -> int:
         "schema": "nsr.tempo_summary/2",
         "source": args.path.name, "window_ms": window, "test_trials_per_seed": trials,
         "configuration": configuration, "coverage": "prospective" if args.manifest else "observed_grid",
+        "source_sha256": hashlib.sha256(args.path.read_bytes()).hexdigest(),
+        "prospective_manifest_sha256": hashlib.sha256(args.manifest.read_bytes()).hexdigest() if args.manifest else None,
         "seeds": seeds, "rows": [],
     }
     print(f"window={window} ms  test trials per seed={trials}  seeds={seeds}")

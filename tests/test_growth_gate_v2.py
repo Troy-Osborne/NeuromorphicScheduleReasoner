@@ -71,6 +71,31 @@ def test_instrumentation_rng_and_state_parity():
             assert torch.equal(v, getattr(b, k)), k
 
 
+
+def test_vectorized_and_standalone_onset_transitions():
+    from onset_detectors import Cusum, ZGate
+
+    samples = [.1] * 10 + [.107] * 3 + [.15] * 8 + [.1] * 6
+    for mode, standalone in (("zgate", ZGate(K=4, z_on=3., warmup=10, sigma_min=.01)),
+                             ("cusum", Cusum(h=12., k=1., warmup=10, sigma_min=.01))):
+        substrate = MorphogeneticSubstrate(dict(max_nodes=2, seed_nodes=1, phasor_dim=32,
+            resonant_band_hz=(45, 54), onset_mode=mode, node_warmup_ticks=0, onset_k=4,
+            onset_baseline_ticks=10, onset_sigma_abs=.01, onset_sigma_rel=0, onset_z_clip=100.))
+        substrate._init_con_node(0, 45.)
+        expected, observed = [], []
+        for value in samples:
+            substrate._update_onset(torch.tensor([value, value]))
+            expected.append(standalone.step(value))
+            observed.append(bool(substrate.onset_confirmed[0]))
+            assert not substrate.onset_confirmed[1]
+        assert any(expected)
+        differences = [i for i, (a, b) in enumerate(zip(expected, observed)) if a != b]
+        # The vector baseline continues its early cumulative update after
+        # warm-up. On this input the CUSUM crosses one tick later.
+        assert differences == ([] if mode == "zgate" else [16])
+        assert observed[17]
+
+
 def test_threshold_is_strict_and_trace_agrees():
     s = forced(trace=True, threshold=4.)
     _, gates, children = s.step_metabolism_and_rewrites(0., 0.)

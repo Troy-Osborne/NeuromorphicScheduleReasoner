@@ -87,6 +87,7 @@ def parser_for_cli():
         ("workspace", "manage revisioned workspace layouts"),
         ("pattern", "check patterns and run exact symbolic screens"),
         ("composite", "inspect exact Boolean gates and nested composites"),
+        ("issues", "list or run the rapid research issue sweep"),
     ):
         categories[area] = main.add_parser(area, help=help_text).add_subparsers(dest="task", required=True)
 
@@ -151,6 +152,11 @@ def parser_for_cli():
     for task, help_text in (("check", "validate a network pattern"), ("compile", "compile a reduction graph"),
                             ("probe", "run an exact symbolic cut screen")):
         command("pattern", task, help_text, arguments=(("file", Path),)).set_defaults(stateless=pattern)
+    command("issues", "list", "list issue checks and their scope")
+    sweep = command("issues", "run", "run checks into a fresh output directory",
+                    arguments=(("directory", Path),))
+    sweep.add_argument("--issues", type=int, nargs="+")
+    sweep.add_argument("--timeout", type=int, default=120, help="seconds per check command")
     from modal import boolean_composites
     command("composite", "list", "list primitive and composite truth tables").set_defaults(
         stateless=lambda _a: list(boolean_composites.check_library()[0].values()))
@@ -177,6 +183,14 @@ def main(argv=None):
             from workbench import launch
             options = ["--worker-only"] if args.worker_only else ["--port", str(args.port)]
             return launch.main(options, database=args.db)
+        if args.area == "issues":
+            from experiments import rapid_issue_sweep
+            if args.task == "list":
+                return rapid_issue_sweep.main(["--list"])
+            options = [str(args.directory), "--timeout", str(args.timeout)]
+            if args.issues:
+                options.extend(["--issues", *map(str, args.issues)])
+            return rapid_issue_sweep.main(options)
         if hasattr(args, "stateless"):
             result = args.stateless(args)
         else:

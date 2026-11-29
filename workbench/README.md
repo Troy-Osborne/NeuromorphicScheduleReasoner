@@ -17,6 +17,35 @@ Open http://127.0.0.1:8080/ (or use `--port 8081`). For the worker without HTTP:
 requires a custom request header and checks the request Host. Do not expose it
 through a proxy, port forward or public network; it has no authentication.
 
+
+## Browser workflows and command line
+
+Run `python -m workbench launch` and open `http://127.0.0.1:8080/`.
+The research desk links to packs, patterns, composites and evidence. **Guided mode**
+offers three optional walkthroughs. The current control is outlined, other
+controls are dimmed, and **Exit guide** returns to normal navigation. Continue
+after you explicitly complete each operation. If you import a pack, the worker
+can start it immediately.
+
+```sh
+python -m workbench --help
+python -m workbench guide
+python -m workbench status
+python -m workbench pack quick-check
+python -m workbench composite list
+python -m workbench composite check full_adder_carry
+python -m workbench issues run batches/rapid-issue-check-01
+```
+
+Use `python -m workbench --db /path/to/workbench.sqlite launch` to select a
+database explicitly. Other CLI commands use the same `--db` option. With no
+override, the browser and CLI use `.nsr/workbench.sqlite`.
+
+**Composite development** shows exact truth tables and internal wiring for
+AND, NOT, XOR, NAND, EQUAL, adders, a multiplexer, parity and equality checks.
+The physical screen records candidate behavior separately.
+[Experiment walkthrough and evidence](../docs/rapid_issue_sweep_v1.md)
+
 ## Native repository integration
 
 * Native batch lab loads actual `experiments/plans/*.json`, previews via

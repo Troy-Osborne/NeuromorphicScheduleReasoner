@@ -50,6 +50,7 @@ def suite(destination, swipl):
         issue(13, "physical_diagnostic", "Compare blind and oracle routes after developmental ticks", lambda d: (
             python("-m", "experiments.rapid_substrate_checks", "routing", d / "routing.json"),
             python("research/test_blind_routing_v1.py"),
+            python("tests/test_probe_fork_factors.py"),
         )),
         issue(14, "physical_diagnostic", "Compare observed fork gates, onset and fixed-gain phase locking", lambda d: (
             python("tests/test_growth_gate_v2.py"), python("test_onset_detectors.py"),

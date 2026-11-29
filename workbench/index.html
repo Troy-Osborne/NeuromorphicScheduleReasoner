@@ -28,6 +28,7 @@ progress{display:block;width:100%;height:.55rem;accent-color:var(--mint);margin:
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
 const body=document.querySelector('#body'),note=document.querySelector('#note');
 let active='desk', model, testRun, planDraft='', planPreview=null, patternDraft='', patternPreview=null;
+let componentSelection='full_adder_carry', componentReport=null;
 async function api(action,data={}){const r=await fetch('/api',{method:'POST',headers:{'Content-Type':'application/json','X-NSR-Workbench':'1'},body:JSON.stringify({...data,action})});const v=await r.json();if(!r.ok||v.error)throw Error(v.error||r.statusText);return v}
 function panel(title){const p=el('section');p.append(el('h2',title));body.append(p);return p}
 function raw(p,title,obj){const d=el('details');d.append(el('summary',title),el('pre',JSON.stringify(obj,null,2)));p.append(d)}
@@ -93,36 +94,62 @@ renderGuide();
 }
 function booleanLibrary() {
  const card = panel('Boolean component library');
- card.append(el('p','Check a primitive or nested composite across all 16 reference inputs. Physical behavior is unverified.'));
+ card.dataset.guideArea = 'boolean-library';
+ card.append(el('p', 'Check a primitive or nested composite across all 16 reference inputs. Physical behavior is unverified.'));
  const form = el('form');
  const output = el('div');
  card.append(form, output);
+
+ function showReport() {
+  output.replaceChildren();
+  if (!componentReport) {
+   delete output.dataset.guideTarget;
+   return;
+  }
+  output.dataset.guideTarget = 'component-results';
+  const component = componentReport;
+  output.append(el('p', component.request.id + ' · 16 matching rows'));
+  const columns = component.dependent_inputs.map(key => ({key, label:key.toUpperCase()}));
+  columns.push({key:'output',label:'Output'});
+  const rows = new Map();
+  for (const row of component.rows) {
+   const key = component.dependent_inputs.map(port => row.inputs[port]).join('');
+   rows.set(key, {...row.inputs, output:row.output});
+  }
+  studioTable(output, columns, [...rows.values()]);
+  raw(output, 'Instances and wiring', component.request.nodes);
+  raw(output, 'Physical measurement obligations', component.unmet_physical_obligations);
+  const download = el('button', 'Download component JSON');
+  download.onclick = () => saveJSON(component.request.id + '.json', component);
+  output.append(download);
+ }
+
+ showReport();
  api('component_list').then(result => {
   if (!card.isConnected) return;
   const choices = result.components.map(component => component.key);
-  field(form, 'name', 'Boolean component', choices, 'full_adder_carry');
+  field(form, 'name', 'Boolean component', choices, componentSelection);
   const button = el('button', 'Check truth table');
   button.className = 'primary';
+  button.dataset.guideTarget = 'component_check';
   form.append(button);
+  form.elements.name.onchange = () => {
+   componentSelection = form.elements.name.value;
+   componentReport = null;
+   showReport();
+   guideInvalidated('component_check');
+  };
+  renderGuide();
   form.onsubmit = async event => {
    event.preventDefault();
    button.disabled = true;
    try {
-    const component = await api('component_check', Object.fromEntries(new FormData(form)));
-    output.replaceChildren(el('p', component.request.id + ' · 16 matching rows'));
-    const columns = component.dependent_inputs.map(key => ({key, label:key.toUpperCase()}));
-    columns.push({key:'output',label:'Output'});
-    const rows = new Map();
-    for (const row of component.rows) {
-     const key = component.dependent_inputs.map(port => row.inputs[port]).join('');
-     rows.set(key, {...row.inputs, output:row.output});
-    }
-    studioTable(output, columns, [...rows.values()]);
-    raw(output, 'Instances and wiring', component.request.nodes);
-    raw(output, 'Physical measurement obligations', component.unmet_physical_obligations);
-    const download = el('button', 'Download component JSON');
-    download.onclick = () => saveJSON(component.request.id + '.json', component);
-    output.append(download);
+    const args = Object.fromEntries(new FormData(form));
+    const component = await api('component_check', args);
+    if (!card.isConnected || form.elements.name.value !== args.name) return;
+    componentReport = component;
+    showReport();
+    if (args.name === 'full_adder_carry') guideCompleted('component_check');
    } catch (err) { note.textContent = err.message; }
    finally { button.disabled = false; }
   };
@@ -160,6 +187,7 @@ function desk(s,tab){
  const choices = [
   ['packs', 'Queue an experiment pack', 'Preview pinned plans, import a pack and follow its stages.'],
   ['patterns', 'Check a network pattern', 'Compile a reduction and inspect the result of a symbolic cut.'],
+  ['composites', 'Check a Boolean composite', 'Inspect the truth table and wiring of an adder or another component.'],
   ['repository', 'Find evidence', 'Browse manifests, results and recorded fingerprints.']
  ];
  const cards = el('div');
