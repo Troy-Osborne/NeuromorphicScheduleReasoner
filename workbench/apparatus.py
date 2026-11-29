@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from workbench import operations, property_lab, typed_graph
+from workbench import sprint, operations, property_lab, typed_graph
 from modal import encoded_worlds as W
 from workbench import symbolic_queue as Q
 
@@ -34,6 +34,7 @@ def open_db(path=None):
         CREATE TABLE IF NOT EXISTS probes(id INTEGER PRIMARY KEY, name TEXT UNIQUE, record TEXT NOT NULL);
     """)
     from workbench import catalog
+    sprint.initialize(db)
     property_lab.initialize(db)
     db.execute("CREATE TABLE IF NOT EXISTS wb_typed_graphs(id TEXT PRIMARY KEY, record TEXT NOT NULL)")
     catalog.initialize(db)
@@ -99,6 +100,10 @@ def apply(db, action, data):
     from workbench import catalog
     from workbench import native
     from workbench import queue_pack, studio_layout
+    if action == "sprint_desk": return sprint.desk(db)
+    if action == "sprint_start": return sprint.start(db)
+    if action == "sprint_report": return sprint.report(db, data["id"], data.get("evidence") is True)
+    if action == "sprint_review": return sprint.review(db, data["id"], data["note"])
     if action == "property_catalog":
         return dict(**property_lab.catalog(db), ports=typed_graph.PORTS, graphs=typed_graph.graph_list(db))
     if action == "script_submit":
@@ -193,7 +198,7 @@ def apply(db, action, data):
     elif action == "test":
         import unittest
         import io
-        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog", "workbench.test_queue_pack", "workbench.test_studio_layout", "workbench.test_property_lab"])
+        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog", "workbench.test_queue_pack", "workbench.test_studio_layout", "workbench.test_property_lab", "workbench.test_sprint"])
         output = io.StringIO()
         result = unittest.TextTestRunner(stream=output).run(suite)
         return dict(ok=result.wasSuccessful(), tests=result.testsRun, log=output.getvalue())
