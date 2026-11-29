@@ -36,6 +36,12 @@ with tempfile.TemporaryDirectory() as tmp:
             with urllib.request.urlopen(req,timeout=30) as response:
                 return json.load(response)
         assert {"native","builder","patterns","frontier","packs","studio"} <= {t["key"] for t in post("state")["tabs"]}
+        goals=post("state")["goals"]
+        assert [g["id"] for g in goals]==["G"+str(i) for i in range(8)]
+        assert all(g["question"] and g["acceptance"] and g["next"] for g in goals)
+        for asset,jobs in (("discovery-goal.json",7),("cascade-goal.json",4)):
+            with urllib.request.urlopen(host+"/"+asset,timeout=5) as response:
+                assert post("pack_preview",text=response.read().decode("utf-8"))["jobs"]==jobs
         with urllib.request.urlopen(host+"/studio.js",timeout=5) as response:
             assert b"function studioLab" in response.read()
         for asset in ("guide.js", "navigation.css"):

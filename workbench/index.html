@@ -203,6 +203,9 @@ function desk(s,tab){
  if(!d.online)bar.append(el('small','Start the local worker with python -m workbench.launch, or use --worker-only alongside a running server.'));
  const actions=el('div');bar.append(actions);const titles={pause:'Pause after case',resume:'Resume',retry:'Retry blocked work',enable_refill:'Enable continuous refill',disable_refill:'Stop refilling'};
  for(const action of tab.actions)if(titles[action])command(actions,titles[action],action);
+ const agenda = panel('Recommended research now');
+ agenda.append(el('p','Start with G0 local verification. Then prioritize G1 function discovery and G2 relay replication; review their evidence before scaling. The agenda is a reviewed recommendation, not a live readiness certificate.'));
+ const goalButton = el('button','Open research goals and decision gates'); goalButton.type='button'; goalButton.onclick=()=>openTab('frontier'); agenda.append(goalButton);
  const shortcuts = panel('Start a workflow');
  shortcuts.className = 'workflow-panel';
  const choices = [
@@ -312,7 +315,21 @@ function patternLab(s){
  }
  const saved=panel('Saved abstract patterns');for(const v of s.native.patterns){const b=el('button','Load '+v.id.slice(0,12));b.onclick=()=>{patternDraft=JSON.stringify(v.pattern,null,2);patternPreview=null;render()};saved.append(b);raw(saved,v.id,v.pattern)}
 }
-function frontier(){for(const t of model.frontier){const p=panel(t.title);p.append(el('p',t.acceptance),el('small','Prerequisites: '+(t.requires.join(', ')||'none')+' · '+t.status));}}
+function frontier(){
+ const intro=panel('Research agenda · reviewed 29 November 2026');
+ intro.append(el('p','Discover physical functions, predict unseen compositions, and revise contracts using measured counterexamples. Run G0 first. Priorities are advisory; this page does not certify local results or automatically start jobs.'));
+ for(const g of model.goals||[]){
+  const p=panel(g.id+' · '+g.title);
+  p.append(el('strong',g.priority),el('p',g.question));
+  for(const [label,value] of [['Existing evidence',g.evidence],['Experiment',g.experiment],['Decision gate',g.acceptance],['Next decision',g.next]]){
+   const d=el('div');d.append(el('strong',label),el('p',value));p.append(d);
+  }
+  if(g.preset){const b=el('button','Load focused pack for preview');b.type='button';b.onclick=async()=>{b.disabled=true;try{const response=await fetch('/'+g.preset);if(!response.ok)throw Error('Could not load pack');const content=await response.text();if(!b.isConnected)return;packDraft=content;packCheck=null;openTab('packs');note.textContent='Pack loaded; validate and explicitly import only after prerequisites are reviewed.'}catch(e){note.textContent=e.message}finally{b.disabled=false}};p.append(b);}
+  else if(g.tab!=='frontier'){const b=el('button','Open '+g.tab);b.type='button';b.onclick=()=>openTab(g.tab);p.append(b);}
+ }
+ const summary=panel('Long-term dependency map');summary.append(el('p','Unresolved means not established as a general physical claim; scoped successes are recorded above.'));
+ for(const t of model.frontier){const p=panel(t.title);p.append(el('p',t.acceptance),el('small','Prerequisites: '+(t.requires.join(', ')||'none')+' · '+t.status));}
+}
 
 async function refresh(){try{model=await api('state');render()}catch(err){note.textContent=err.message;throw err}}
 setInterval(()=>{if(active==='desk'&&!guideIsOpen()&&!document.hidden&&!body.querySelector('details[open]')&&![...body.querySelectorAll('input')].some(n=>n.value)&&!body.contains(document.activeElement))refresh().catch(()=>{})},5000);

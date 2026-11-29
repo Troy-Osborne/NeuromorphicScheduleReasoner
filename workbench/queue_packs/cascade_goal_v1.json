@@ -1,0 +1,14 @@
+{
+  "schema": "nsr.queue_pack/1",
+  "name": "cascade-goal-v1",
+  "purpose": "G2: frozen fixed8 relay replication; no tuning, not a fresh holdout without provenance.",
+  "max_jobs": 4,
+  "max_timeout_seconds": 28800,
+  "stages": [
+    {
+      "id": "cascade",
+      "plan": "cascade_holdout_fixed8_v3.json",
+      "git_blob": "7e542fd2c3da5c4a87f224ab910bcd8ec94054df"
+    }
+  ]
+}
