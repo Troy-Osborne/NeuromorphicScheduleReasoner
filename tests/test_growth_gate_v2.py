@@ -46,6 +46,22 @@ def test_exact_trace_and_multi_child_count():
     assert bool(s._last_fork_gate['state']['onset_confirmed'][0])
 
 
+
+def test_lineage_changes_when_a_fork_reuses_a_pruned_slot():
+    s = forced(trace=True)
+    s.step_metabolism_and_rewrites(0., 0.)
+    first = s.fork_events_this_tick[0]["child_lineage_id"]
+    # Let the engine prune the first child, then force the same parent to fork.
+    s.energy[1], s.alpha[1], s.refract_ticks[1] = 0., .075, 0
+    s.step_metabolism_and_rewrites(0., 0.)
+    assert s.fork_lifecycle_this_tick["killed"] == [{"slot": 1, "lineage_id": first}]
+    s.energy[0], s.refract_ticks[0] = 10., 0
+    s.step_metabolism_and_rewrites(0., 0.)
+    reused = s.fork_events_this_tick[0]
+    assert reused["target"] == 1 and reused["child_lineage_id"] != first
+    assert reused["parent_lineage_id"] == "0@0"
+
+
 def test_instrumentation_rng_and_state_parity():
     a = forced(); ar = a.step_metabolism_and_rewrites(0., 0.); rng = torch.random.get_rng_state().clone()
     b = forced(trace=True); br = b.step_metabolism_and_rewrites(0., 0.)

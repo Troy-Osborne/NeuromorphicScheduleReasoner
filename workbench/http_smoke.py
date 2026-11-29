@@ -38,7 +38,13 @@ with tempfile.TemporaryDirectory() as tmp:
         assert {"native","builder","patterns","frontier","packs","studio"} <= {t["key"] for t in post("state")["tabs"]}
         with urllib.request.urlopen(host+"/studio.js",timeout=5) as response:
             assert b"function studioLab" in response.read()
-        quick=(ROOT/"workbench"/"queue_packs"/"quick_check_v1.json").read_text(encoding="utf-8")
+        for asset in ("guide.js", "navigation.css"):
+            with urllib.request.urlopen(host+"/"+asset,timeout=5) as response:
+                assert response.read()
+        with urllib.request.urlopen(host+"/quick-check.json",timeout=5) as response:
+            quick = response.read().decode("utf-8")
+        assert len(post("component_list")["components"]) == 15
+        assert post("component_check", name="full_adder_carry")["prediction_matches"]
         assert post("pack_preview",text=quick)["jobs"]==4
         pack=post("pack_import",text=quick)
         assert not pack["already_imported"] and post("pack_import",text=quick)["already_imported"]

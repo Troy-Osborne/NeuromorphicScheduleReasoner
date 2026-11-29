@@ -1,12 +1,29 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NSR · Experiment workbench</title>
 <style>
 :root{color-scheme:dark;--bg:#121918;--panel:#1a2422;--line:#34423d;--ink:#eaf1e8;--mint:#a3e7c4;--muted:#b4c4ba}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans",system-ui,sans-serif}header,main{max-width:1120px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}header b{letter-spacing:.04em}nav{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:2rem}button,input,select,textarea{font:inherit;padding:.45rem .8rem;border-radius:5px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}button{cursor:pointer}button:hover,button:focus-visible{border-color:var(--mint)}nav [aria-current=page],button.primary{background:var(--mint);color:#11261e}h1{font-size:clamp(2rem,5vw,3rem);margin:.4em 0}h2{font-size:1.12rem;margin:0 0 .65em}section{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:1.15rem;margin:.8rem 0}p{color:var(--muted)}form{display:flex;gap:.8rem;align-items:end;flex-wrap:wrap}label{display:grid;gap:.25rem}pre{overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 monospace}#note{color:var(--mint);min-height:1.6em}small{color:var(--muted)}details{margin:.55rem 0}summary{cursor:pointer}table{border-collapse:collapse;width:100%}td,th{padding:.45em;text-align:left;border-bottom:1px solid var(--line)}
 progress{display:block;width:100%;height:.55rem;accent-color:var(--mint);margin:1rem 0}section button{margin:.4rem .5rem .1rem 0}.worker{border-left:4px solid var(--mint)}.worker strong{font-size:1.45rem}.worker small{display:block}fieldset{width:100%;max-height:11em;overflow:auto;border:1px solid var(--line);display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}fieldset label{display:block}fieldset input{margin-right:.6rem}button:focus-visible{outline:2px solid var(--mint)}nav{row-gap:.6rem}textarea{width:100%;min-height:20rem;font:13px/1.5 monospace;resize:vertical}.wide{width:100%}.queue-row{border-top:1px solid var(--line);padding:.7rem 0}.queue-row code{overflow-wrap:anywhere}
 
 .wb-drop{border:2px dashed var(--line);padding:1.4rem;text-align:center;border-radius:8px;cursor:pointer;margin:.75rem 0;color:var(--mint)}.wb-drop.over{border-color:var(--mint);background:#293f35}.wb-studio-grid{display:grid;grid-template-columns:minmax(150px,1fr) minmax(0,3fr);gap:1rem;margin:1rem 0}.wb-palette,.wb-canvas{border:1px solid var(--line);border-radius:8px;padding:.8rem;min-width:0}.wb-palette button{display:block;width:100%;text-align:left}.wb-widget{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:.6rem;margin:.5rem 0;cursor:grab}.wb-widget strong{display:block;color:var(--mint)}.wb-widget-preview{max-height:13rem;overflow:auto;font-size:.85rem;cursor:default}.wb-widget-preview p{margin:.4rem 0}.wb-canvas table{font-size:.8rem;overflow-wrap:anywhere}.wb-palette button:disabled{opacity:.4;cursor:default}@media(max-width:680px){.wb-studio-grid{grid-template-columns:1fr}}
-</style><header><b>NSR / Experiment workbench</b><button id="refresh">Refresh</button></header><main><nav aria-label="Workbench sections" id="tabs"></nav><div role="status" id="note"></div><article id="body"></article></main>
+</style>
+<link rel="stylesheet" href="/navigation.css">
+</head>
+<body>
+<a class="skip-link" href="#body">Skip to workspace</a>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><b>NSR <span>Experiment workbench</span></b></div>
+  <div class="topbar-actions"><button id="refresh" type="button">Refresh</button><button id="guide-toggle" type="button" aria-controls="guide" aria-expanded="false">Guided mode</button></div>
+</header>
+<main class="workspace">
+  <nav aria-label="Workbench sections" id="tabs"></nav>
+  <div class="workspace-content">
+    <aside id="guide" aria-label="Guided mode" hidden></aside>
+    <div role="status" id="note"></div>
+    <article id="body" tabindex="-1"></article>
+  </div>
+</main>
 <script src="/studio.js"></script>
+<script src="/guide.js"></script>
 <script>
 const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
 const body=document.querySelector('#body'),note=document.querySelector('#note');
@@ -27,15 +44,91 @@ if(action==='structure'||action==='class'){const cls=action==='class';field(f,'n
 if(action==='probe')field(f,'name','Structure',s.unprobed);
 const go=el('button',({new_campaign:'Queue this plan',campaign:'Queue campaign',push:'Queue',step:'Run',test:'Test',structure:'Save',class:'Save',probe:'Measure'})[action]);go.className='primary';f.append(go);p.append(f);
 f.onsubmit=async e=>{e.preventDefault();go.disabled=true;try{const form=new FormData(f);const data=Object.fromEntries(form);if(action==='new_campaign')data.selectors=form.getAll('selectors');const v=await api(action,data);if(action==='test')testRun=v;await refresh();note.textContent=action==='test'?(v.ok?v.tests+' tests passed':'Tests failed; see output'):'Saved'}catch(err){note.textContent=err.message}finally{go.disabled=false}}}
-function render(){const s=model.state;const tabs=document.querySelector('#tabs');tabs.replaceChildren();for(const t of model.tabs){const b=el('button',t.title);if(t.key===active)b.setAttribute('aria-current','page');b.onclick=()=>{active=t.key;note.textContent='';render()};tabs.append(b)}
-body.replaceChildren();const tab=model.tabs.find(t=>t.key===active);if(!tab){active='desk';return render()}body.append(el('h1',tab.title));
+const navigation = [
+ ['Run', ['desk','experiments','packs','native','test']],
+ ['Review', ['repository','insights','frontier']],
+ ['Build', ['patterns','composites','studio','builder']],
+ ['Reference', ['interfaces','plugins']]
+];
+function openTab(key) {
+ active = key;
+ note.textContent = '';
+ render();
+ body.querySelector('h1')?.focus();
+}
+function renderNavigation() {
+ const tabs = document.querySelector('#tabs');
+ const focusedKey = tabs.contains(document.activeElement) && document.activeElement.dataset.tab;
+ const known = new Set(navigation.flatMap(([, keys]) => keys));
+ const custom = model.tabs.filter(tab => !known.has(tab.key)).map(tab => tab.key);
+ tabs.replaceChildren();
+ for (const [label, keys] of [...navigation, ['Your workspaces', custom]]) {
+  const group = el('div');
+  group.className = 'nav-group';
+  group.append(el('p', label));
+  for (const key of keys) {
+   const tab = model.tabs.find(item => item.key === key);
+   if (!tab) continue;
+   const button = el('button', tab.title);
+   button.dataset.tab = key;
+   if (key === active) button.setAttribute('aria-current', 'page');
+   button.onclick = () => openTab(key);
+   group.append(button);
+  }
+  if (group.childElementCount > 1) tabs.append(group);
+ }
+ if (focusedKey) [...tabs.querySelectorAll('button')].find(button => button.dataset.tab === focusedKey)?.focus();
+}
+function render(){const s=model.state;const tab=model.tabs.find(t=>t.key===active);if(!tab){active='desk';return render()}
+renderNavigation();
+body.replaceChildren();
+const title=el('h1',tab.title);title.tabIndex=-1;body.append(title);
 if(active==='experiments'){body.append(el('p',s.completed+' completed · '+s.pending+' queued'));const p=panel('Recent observations');if(!s.recent.length)p.append(el('p','Run a case to record the first observation.'));for(const r of s.recent)raw(p,'#'+r.id+' · '+r.selector+' · '+r.operation,r)}
-if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(active==='packs')packLab(s);else if(active==='studio')studioLab(s);else if(tab.layout)renderStudioTab(s,tab);else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)actionForm(a,s);
+if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(active==='packs')packLab(s);else if(active==='studio')studioLab(s);else if(tab.layout)renderStudioTab(s,tab);else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)if(Object.hasOwn(labels,a))actionForm(a,s);
 if(active==='test'&&testRun)panel('Last test run').append(el('pre',testRun.log));
-if(active==='composites'){const p=panel('Registered definitions');for(const [name,criteria] of Object.entries(s.classes))p.append(el('p',name+' requires '+criteria.join(' and ')));for(const n of s.structures)p.append(el('p',n+(s.unprobed.includes(n)?' · ready to probe':' · measured')));if(!s.structures.length&&!Object.keys(s.classes).length)p.append(el('p','Save a structure or define a class above.'))}
+if(active==='composites'){booleanLibrary();const p=panel('Registered definitions');for(const [name,criteria] of Object.entries(s.classes))p.append(el('p',name+' requires '+criteria.join(' and ')));for(const n of s.structures)p.append(el('p',n+(s.unprobed.includes(n)?' · ready to probe':' · measured')));if(!s.structures.length&&!Object.keys(s.classes).length)p.append(el('p','Save a structure or define a class above.'))}
 for(const x of tab.items)panel(x.name).append(el('p',x.detail));
 if(active==='insights'){body.append(el('p','Integer probes cover −4 through 4. Expand an observation to inspect its rows and counterexamples.'));if(!s.probes.length)panel('No measurements yet').append(el('p','Save and probe a concrete structure in Composite development.'));for(const r of s.probes){const p=panel(r.name+' · probe #'+r.id);p.append(el('p',r.stages.join(' → ')));p.append(el('p','Supported properties: '+Object.keys(r.properties).filter(k=>r.properties[k].holds).join(', ')));p.append(el('p','Matching classes: '+(r.matches.join(', ')||'none')));raw(p,'Observations and derivation',r)}}
+renderGuide();
 }
+function booleanLibrary() {
+ const card = panel('Boolean component library');
+ card.append(el('p','Check a primitive or nested composite across all 16 reference inputs. Physical behavior is unverified.'));
+ const form = el('form');
+ const output = el('div');
+ card.append(form, output);
+ api('component_list').then(result => {
+  if (!card.isConnected) return;
+  const choices = result.components.map(component => component.key);
+  field(form, 'name', 'Boolean component', choices, 'full_adder_carry');
+  const button = el('button', 'Check truth table');
+  button.className = 'primary';
+  form.append(button);
+  form.onsubmit = async event => {
+   event.preventDefault();
+   button.disabled = true;
+   try {
+    const component = await api('component_check', Object.fromEntries(new FormData(form)));
+    output.replaceChildren(el('p', component.request.id + ' · 16 matching rows'));
+    const columns = component.dependent_inputs.map(key => ({key, label:key.toUpperCase()}));
+    columns.push({key:'output',label:'Output'});
+    const rows = new Map();
+    for (const row of component.rows) {
+     const key = component.dependent_inputs.map(port => row.inputs[port]).join('');
+     rows.set(key, {...row.inputs, output:row.output});
+    }
+    studioTable(output, columns, [...rows.values()]);
+    raw(output, 'Instances and wiring', component.request.nodes);
+    raw(output, 'Physical measurement obligations', component.unmet_physical_obligations);
+    const download = el('button', 'Download component JSON');
+    download.onclick = () => saveJSON(component.request.id + '.json', component);
+    output.append(download);
+   } catch (err) { note.textContent = err.message; }
+   finally { button.disabled = false; }
+  };
+ }).catch(err => { if (card.isConnected) note.textContent = err.message; });
+}
+
 function repository(s){
  const c=s.catalog,p=panel('Repository evidence · '+c.artifacts.length+' indexed versions');
  p.append(el('p','Read-only inventory of NSR plans, manifests, results and native batches. Discovery is not validation. Previous file versions and review annotations are retained.'));
@@ -62,7 +155,24 @@ function desk(s,tab){
  if(!d.online)bar.append(el('small','Start the local worker with python -m workbench.launch, or use --worker-only alongside a running server.'));
  const actions=el('div');bar.append(actions);const titles={pause:'Pause after case',resume:'Resume',retry:'Retry blocked work',enable_refill:'Enable continuous refill',disable_refill:'Stop refilling'};
  for(const action of tab.actions)if(titles[action])command(actions,titles[action],action);
- if(!d.runs.length){const p=panel('Choose a research question');p.append(el('p','Queue the input-swap campaign or design a mix of your own.'));const b=el('button','Open experiments');b.className='primary';b.onclick=()=>{active='experiments';render()};p.append(b);return}
+ const shortcuts = panel('Start a workflow');
+ shortcuts.className = 'workflow-panel';
+ const choices = [
+  ['packs', 'Queue an experiment pack', 'Preview pinned plans, import a pack and follow its stages.'],
+  ['patterns', 'Check a network pattern', 'Compile a reduction and inspect the result of a symbolic cut.'],
+  ['repository', 'Find evidence', 'Browse manifests, results and recorded fingerprints.']
+ ];
+ const cards = el('div');
+ cards.className = 'workflow-cards';
+ for (const [key, title, description] of choices) {
+  const card = el('div');
+  const button = el('button', title);
+  button.onclick = () => openTab(key);
+  card.append(button, el('p', description));
+  cards.append(card);
+ }
+ shortcuts.append(cards);
+ if(!d.runs.length){const p=panel('Choose a research question');p.append(el('p','Queue the input-swap campaign or design a mix of your own.'));const b=el('button','Open experiments');b.className='primary';b.onclick=()=>openTab('experiments');p.append(b);return}
  const ordered=[...unread,...d.runs.filter(r=>!unread.includes(r)&&!r.reviewed),...d.runs.filter(r=>r.reviewed)];
  for(const r of ordered){const p=panel(r.question);
  p.append(el('small',r.reviewed?'Reviewed':r.done===r.budget?'Ready for review':'Campaign in progress'));
@@ -103,15 +213,61 @@ function designer(s){const n=s.native,p=panel('Live declarative view editor');p.
 function patternLab(s){
  const p=panel('Recursive construction grammar');p.append(el('p','Describe specialists, banks of independent ports, repeated chains, or heterogeneous sequences. Prolog checks matching abstract signal types and port widths and computes logical neuron and link counts without instantiating the graph. No physical capability is certified.'));
  const sample={kind:'repeat',mode:'chain',count:100,child:{kind:'repeat',mode:'bank',count:1000,child:{kind:'leaf',name:'relay_candidate',neurons:32,input:'spike',output:'spike'}}};
- const tree=el('button','Load heterogeneous reduction example');tree.onclick=()=>{patternDraft=JSON.stringify({kind:'reduction',levels:[{op:'or',fanin:2},{op:'and',fanin:2},{op:'majority',fanin:3}]},null,2);patternPreview=null;render()};p.append(tree);
- const e=el('textarea');e.value=patternDraft||JSON.stringify(sample,null,2);e.oninput=()=>{patternDraft=e.value};p.append(e);
- for(const [a,t] of [['pattern_preview','Check and estimate'],['pattern_save','Save immutable pattern'],['reduction_graph','Compile reduction wiring'],['reduction_probe','Run exact symbolic cut screen']]){const b=el('button',t);p.append(b);b.onclick=async()=>{try{patternDraft=e.value;patternPreview=await api(a,{pattern:JSON.parse(e.value)});await refresh()}catch(err){note.textContent=err.message}}}
- if(patternPreview){const m=patternPreview.summary||patternPreview;p.append(el('p',m.nodes.toLocaleString()+' neurons · '+m.instances.toLocaleString()+' leaf instances · '+m.links.toLocaleString()+' inter-module links · physical: '+m.physical));raw(p,'Pattern analysis',patternPreview);const download=el('button','Download analysis JSON');download.onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(patternPreview,null,2)],{type:'application/json'}));const a=el('a');a.href=u;a.download='nsr-pattern-analysis.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};p.append(download)}
+ p.dataset.guideArea='patterns';
+ const tree=el('button','Load heterogeneous reduction example');
+ tree.dataset.guideTarget='reduction-example';
+ tree.onclick=()=>{
+  patternDraft=JSON.stringify({kind:'reduction',levels:[{op:'or',fanin:2},{op:'and',fanin:2},{op:'majority',fanin:3}]},null,2);
+  patternPreview=null;
+  guideCompleted('reduction-example');
+  render();
+ };
+ p.append(tree);
+ const e=el('textarea');
+ e.setAttribute('aria-label','Network pattern JSON');
+ e.value=patternDraft||JSON.stringify(sample,null,2);
+ e.oninput=()=>{
+  patternDraft=e.value;
+  patternPreview=null;
+  p.querySelector('[data-guide-target="reduction-results"]')?.remove();
+  guideInvalidated('reduction_graph', 'reduction_probe');
+ };
+ p.append(e);
+ for(const [action,label] of [['pattern_preview','Check and estimate'],['pattern_save','Save immutable pattern'],['reduction_graph','Compile reduction wiring'],['reduction_probe','Run exact symbolic cut screen']]){
+  const b=el('button',label);
+  b.dataset.guideTarget=action;
+  p.append(b);
+  b.onclick=async()=>{
+   const text=e.value;
+   b.disabled=true;
+   try{
+    const result=await api(action,{pattern:JSON.parse(text)});
+    if(!e.isConnected || e.value!==text) return;
+    patternPreview=result;
+    guideCompleted(action);
+    await refresh();
+   }catch(err){note.textContent=err.message}
+   finally{b.disabled=false}
+  };
+ }
+ if(patternPreview){
+  const result=el('div');
+  result.dataset.guideTarget='reduction-results';
+  const m=patternPreview.summary||patternPreview;
+  result.append(el('p',m.nodes.toLocaleString()+' neurons · '+m.instances.toLocaleString()+' leaf instances · '+m.links.toLocaleString()+' inter-module links · physical: '+m.physical));
+  raw(result,'Pattern analysis',patternPreview);
+  const download=el('button','Download analysis JSON');
+  download.onclick=()=>saveJSON('nsr-pattern-analysis.json',patternPreview);
+  result.append(download);
+  p.append(result);
+ }
  const saved=panel('Saved abstract patterns');for(const v of s.native.patterns){const b=el('button','Load '+v.id.slice(0,12));b.onclick=()=>{patternDraft=JSON.stringify(v.pattern,null,2);patternPreview=null;render()};saved.append(b);raw(saved,v.id,v.pattern)}
 }
 function frontier(){for(const t of model.frontier){const p=panel(t.title);p.append(el('p',t.acceptance),el('small','Prerequisites: '+(t.requires.join(', ')||'none')+' · '+t.status));}}
 
 async function refresh(){try{model=await api('state');render()}catch(err){note.textContent=err.message;throw err}}
-setInterval(()=>{if(active==='desk'&&!document.hidden&&!body.querySelector('details[open]')&&![...body.querySelectorAll('input')].some(n=>n.value)&&!body.contains(document.activeElement))refresh().catch(()=>{})},5000);
-document.querySelector('#refresh').onclick=()=>refresh().catch(()=>{});refresh().catch(()=>{});
-</script></html>
+setInterval(()=>{if(active==='desk'&&!guideIsOpen()&&!document.hidden&&!body.querySelector('details[open]')&&![...body.querySelectorAll('input')].some(n=>n.value)&&!body.contains(document.activeElement))refresh().catch(()=>{})},5000);
+document.querySelector('#refresh').onclick=()=>refresh().catch(()=>{});
+document.querySelector('#guide-toggle').onclick=toggleGuide;refresh().catch(()=>{});
+</script>
+</body></html>

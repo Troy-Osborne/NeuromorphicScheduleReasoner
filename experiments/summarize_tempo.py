@@ -13,6 +13,7 @@ import argparse
 import collections
 import json
 import math
+import itertools
 from pathlib import Path
 
 METHOD_ORDER = [
@@ -22,26 +23,78 @@ METHOD_ORDER = [
 ]
 
 
+
+def validate_rows(rows, manifest):
+    shared = ("record_type", "protocol", "window_ms", "reservoir", "trials", "source_hashes",
+              "source_sha256", "environment", "config", "config_sha256", "drive_amplitude")
+    configuration = {name: rows[0].get(name) for name in shared}
+    if type(configuration["window_ms"]) is not int or configuration["window_ms"] <= 0:
+        raise ValueError("invalid tempo window")
+    trials = configuration["trials"]
+    if type(trials) is not int or trials <= 0:
+        raise ValueError("invalid tempo trial count")
+    grid = set()
+    for row in rows:
+        if any(row.get(name) != value for name, value in configuration.items()):
+            raise ValueError("mixed tempo protocols, source, configurations or windows")
+        seed, snr, method = row["seed"], row["snr_db"], row["method"]
+        if (type(seed) is not int or type(snr) not in (int, float) or not math.isfinite(snr)
+                or type(method) is not str or not method):
+            raise ValueError("invalid tempo trial factors")
+        key = (seed, float(snr), method)
+        if key in grid:
+            raise ValueError(f"duplicate tempo condition {key}")
+        correct = row["correct"]
+        if (type(correct) is not int or not 0 <= correct <= trials
+                or type(row["accuracy"]) not in (int, float) or row["accuracy"] != correct / trials):
+            raise ValueError(f"inconsistent tempo accuracy for {key}")
+        grid.add(key)
+    if manifest:
+        planned = json.loads(manifest.read_text(encoding="utf-8"))
+        types = (("seeds", (int,)), ("snrs", (int, float)), ("methods", (str,)))
+        if not isinstance(planned, dict) or set(planned) != {name for name, _ in types}:
+            raise ValueError("tempo manifest requires seeds, snrs and methods")
+        axes = []
+        for name, allowed in types:
+            values = planned[name]
+            if (not isinstance(values, list) or not values or
+                    any(type(v) not in allowed for v in values) or len(values) != len(set(values))):
+                raise ValueError(f"invalid tempo manifest {name}")
+            axes.append(values)
+    else:
+        axes = [{row[i] for row in grid} for i in range(3)]
+    expected = set(itertools.product(*axes))
+    if grid != expected:
+        raise ValueError(f"tempo coverage mismatch: {len(expected - grid)} missing, {len(grid - expected)} unexpected")
+    return configuration, grid
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("path", type=Path)
+    p.add_argument("--output", type=Path)
+    p.add_argument("--manifest", type=Path, help="prospective JSON with seeds, snrs and methods")
     args = p.parse_args(argv)
     rows = [json.loads(line) for line in args.path.read_text(encoding="utf-8").splitlines() if line.strip()]
     if not rows:
         print("no records")
         return 1
 
-    by_key: dict[tuple[float, str], list[dict]] = collections.defaultdict(list)
-    for r in rows:
-        by_key[(float(r["snr_db"]), r["method"])].append(r)
-    snrs = sorted({float(r["snr_db"]) for r in rows}, reverse=True)
-    seeds = sorted({int(r["seed"]) for r in rows})
-    methods = [m for m in METHOD_ORDER if any(m == r["method"] for r in rows)]
-    window = rows[0].get("window_ms")
-    trials = rows[0].get("trials")
-
-    summary: dict = {
+    try:
+        configuration, grid = validate_rows(rows, args.manifest)
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        p.error(str(exc))
+    by_key = collections.defaultdict(list)
+    for row in rows:
+        by_key[(float(row["snr_db"]), row["method"])].append(row)
+    snrs = sorted({snr for _, snr, _ in grid}, reverse=True)
+    seeds = sorted({seed for seed, _, _ in grid})
+    observed = {method for _, _, method in grid}
+    methods = [m for m in METHOD_ORDER if m in observed] + sorted(observed.difference(METHOD_ORDER))
+    window, trials = configuration["window_ms"], configuration["trials"]
+    summary = {
+        "schema": "nsr.tempo_summary/2",
         "source": args.path.name, "window_ms": window, "test_trials_per_seed": trials,
+        "configuration": configuration, "coverage": "prospective" if args.manifest else "observed_grid",
         "seeds": seeds, "rows": [],
     }
     print(f"window={window} ms  test trials per seed={trials}  seeds={seeds}")
@@ -51,8 +104,8 @@ def main(argv: list[str] | None = None) -> int:
         cells = {}
         for m in methods:
             vals = [r["accuracy"] for r in by_key[(snr, m)]]
-            mean = sum(vals) / len(vals) if vals else math.nan
-            sd = (sum((v - mean) ** 2 for v in vals) / (len(vals) - 1)) ** 0.5 if len(vals) > 1 else math.nan
+            mean = sum(vals) / len(vals)
+            sd = (sum((v - mean) ** 2 for v in vals) / (len(vals) - 1)) ** 0.5 if len(vals) > 1 else None
             cells[m] = {"mean": mean, "sd_over_seeds": sd, "n_seeds": len(vals)}
         print(f"{snr:7.1f} " + " ".join(f"{cells[m]['mean']:17.3f}" for m in methods))
         summary["rows"].append({"snr_db": snr, "methods": cells})
@@ -63,8 +116,13 @@ def main(argv: list[str] | None = None) -> int:
     summary["node_readout_per_seed"] = node
     for snr in snrs:
         print(f"  node readout per seed at {snr:+.0f} dB: {node[snr]}")
-    out = args.path.with_suffix("").with_name(args.path.stem + ".summary.json")
-    out.write_text(json.dumps(summary, indent=2, sort_keys=True), encoding="utf-8")
+    out = args.output or args.path.with_suffix(".summary.json")
+    try:
+        with out.open("x", encoding="utf-8") as handle:
+            json.dump(summary, handle, indent=2, sort_keys=True, allow_nan=False)
+            handle.write("\n")
+    except OSError as exc:
+        p.error(str(exc))
     print(f"wrote {out}")
     return 0
 

@@ -1,6 +1,7 @@
  :- module(meta_inducer, [
      ingest_telemetry/1,
      extract_grounded_motifs/1,
+     repeated_motif_types/1,
      compute_mdl_gain/3,
      run_wake_sleep_cycle/3,
      update_provenance_weights/2,
@@ -8,6 +9,7 @@
  ]).
 
 :- use_module(library(lists)).
+:- use_module(library(pairs)).
 :- use_module(library(error)).
 :- use_module(library(clpfd)).
 :- use_module(morpho_kernel).
@@ -99,48 +101,38 @@ compute_mdl_gain(Path, Occurrences, GainBits) :-
     Encoded is N * S + Occurrences * R,
     GainBits is float(Raw - Encoded).
 
-%% Occurrence count proxy: the number of extracted motifs sharing this path (across targets).
-occurrences_of(Path, Motifs, Count) :-
-    findall(x, member(motif(_, Path, _), Motifs), Xs),
-    length(Xs, Count0),
-    Count is max(1, Count0).
+%% A structural signature preserves endpoint roles and the measured outgoing
+%% axonal delays. Exact node IDs remain in instances for later interventions.
+typed_path([Source, Target], [Role, delay(Delay), target]) :-
+    path_role(Source, Role),
+    path_delay(Source, Delay),
+    \+ auditor:sensory_anchor(Target).
+typed_path([Source, Next, Last|Tail], [Role, delay(Delay)|Signature]) :-
+    path_role(Source, Role),
+    path_delay(Source, Delay),
+    typed_path([Next, Last|Tail], Signature).
 
-%% The promotion decision needs a MEASURED live accuracy. Without one (any non-number, e.g. undecided) nothing is
-%% promoted. There is no default accuracy.
-run_wake_sleep_cycle(ShadowTwinMargin, MeasuredAccLive, PromotedMacros) :-
+path_role(Node, sensor) :- auditor:sensory_anchor(Node), !.
+path_role(_, internal).
+path_delay(Node, Ms) :- auditor:axonal_delay(Node, Ms), !.
+path_delay(_, unknown).
+
+repeated_motif_types(Groups) :-
     extract_grounded_motifs(Motifs),
-    length(Motifs, NMotifs),
-    format("[INDUCER] Mined ~w causally grounded candidate motifs.~n", [NMotifs]),
-    (   number(MeasuredAccLive)
-    ->  AccLive = MeasuredAccLive,
-        AccTwin is AccLive - ShadowTwinMargin,
-        findall(MacroID, (
-            member(motif(Target, Path, TrajStats), Motifs),
-            occurrences_of(Path, Motifs, Occ),
-            compute_mdl_gain(Path, Occ, DeltaMDL),
-            EconStats = econ(DeltaMDL, AccLive, AccTwin),
-            approve_macro_promotion(Target, TrajStats, EconStats),
-            mint_leased_macro(Target, Path, MacroID)
-        ), PromotedMacros)
-    ;   format("[INDUCER] UNDECIDED: no measured live accuracy supplied; no macros promoted.~n"),
-        PromotedMacros = []
-    ),
-    decay_and_prune_leases.
+    findall(Signature-Motif, (member(Motif, Motifs), Motif = motif(_, Path, _),
+                             typed_path(Path, Signature)), Pairs),
+    keysort(Pairs, Ordered), group_pairs_by_key(Ordered, Grouped),
+    findall(motif_type(Signature, Instances, Gain),
+            (member(Signature-Instances, Grouped), length(Instances, Count), Count > 1,
+             Instances = [motif(_, Path, _)|_], compute_mdl_gain(Path, Count, Gain)), Groups).
 
-mint_leased_macro(Target, Path, MacroID) :-
-    atomic_list_concat([emergent_motif_, Target], MacroID),
-    length(Path, NodeCount),
-    EnergyTick is NodeCount * 0.015,
-    (   \+ blackbox(MacroID, _, _, _)
-    ->  assertz(morpho_kernel:blackbox(
-            MacroID,
-            ports(in([phasor_stream]), out([locked_pulse])),
-            guarantees([latency_ms(10, 25), band_hz(35, 55), energy_tick(EnergyTick),
-                        node_count(NodeCount), verified_on(wake_sleep_replay_v1, tolerance(0.05))]),
-            lifecycle(lease(vitality(0.85), decay(0.05), min_prevalence(0.15))))),
-        format("[INDUCER] MINTED new leased blackbox contract: '~w' (~w nodes)~n", [MacroID, NodeCount])
-    ;   true
-    ).
+%% Legacy callers supply an accuracy and margin. These numbers cannot establish
+%% independently measured cut/live trials or link them to a concrete instance.
+run_wake_sleep_cycle(_LegacyMargin, _LegacyAccuracy, []) :-
+    repeated_motif_types(Groups),
+    length(Groups, N),
+    format("[INDUCER] Found ~w repeated structural motif type(s); measured instance intervention required.~n", [N]),
+    decay_and_prune_leases.
 
 %% Renewal evidence is contract-scoped. Emergent motifs use only their own
 %% target's trajectory. Built-ins require an explicit observed frequency report

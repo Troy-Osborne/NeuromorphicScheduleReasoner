@@ -117,12 +117,29 @@ def instrument_fork_gate(substrate: MorphogeneticSubstrate) -> None:
     substrate.fork_gate_rows = []
     substrate.fork_events_this_tick = []
     original_step = substrate.step_metabolism_and_rewrites
+    occupants = {i: f"{i}@{substrate.dev_tick_count}"
+                 for i in torch.where(substrate.caste == CASTE_CON)[0].tolist()}
 
     def diagnostic_step(local_error, reward_rebate, gamma_explore=0.2):
         result = original_step(local_error, reward_rebate, gamma_explore)
         trace = substrate._last_fork_gate
         state, metrics = trace["state"], trace["metrics"]
-        events = trace["events"]
+        tick = trace["developmental_tick"]
+        slots = torch.where(state["caste"] == CASTE_CON)[0].tolist()
+        decision_ids = {slot: occupants.setdefault(slot, f"{slot}@{tick - 1}") for slot in slots}
+        events = []
+        for event in trace["events"]:
+            source, target = event["source"], event["target"]
+            child = f"{target}@{tick}"
+            events.append({**event, "parent_lineage_id": decision_ids[source], "child_lineage_id": child})
+            occupants[target] = child
+        killed = [{"slot": slot, "lineage_id": occupants.pop(slot, None)} for slot in trace["killed"]]
+        substrate.fork_lifecycle_this_tick = {
+            "developmental_tick": tick,
+            "ranked_lineages": [decision_ids[slot] for slot in trace["ranked"]],
+            "forks": events,
+            "killed": killed,
+        }
         if len(events) != result[2] or int(state["gate_pass"].sum()) != result[1]:
             raise AssertionError("engine/trace count disagreement")
         by_source = {}
@@ -131,7 +148,7 @@ def instrument_fork_gate(substrate: MorphogeneticSubstrate) -> None:
                 raise AssertionError("fork source absent from candidate mask")
             by_source.setdefault(event["source"], []).append(event)
         rows = []
-        for idx in torch.where(state["caste"] == CASTE_CON)[0].tolist():
+        for idx in slots:
             row = {key: bool(state[key][idx]) for key in CONJUNCT_FIELDS}
             first = first_failure_name(row)
             if (first is None) != row["fork_candidate"]:
@@ -149,7 +166,7 @@ def instrument_fork_gate(substrate: MorphogeneticSubstrate) -> None:
                 outcome = "PER_TICK_FORK_CAP_REACHED"
             else:
                 outcome = "CANDIDATE_NOT_SELECTED_OR_BUDGET_INTERACTION"
-            rows.append(dict(row, developmental_tick=trace["developmental_tick"], node=idx,
+            rows.append(dict(row, developmental_tick=tick, node=idx, lineage_id=decision_ids[idx],
                 carrier_hz=float(state["omega"][idx])*1000/(2*math.pi),
                 refractory_ticks=int(state["refractory_ticks"][idx]), onset_mode=substrate.onset_mode,
                 onset_confirmed=bool(state["onset_confirmed"][idx]), onset_z=_scalar(metrics["onset_z"],idx),
@@ -162,7 +179,7 @@ def instrument_fork_gate(substrate: MorphogeneticSubstrate) -> None:
                 first_failed_gate=first, outcome=outcome, fork_events=children,
                 offspring_count=len(children), free_slots_at_tick_start=trace["free_slots"],
                 max_forks_per_tick=trace["max_forks"], forks_created_this_tick=result[2],
-                schema_version=2))
+                schema_version=3))
         if sum(r["offspring_count"] for r in rows) != result[2]:
             raise AssertionError("row/engine offspring count disagreement")
         substrate.fork_gate_rows = rows
@@ -202,6 +219,7 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
     instrument_fork_gate(substrate)
 
     all_rows: list[dict] = []
+    lifecycle = []
     total_forks = 0
     total_gate_pass = 0
     phase = 0.0
@@ -218,6 +236,7 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
                 local_error, reward_rebate=reward_rebate)
         substrate._err_accum.zero_()
         substrate._err_count = 0
+        lifecycle.append(substrate.fork_lifecycle_this_tick)
         total_forks += int(tick_forks)
         total_gate_pass += int(gate_pass)
         for row in substrate.fork_gate_rows:
@@ -245,9 +264,10 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
         "total_forks_created": total_forks,
         "parent_events": count_forks(all_rows)["parent_events"],
         "phase_policy": phase_policy, "snr_threshold": snr_threshold,
-        "schema_version": 2,
+        "schema_version": 3,
         "total_gate_pass_node_ticks": total_gate_pass,
         "node_tick_rows": len(all_rows),
+        "lifecycle": lifecycle,
         "first_failed_gate_counts": dict(Counter(
             row["first_failed_gate"] or "ALL_GATES_PASSED" for row in all_rows)),
         "outcome_counts": dict(Counter(row["outcome"] for row in all_rows)),
@@ -263,7 +283,7 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("experiments/results/fork_gate_diagnostic_v2.jsonl"))
+    parser.add_argument("--output", type=Path, default=Path("experiments/results/fork_gate_diagnostic_v3.jsonl"))
     parser.add_argument("--summary", type=Path, default=None)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0], help="Use e.g. 0 1 2 for a screening batch")
     parser.add_argument("--conditions", nargs="+", choices=tuple(CONDITIONS), default=[k for k in CONDITIONS if k != "broadcast_projection_input_fan"])
@@ -304,7 +324,7 @@ def main(argv: list[str] | None = None) -> int:
                       f"first_fail={summary['first_failed_gate_counts']}")
 
     result = {
-        "schema_version": 2,
+        "schema_version": 3,
         "record_type": "fork_gate_diagnostic_summary",
         "runs_requested": total,
         "runs_completed": len(summaries),

@@ -1,16 +1,16 @@
-"""Ceiling analysis for maze observation policies (dev layouts only; upper bounds, not claims).
+"""Dev-only lookup-policy diagnostics for maze observations.
 
 Question: how much can any policy that sees only the observation contract clear?
 
   memoryless_table   For every observation key (the 11-channel tuple) take the majority BFS action over all
                      (position, goal) pairs in the dev layouts that produce that key. This is the best deterministic
-                     memoryless policy for the uniform state distribution. In-sample by construction: it is a ceiling.
+                     memoryless policy for the uniform state distribution. Its label accuracy is an in-sample diagnostic.
   history_table_k    Same, but the key is the last k observations (own history, padded at the start). Tests whether
                      bounded memory of the agent's own observations lifts the ceiling. Labels come from BFS rollouts
-                     of the oracle, so this is a ceiling for oracle-trajectory-consistent history policies.
+                     of the oracle, so this evaluates lookup predictions conditioned on oracle trajectories.
 
 Evaluation uses the dev episodes (the same seeds as maze_calibration.py, 50 seeds per layout), so the numbers are
-directly comparable with the calibration table. Both are in-sample ceilings and must not be reported as held-out results.
+directly comparable with the calibration table. Both characterize the chosen lookup policy on development layouts.
 
 Run from the repository root:
     python experiments/maze_ceiling.py --output experiments/results/maze_ceiling_dev.jsonl
@@ -131,7 +131,7 @@ def main(argv: list[str] | None = None) -> int:
                 total += res["episodes"]
                 unseen += res["unseen_keys_terminations"]
             row = {
-                "record_type": "maze_ceiling", "split": "dev", "protocol": "leave_one_layout_out",
+                "record_type": "maze_lookup_policy", "split": "dev", "protocol": "leave_one_layout_out",
                 "scent_radius": radius, "history_k": k, "table_sizes": key_counts,
                 "success": wins / total, "episodes": total, "unseen_keys_terminations": unseen,
                 "max_decisions": M.MAX_DECISIONS,
@@ -140,7 +140,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"radius={radius} history_k={k} success={row['success']:.3f} episodes={total} "
                   f"unseen_terminations={unseen} table_sizes={key_counts}", flush=True)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    with args.output.open("w", encoding="utf-8") as out:
+    with args.output.open("x", encoding="utf-8") as out:
         for r in rows:
             out.write(json.dumps(r, sort_keys=True) + "\n")
     print(f"wrote {args.output}")

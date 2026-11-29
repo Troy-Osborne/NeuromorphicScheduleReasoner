@@ -18,15 +18,16 @@ PROPERTIES = ("even", "odd", "nonnegative", "zero_preserving")
 DOMAIN = tuple(range(-4, 5))
 
 
-def open_db():
+def open_db(path=None):
+    path = Path(path).resolve() if path is not None else DB
     # Startup precedes HTTP listening. A second server reuses the same stream.
-    DB.parent.mkdir(parents=True, exist_ok=True)
-    if not DB.exists():
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
         try:
-            Q.initialize(DB, ["real", "complex", "quaternion.multiply", "graph"], True, 17)
+            Q.initialize(path, ["real", "complex", "quaternion.multiply", "graph"], True, 17)
         except FileExistsError:
             pass
-    db = Q.connect(DB)
+    db = Q.connect(path)
     db.executescript("""
         CREATE TABLE IF NOT EXISTS structures(name TEXT PRIMARY KEY, ops TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS classes(name TEXT PRIMARY KEY, criteria TEXT NOT NULL);
@@ -104,6 +105,12 @@ def apply(db, action, data):
     if action == "pack_report": return queue_pack.consistent_report(db,data["pack_id"])
     if action == "layout_save": return studio_layout.save(db,{k:v for k,v in data.items() if k!="action"})
     if action == "layout_history": return {"revisions":studio_layout.history(db,data["name"])}
+    if action in ("component_list", "component_check"):
+        from modal import boolean_composites
+        if action == "component_list":
+            registry, _ = boolean_composites.check_library()
+            return {"components": list(registry.values())}
+        return boolean_composites.inspect_component(data["name"])
     if action == "native_load": return {"plan": native.load(ROOT, data["name"])}
     if action == "native_make": return native.save(db, ROOT, data["plan"])
     if action == "native_preview": return {"jobs":native.validate(ROOT, data["plan"])}

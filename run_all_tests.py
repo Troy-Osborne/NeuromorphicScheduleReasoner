@@ -35,6 +35,7 @@ def main(argv: list[str]) -> int:
         ("axonal delay tests", "test_axonal_delay.py"),
         ("conditional microcircuit tests", "tests/test_conditional_microcircuits.py"),
         ("maze pairing tests", "tests/test_maze_pairing.py"),
+        ("rapid issue evidence tests", "tests/test_rapid_issue_repairs.py"),
         ("maze interface tests", "tests/test_maze_interface.py"),
         ("evidence validation tests", "tests/test_evidence_validation.py"),
         ("test apparatus tests", "tests/test_apparatus.py"),

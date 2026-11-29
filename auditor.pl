@@ -38,7 +38,7 @@ passes_4d_epistemic_gate(traj(Beta1, R2, Accel, SNR, SensoryPLV, Prev, ConfTrend
 %% conjunct; independent SNR, sensory grounding, prevalence, and confidence
 %% requirements remain mandatory.
 passes_4d_epistemic_gate(Target,
-        traj(Beta1, R2, Accel, SNR, SensoryPLV, Prev, ConfTrend)) :-
+        traj(_, _, _, SNR, SensoryPLV, Prev, ConfTrend)) :-
     onset_mode(Mode),
     memberchk(Mode, [zgate, cusum]), !,
     onset_report(Target, confirmed, _),
@@ -57,9 +57,10 @@ passes_economic_gate(econ(DeltaMDL, AccLive, AccTwin)) :-
 approve_macro_promotion(MotifID, TrajStats, EconStats) :-
     passes_4d_epistemic_gate(MotifID, TrajStats),
     passes_economic_gate(EconStats),
-    format("[AUDITOR] PROMOTED Motif '~w': Passed 4D Epistemic Gate /\\ MDL+Twin Gate.~n", [MotifID]).
+    format("[AUDITOR] Motif '~w': Passed 4D Epistemic Gate /\\ MDL+Twin Gate.~n", [MotifID]).
 
-%% Verifies that a causal chain terminates at an immutable sensory anchor.
+%% The telemetry edges record structural connectivity. Validate the path
+%% separately from any claim that cutting an edge changes an outcome.
 is_grounded_in_sensor(Node, Visited, [Node, Anchor]) :-
     causal_edge(Anchor, Node),
     sensory_anchor(Anchor),

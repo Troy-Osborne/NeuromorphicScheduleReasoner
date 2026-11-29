@@ -110,6 +110,22 @@ test(measured_accuracy_alone_does_not_promote_single_occurrence) :-
     fixture(F), once(ingest_telemetry(F)),
     once(run_wake_sleep_cycle(0.35, 0.99, P)), P == [].
 
+test(repeated_typed_paths_keep_distinct_instances_and_refuse_unpaired_accuracy) :-
+    setup_call_cleanup(
+        tmp_file_stream(text, Path, Stream),
+        (format(Stream,
+            'sensory_anchor(31).~nsensory_anchor(41).~ncausal_edge(31,32).~ncausal_edge(32,33).~ncausal_edge(33,34).~ncausal_edge(41,42).~ncausal_edge(42,43).~ncausal_edge(43,44).~ntraj_report(34,traj(1,1,1,9,1,1,1)).~ntraj_report(44,traj(1,1,1,9,1,1,1)).~n', []),
+         close(Stream),
+         once(ingest_telemetry(Path)),
+         repeated_motif_types([motif_type(Type, Instances, Gain)]),
+         assertion(Type == [sensor,delay(unknown),internal,delay(unknown),internal,delay(unknown),target]),
+         assertion(Instances = [motif(34,[31,32,33,34],_),motif(44,[41,42,43,44],_)]),
+         assertion(Gain =:= 0),
+         run_wake_sleep_cycle(0.8, 1.0, Promoted),
+         assertion(Promoted == []),
+         assertion(\+ morpho_kernel:blackbox(emergent_motif_34, _, _, _))),
+        (close(Stream, [force(true)]), delete_file(Path))).
+
 test(transpiler_emits_v25_runtime_defaults) :-
     tmp_file(py, Tmp),
     setup_call_cleanup(
