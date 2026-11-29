@@ -1,0 +1,282 @@
+{
+  "archive": {
+    "name": "scoped_validation_raw_v1.tar.gz",
+    "sha256": "e51fe1fc94e088e17b5c1bcdeb549238966c2f0551e123773ea235dd4dff15ab"
+  },
+  "developmental_pilot": {
+    "anchor_calibration_sha256": "bc46a8dbf86b0223c736f61b108c8806b8b9a88522cfdd5fd56b6eac491faf47",
+    "anchor_threshold": 6.240781784057617,
+    "arms": [
+      {
+        "first_failed_gate_counts": {
+          "ONSET_OR_SHAPE": 1540,
+          "SNR": 35
+        },
+        "forks": 0,
+        "gate_passes": 0,
+        "score": "single_projection_ratio",
+        "seed": 7
+      },
+      {
+        "first_failed_gate_counts": {
+          "ONSET_OR_SHAPE": 1540,
+          "SNR": 35
+        },
+        "forks": 0,
+        "gate_passes": 0,
+        "score": "role_specific_margin",
+        "seed": 7
+      },
+      {
+        "first_failed_gate_counts": {
+          "ONSET_OR_SHAPE": 1540,
+          "SNR": 35
+        },
+        "forks": 0,
+        "gate_passes": 0,
+        "score": "single_projection_ratio",
+        "seed": 11
+      },
+      {
+        "first_failed_gate_counts": {
+          "ONSET_OR_SHAPE": 1540,
+          "SNR": 35
+        },
+        "forks": 0,
+        "gate_passes": 0,
+        "score": "role_specific_margin",
+        "seed": 11
+      }
+    ],
+    "fork_diagnostic_sha256": "f12ceeecb0da204662fe1333099df8220794f2c2c1a8b9b589fdce675794c0cd",
+    "scope": "anchor-only drive, phase-continuous shift, adaptive gain and fixed development schedule",
+    "synaptic_contrast_threshold": 0.010621856898069382
+  },
+  "motif_binding": {
+    "decision": "supported_in_declared_simulation",
+    "groups": [
+      {
+        "instances": [
+          {
+            "artifact_sha256": "5fb902c4daa9d07b0baba0127c581f889d75ba5da826c4dd5b0a88b635b05718",
+            "discovered_path": [
+              0,
+              3
+            ],
+            "seed": 103,
+            "state_sha256": "cb6ae27a49c5e2883aff54138f659e45f6024771cbc825afe6b27a356021976e",
+            "target_id": 3,
+            "target_slot": 3
+          },
+          {
+            "artifact_sha256": "5fb902c4daa9d07b0baba0127c581f889d75ba5da826c4dd5b0a88b635b05718",
+            "discovered_path": [
+              4,
+              7
+            ],
+            "seed": 131,
+            "state_sha256": "f483a6961a2af8e71bb33693c88b85b30944da32626cd5865cad05d856ab31cf",
+            "target_id": 7,
+            "target_slot": 3
+          },
+          {
+            "artifact_sha256": "d1f5a5bb6123abbd16063178033d977ce906f9511db1264d6bb87750be3e0b50",
+            "discovered_path": [
+              8,
+              11
+            ],
+            "seed": 107,
+            "state_sha256": "79e42d924aaf945622a13a0e24be89904c113d7a9fad129dfa5b7f5eff2f7adc",
+            "target_id": 11,
+            "target_slot": 3
+          },
+          {
+            "artifact_sha256": "d1f5a5bb6123abbd16063178033d977ce906f9511db1264d6bb87750be3e0b50",
+            "discovered_path": [
+              12,
+              15
+            ],
+            "seed": 149,
+            "state_sha256": "a021dc40218ae14ff393a1f22daa3e2f4f3dcb572480d219d4974ef19574eb57",
+            "target_id": 15,
+            "target_slot": 3
+          }
+        ],
+        "signature": "[sensor,delay(unknown),target]"
+      }
+    ],
+    "schema": "nsr.telemetry_motif_binding/1",
+    "scope": "telemetry generated from the measured graphs and paired NAND trials",
+    "scoped_review": {
+      "history": [
+        {
+          "artifact_sha256": "5fb902c4daa9d07b0baba0127c581f889d75ba5da826c4dd5b0a88b635b05718",
+          "different_under_output_cut": 12,
+          "dormant": false,
+          "live_mismatches": [],
+          "matched_pairs": 16,
+          "scope_sha256": "1bc1262a8e44eeb17e52fee09896ab7812bf6235ae37fa3de386334c3019c801",
+          "seeds": [
+            103,
+            131
+          ],
+          "status": "supported_in_declared_simulation",
+          "verified_instances": 2
+        },
+        {
+          "artifact_sha256": "d1f5a5bb6123abbd16063178033d977ce906f9511db1264d6bb87750be3e0b50",
+          "different_under_output_cut": 12,
+          "dormant": false,
+          "live_mismatches": [],
+          "matched_pairs": 16,
+          "scope_sha256": "1bc1262a8e44eeb17e52fee09896ab7812bf6235ae37fa3de386334c3019c801",
+          "seeds": [
+            107,
+            149
+          ],
+          "status": "supported_in_declared_simulation",
+          "verified_instances": 2
+        }
+      ],
+      "motif": "nand_resonator",
+      "schema": "nsr.scoped_motif_review/1",
+      "scope_sha256": "1bc1262a8e44eeb17e52fee09896ab7812bf6235ae37fa3de386334c3019c801",
+      "status": "supported_in_declared_simulation"
+    },
+    "source_sha256": {
+      "experiments/repeated_motif_trials_v1.py": "c7bfd4f412ac1138add9435e15f07b7a1204d86bee0f3ad6b9a371652dc3f3be",
+      "experiments/telemetry_motif_binding_v1.py": "f192be4f33943a5484694833613123bb584e6b8116d5564b3a02fb0fe2fd6f30",
+      "meta_inducer.pl": "70857e3590434c5a66cb5b0baab84109c3bce3d4c233ab933bb6a225da206d08"
+    }
+  },
+  "partition_regressions": [
+    "disconnected terminal state equality",
+    "one-sample spike link",
+    "substitution preserves output train and connected and unlinked terminal states"
+  ],
+  "schema": "nsr.scoped_validation_evidence/1",
+  "synaptic_calibration": [
+    {
+      "metrics": {
+        "local_contrast": {
+          "candidate_threshold": 0.010621856898069382,
+          "evaluation": {
+            "adjacent_high": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "adjacent_low": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "matched_rate_random": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "silent": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "target": {
+              "accepted": 40,
+              "trials": 40
+            }
+          },
+          "largest_development_negative": 0.006107315421104431,
+          "separated_in_development": true,
+          "smallest_development_positive": 0.015136398375034332
+        },
+        "target_projection": {
+          "candidate_threshold": 0.11186004057526588,
+          "evaluation": {
+            "adjacent_high": {
+              "accepted": 10,
+              "trials": 40
+            },
+            "adjacent_low": {
+              "accepted": 1,
+              "trials": 40
+            },
+            "matched_rate_random": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "silent": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "target": {
+              "accepted": 33,
+              "trials": 40
+            }
+          },
+          "largest_development_negative": 0.13172803819179535,
+          "separated_in_development": false,
+          "smallest_development_positive": 0.09199204295873642
+        }
+      },
+      "window_ms": 100
+    },
+    {
+      "metrics": {
+        "local_contrast": {
+          "candidate_threshold": 0.057801876711891964,
+          "evaluation": {
+            "adjacent_high": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "adjacent_low": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "matched_rate_random": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "silent": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "target": {
+              "accepted": 40,
+              "trials": 40
+            }
+          },
+          "largest_development_negative": 0.020283580757677555,
+          "separated_in_development": true,
+          "smallest_development_positive": 0.09532017266610637
+        },
+        "target_projection": {
+          "candidate_threshold": 0.062067355029284954,
+          "evaluation": {
+            "adjacent_high": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "adjacent_low": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "matched_rate_random": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "silent": {
+              "accepted": 0,
+              "trials": 40
+            },
+            "target": {
+              "accepted": 40,
+              "trials": 40
+            }
+          },
+          "largest_development_negative": 0.02829579822719097,
+          "separated_in_development": true,
+          "smallest_development_positive": 0.09583891183137894
+        }
+      },
+      "window_ms": 333
+    }
+  ]
+}

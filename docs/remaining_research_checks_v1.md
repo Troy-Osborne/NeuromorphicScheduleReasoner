@@ -66,3 +66,46 @@ behavioral interface and the wider dense engine still has colony-wide resources.
 ```sh
 python -m unittest research.test_partitioned_substrate -v
 ```
+
+## Downstream calibration and measured substitution
+
+[Results and hashes](../experiments/results/scoped_validation_evidence_v1.json) ·
+[Raw trials and bindings](../experiments/results/scoped_validation_raw_v1.tar.gz)
+
+A second calibration used controlled spike times at a presynaptic source
+and captured the current delivered by an excitatory synapse with adaptive
+gain. Silence and rate-matched randomized schedules controlled for the
+presence and number of spikes. At 100 ms, the original projection score
+accepted 33 of 40 target trials and 11 of 80 neighboring-carrier trials.
+The difference between the target score and the larger of its two neighboring
+scores accepted all 40 target trials and rejected all 160 other trials.
+The longer 333 ms window also separated the declared conditions with the
+original score. These are single-synapse results with controlled spike
+times. Larger graphs and mixed inputs need evidence of their own.
+
+The developmental pilot holds the anchor calibration, stimulus, phase,
+and rewrite schedule fixed. It compares one projection threshold with a
+role-specific margin using the synaptic contrast for downstream nodes.
+Both arms produced zero gate passes and zero forks at seeds 7 and 11.
+Onset or shape was the most common first failure in both arms.
+
+```sh
+python -m experiments.calibrated_projection_gate_v2 anchor.json
+python -m experiments.synaptic_projection_calibration_v1 synaptic.json --anchor-calibration anchor.json
+```
+
+Prolog also grouped the four measured NAND instances using a telemetry file
+generated from their actual measured graphs. Each selected path was checked
+against the corresponding graph and bound to its own artifact and starting
+state. Unrelated runtime telemetry and graphs outside this NAND protocol
+remain outside the binding's scope.
+
+```sh
+python -m experiments.telemetry_motif_binding_v1 motif-binding.json motif-a.json motif-b.json
+```
+
+A substitution test replaced a sender with one that has an extra private
+connection and different internal activity. The declared output generated
+the same pulse train, the connected receiver emitted the same spikes, and
+the receiver and an unlinked observer ended in identical states. This
+covers the tested one-way interface and drive schedule.

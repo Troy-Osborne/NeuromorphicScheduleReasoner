@@ -45,5 +45,35 @@ class PartitionTest(unittest.TestCase):
         self.assertEqual(float(scope.compartments["right"].I_history[1, -1]), 0.)
 
 
+    def test_substitution_preserves_declared_receiver_and_unlinked_observer(self):
+        sender, receiver = self.setup_models()
+        alternate, observer = self.setup_models()
+        # The replacement has an additional private recurrent edge, with no
+        # path from its destination back to the declared output.
+        alternate.W[2, 1] = .75
+        alternate.G[2, 1] = .5
+        alternate.y[1] = 1.2
+        link = SpikeLink("sender", 0, "receiver", 0, 1.25)
+        seeds = {"sender": 11, "receiver": 21, "observer": 31}
+        reference = PartitionedSubstrate({"sender": sender, "receiver": receiver, "observer": observer},
+                                         seeds, [link])
+        swapped = PartitionedSubstrate({"sender": alternate, "receiver": receiver, "observer": observer},
+                                       seeds, [link])
+        drives = {key: torch.zeros(sender.N) for key in seeds}
+        pulses = []
+        for sample in range(100):
+            drives["sender"][0] = 1.25 if sample % 10 == 0 else 0.
+            original_spikes = reference.step(drives)
+            replacement_spikes = swapped.step(drives)
+            pulses.append(bool(original_spikes["sender"][0]))
+            self.assertEqual(pulses[-1], bool(replacement_spikes["sender"][0]))
+            self.assertTrue(torch.equal(original_spikes["receiver"], replacement_spikes["receiver"]))
+        self.assertTrue(any(pulses), "the substitution must exercise the link")
+        self.assertNotEqual(state_hash(reference.compartments["sender"]),
+                            state_hash(swapped.compartments["sender"]))
+        for name in ("receiver", "observer"):
+            self.assertEqual(state_hash(reference.compartments[name]), state_hash(swapped.compartments[name]))
+
+
 if __name__ == "__main__":
     unittest.main()
