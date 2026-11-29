@@ -162,7 +162,28 @@ function repository(s){
  command(p,'Rescan existing directories','scan_repository');
  if(c.last_scan)p.append(el('small','Last scan: '+new Date(Number(c.last_scan)*1000).toLocaleString()));if(c.errors.length)raw(p,'Scan warnings',c.errors);
  for(const a of c.artifacts){const card=panel(a.path);card.append(el('p',a.kind+' · '+(a.current?'current':'historical / missing')+' · '+a.grade+' · '+a.validity));
- raw(card,'Fingerprint and metadata',a);const f=el('form');field(f,'grade','Evidence grade',c.grades,a.grade);field(f,'validity','Validity',c.validities,a.validity);field(f,'note','Review / issue / scope',null,a.note||'');const b=el('button','Save annotation');f.append(b);card.append(f);
+ raw(card,'Fingerprint and metadata',a);
+ if (a.previewable) {
+  const details = el('details');
+  const body = el('pre');
+  details.append(el('summary', 'View JSON evidence'), body);
+  card.append(details);
+  let state = 'idle';
+  details.ontoggle = async () => {
+   if (!details.open || state !== 'idle') return;
+   state = 'loading';
+   body.textContent = 'Loading the indexed version…';
+   try {
+    const evidence = await api('inspect_artifact', {artifact_id:a.id});
+    body.textContent = JSON.stringify(evidence.content, null, 2);
+    state = 'loaded';
+   } catch (err) {
+    state = 'idle';
+    body.textContent = err.message;
+   }
+  };
+ }
+ const f=el('form');field(f,'grade','Evidence grade',c.grades,a.grade);field(f,'validity','Validity',c.validities,a.validity);field(f,'note','Review / issue / scope',null,a.note||'');const b=el('button','Save annotation');f.append(b);card.append(f);
  f.onsubmit=async e=>{e.preventDefault();try{await api('annotate_artifact',{artifact_id:a.id,...Object.fromEntries(new FormData(f))});await refresh();note.textContent='Annotation recorded (not automatic verification)'}catch(err){note.textContent=err.message}};
  }
 }

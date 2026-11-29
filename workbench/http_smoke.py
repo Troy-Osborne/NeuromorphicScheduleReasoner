@@ -63,7 +63,11 @@ with tempfile.TemporaryDirectory() as tmp:
         assert saved["summary"]["physical"]=="unknown"
         assert post("state")["state"]["native"]["patterns"][0]["id"]==saved["pattern_id"]
         post("scan_repository")
-        assert "catalog" in post("state")["state"]
+        catalog = post("state")["state"]["catalog"]
+        evidence = next(a for a in catalog["artifacts"] if a["path"].endswith("rapid_issue_evidence_v1.json"))
+        assert evidence["previewable"]
+        preview = post("inspect_artifact", artifact_id=evidence["id"])
+        assert preview["sha256"] == evidence["sha256"] and preview["content"]["physical_boolean_candidates"]
         post("structure",name="squared",first="identity",second="square")
         assert "probe" in next(t for t in post("state")["tabs"] if t["key"]=="composites")["actions"]
         post("probe",name="squared")

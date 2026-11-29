@@ -66,6 +66,7 @@ available(patterns, _, reduction_graph).
 available(patterns, _, reduction_probe).
 available(repository, _, scan_repository).
 available(repository, _, annotate_artifact).
+available(repository, _, inspect_artifact).
 available(test, _, test).
 available(composites, _, component_list).
 available(composites, _, component_check).

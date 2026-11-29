@@ -8,6 +8,9 @@ from workbench.symbolic_queue import transaction
 
 GRADES = ('unassessed', 'raw', 'executed', 'reported', 'diagnostic', 'proposed')
 VALIDITIES = ('unknown', 'scoped', 'invalidated', 'superseded')
+EVIDENCE_DIRECTORIES = (('experiments/plans', 'plan'), ('experiments/manifests', 'manifest'),
+                        ('experiments/results', 'result'), ('batches', 'batch'))
+MAX_JSON_BYTES = 2 * 1024 * 1024
 
 
 def initialize(db):
@@ -29,8 +32,7 @@ def initialize(db):
 
 
 def candidates(root):
-    for folder, kind in [('experiments/plans','plan'), ('experiments/manifests','manifest'),
-                         ('experiments/results','result'), ('batches','batch')]:
+    for folder, kind in EVIDENCE_DIRECTORIES:
         base = root / folder
         if not base.is_dir() or base.is_symlink() or base.resolve() != base:
             continue
@@ -56,7 +58,7 @@ def inspect(path):
         for block in iter(lambda:f.read(1024*1024), b''):
             digest.update(block)
     meta = {}
-    if path.suffix == '.json' and before.st_size <= 2*1024*1024:
+    if path.suffix == '.json' and before.st_size <= MAX_JSON_BYTES:
         try:
             obj = json.loads(path.read_bytes())
             if isinstance(obj,dict):
@@ -73,6 +75,40 @@ def inspect(path):
     if (before.st_size,before.st_mtime_ns,before.st_ino) != (after.st_size,after.st_mtime_ns,after.st_ino):
         raise OSError('file changed during scan')
     return digest.hexdigest(), before.st_size, meta
+
+
+
+def inspect_version(db, root, artifact_id):
+    """Read exactly the indexed version of a small JSON artifact."""
+    if type(artifact_id) is not int:
+        raise ValueError('Artifact ID must be an integer from the evidence list')
+    row = db.execute('SELECT path,sha256,bytes,current FROM artifacts WHERE id=?',
+                     (artifact_id,)).fetchone()
+    if row is None:
+        raise ValueError('Unknown artifact version')
+    relative, digest, size, current = row
+    if not current:
+        raise ValueError('This version is historical or missing')
+    if Path(relative).suffix != '.json' or size > MAX_JSON_BYTES:
+        raise ValueError('Preview supports JSON artifacts up to 2 MiB')
+    root = Path(root).resolve()
+    path = root / relative
+    if (not any((root / folder) in path.parents for folder, _ in EVIDENCE_DIRECTORIES)
+            or path.resolve() != path or not path.is_file()):
+        raise ValueError('Artifact path changed. Rescan the evidence registry.')
+    try:
+        with path.open('rb') as stream:
+            data = stream.read(MAX_JSON_BYTES + 1)
+    except OSError as exc:
+        raise ValueError('Artifact is unavailable. Rescan the evidence registry.') from exc
+    if len(data) != size or hashlib.sha256(data).hexdigest() != digest:
+        raise ValueError('Artifact contents changed. Rescan the evidence registry.')
+    try:
+        content = json.loads(data)
+        json.dumps(content, allow_nan=False)
+    except (ValueError, UnicodeError, RecursionError) as exc:
+        raise ValueError('The indexed artifact does not contain valid JSON') from exc
+    return {'path': relative, 'sha256': digest, 'content': content}
 
 
 def scan(db, root):
@@ -124,7 +160,9 @@ def snapshot(db):
         history = [dict(grade=g,validity=v,note=n,created=t) for g,v,n,t in db.execute(
             'SELECT grade,validity,note,created FROM artifact_reviews WHERE artifact_id=? ORDER BY id',(ident,))]
         items.append(dict(id=ident,path=path,sha256=digest,kind=kind,bytes=size,metadata=json.loads(meta),
-                          current=bool(current),first_seen=first,last_seen=last,grade=grade or 'unassessed',
+                          current=bool(current),previewable=bool(current and Path(path).suffix == '.json'
+                                                                    and size <= MAX_JSON_BYTES),
+                          first_seen=first,last_seen=last,grade=grade or 'unassessed',
                           validity=validity or 'unknown',note=note or '',reviews=history))
     meta = dict(db.execute('SELECT key,value FROM catalog_meta'))
     return dict(artifacts=items,grades=GRADES,validities=VALIDITIES,last_scan=meta.get('last_scan'),
