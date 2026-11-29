@@ -15,6 +15,7 @@
 :- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
 :- http_handler(root(.), home, [method(get)]).
 :- http_handler(root(api), api, [method(post)]).
+:- http_handler(root('property_lab.js'), workbench_asset('property_lab.js'), [method(get)]).
 :- http_handler(root('studio.js'), workbench_asset('studio.js'), [method(get)]).
 :- http_handler(root('guide.js'), workbench_asset('guide.js'), [method(get)]).
 :- http_handler(root('navigation.css'), workbench_asset('navigation.css'), [method(get)]).
@@ -24,6 +25,8 @@
 
 % Trusted local extensions may contribute more navigation facts/rules.
 :- multifile tab/2, available/3.
+tab(scripting, 'User scripting').
+tab(graph_editor, 'Typed graph editor').
 tab(desk, 'Research desk').
 tab(experiments, 'Experiments').
 tab(repository, 'NSR evidence registry').
@@ -39,6 +42,11 @@ tab(patterns, 'Network pattern lab').
 tab(frontier, 'Research frontier').
 tab(insights, 'Insights').
 
+available(scripting, _, property_catalog).
+available(scripting, _, script_submit).
+available(scripting, _, property_run).
+available(scripting, _, property_followup).
+available(graph_editor, _, graph_save).
 available(desk, S, pause) :- S.desk.paused == false.
 available(desk, S, resume) :- S.desk.paused == true.
 available(desk, S, enable_refill) :- S.desk.refill == false.
