@@ -1,0 +1,128 @@
+{
+  "archive": {
+    "name": "remaining_research_evidence_v1.tar.gz",
+    "sha256": "f9d2301a98a8c7db1e45190aa1ae70e6b5a3fc6c5a4d59560bf8827b9edcec66"
+  },
+  "motif_review": {
+    "history": [
+      {
+        "artifact_sha256": "5fb902c4daa9d07b0baba0127c581f889d75ba5da826c4dd5b0a88b635b05718",
+        "different_under_output_cut": 12,
+        "dormant": false,
+        "live_mismatches": [],
+        "matched_pairs": 16,
+        "scope_sha256": "1bc1262a8e44eeb17e52fee09896ab7812bf6235ae37fa3de386334c3019c801",
+        "seeds": [
+          103,
+          131
+        ],
+        "status": "supported_in_declared_simulation",
+        "verified_instances": 2
+      },
+      {
+        "artifact_sha256": "d1f5a5bb6123abbd16063178033d977ce906f9511db1264d6bb87750be3e0b50",
+        "different_under_output_cut": 12,
+        "dormant": false,
+        "live_mismatches": [],
+        "matched_pairs": 16,
+        "scope_sha256": "1bc1262a8e44eeb17e52fee09896ab7812bf6235ae37fa3de386334c3019c801",
+        "seeds": [
+          107,
+          149
+        ],
+        "status": "supported_in_declared_simulation",
+        "verified_instances": 2
+      }
+    ],
+    "motif": "nand_resonator",
+    "schema": "nsr.scoped_motif_review/1",
+    "scope_sha256": "1bc1262a8e44eeb17e52fee09896ab7812bf6235ae37fa3de386334c3019c801",
+    "status": "supported_in_declared_simulation"
+  },
+  "partition_tests": [
+    "disconnected_replay_matches",
+    "explicit_spike_link_delivers_after_one_sample"
+  ],
+  "projection": {
+    "calibration": {
+      "largest_development_negative": 3.1931400299072266,
+      "smallest_development_positive": 9.288423538208008,
+      "threshold": 6.240781784057617
+    },
+    "evaluation_counts": {
+      "adjacent_high": {
+        "accepted": 0,
+        "correct": 60,
+        "trials": 60
+      },
+      "adjacent_low": {
+        "accepted": 0,
+        "correct": 60,
+        "trials": 60
+      },
+      "colored_noise": {
+        "accepted": 0,
+        "correct": 60,
+        "trials": 60
+      },
+      "off_band": {
+        "accepted": 0,
+        "correct": 60,
+        "trials": 60
+      },
+      "silence": {
+        "accepted": 0,
+        "correct": 60,
+        "trials": 60
+      },
+      "target_plus_noise_10db": {
+        "accepted": 60,
+        "correct": 60,
+        "trials": 60
+      },
+      "target_tone": {
+        "accepted": 60,
+        "correct": 60,
+        "trials": 60
+      },
+      "white_noise": {
+        "accepted": 0,
+        "correct": 60,
+        "trials": 60
+      }
+    },
+    "growth_pilot": {
+      "arms": [
+        {
+          "arm": "fitted_anchor_threshold",
+          "first_failed_gate_counts": {
+            "ONSET_OR_SHAPE": 1365,
+            "SNR": 210
+          },
+          "gate_passes": 0,
+          "offspring": 0,
+          "parent_events": 0,
+          "threshold": 6.240781784057617
+        },
+        {
+          "arm": "historical_numeric_threshold",
+          "first_failed_gate_counts": {
+            "ONSET_OR_SHAPE": 1365,
+            "SNR": 210
+          },
+          "gate_passes": 0,
+          "offspring": 0,
+          "parent_events": 0,
+          "threshold": 3.0
+        }
+      ],
+      "post_ticks": 40,
+      "pre_ticks": 35,
+      "scope": "single-seed projection-input diagnostic following development calibration",
+      "seed": 7
+    },
+    "passes_declared_context": true,
+    "scope": "explicitly driven sensory input current, 100 ms and declared stimuli"
+  },
+  "schema": "nsr.remaining_research_evidence/1"
+}

@@ -122,6 +122,8 @@ def apply(db, action, data):
     if action == "save_view": return native.save_view(db,data)
     if action == "scan_repository":
         return catalog.scan(db, ROOT)
+    if action == "inspect_artifact":
+        return catalog.inspect_version(db, ROOT, data["artifact_id"])
     if action == "annotate_artifact":
         return catalog.annotate(db, data["artifact_id"], data["grade"], data["validity"], data["note"])
     if action == "state":

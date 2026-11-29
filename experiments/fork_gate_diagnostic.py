@@ -49,6 +49,10 @@ CONDITIONS: dict[str, dict[str, Any]] = {
         "routing": "broadcast", "snr_mode": "projection_input",
         "strategy": "fan_3_6_9", "inherit": False,
     },
+    "anchors_projection_input_fan": {
+        "routing": "anchors", "snr_mode": "projection_input",
+        "strategy": "fan_3_6_9", "inherit": False,
+    },
     "broadcast_input_fan": {
         "routing": "broadcast", "snr_mode": "input",
         "strategy": "fan_3_6_9", "inherit": False,
@@ -197,7 +201,8 @@ def count_forks(rows):
 
 def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
                   reward_rebate: float, torch_threads: int, phase_policy: str = "continuous",
-                  snr_threshold: float = 3.0) -> tuple[dict, list[dict]]:
+                  snr_threshold: float = 3.0, *,
+                  substrate_factory=MorphogeneticSubstrate) -> tuple[dict, list[dict]]:
     if phase_policy not in ("continuous", "abrupt"):
         raise ValueError("unknown phase policy")
     condition = CONDITIONS[name]
@@ -213,7 +218,7 @@ def run_condition(name: str, seed: int, pre_ticks: int, post_ticks: int,
         max_forks_per_tick=4,
         onset_inherit_baseline=condition["inherit"],
     )
-    substrate = MorphogeneticSubstrate(config)
+    substrate = substrate_factory(config)
     with contextlib.redirect_stdout(None):
         substrate.instantiate_macro_clones(3, 8)
     instrument_fork_gate(substrate)
@@ -286,7 +291,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", type=Path, default=Path("experiments/results/fork_gate_diagnostic_v3.jsonl"))
     parser.add_argument("--summary", type=Path, default=None)
     parser.add_argument("--seeds", type=int, nargs="+", default=[0], help="Use e.g. 0 1 2 for a screening batch")
-    parser.add_argument("--conditions", nargs="+", choices=tuple(CONDITIONS), default=[k for k in CONDITIONS if k != "broadcast_projection_input_fan"])
+    parser.add_argument("--conditions", nargs="+", choices=tuple(CONDITIONS), default=[k for k in CONDITIONS if CONDITIONS[k]["snr_mode"] != "projection_input"])
     parser.add_argument("--pre-ticks", type=int, default=35)
     parser.add_argument("--post-ticks", type=int, default=110)
     parser.add_argument("--reward-rebate", type=float, default=0.5)

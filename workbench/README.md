@@ -46,6 +46,18 @@ AND, NOT, XOR, NAND, EQUAL, adders, a multiplexer, parity and equality checks.
 The physical screen records candidate behavior separately.
 [Experiment walkthrough and evidence](../docs/rapid_issue_sweep_v1.md)
 
+
+In **NSR evidence registry**, rescan the repository and expand **View JSON
+evidence** on a current artifact. Experiment summaries can be read alongside
+their fingerprints and review annotations. The preview checks the indexed
+SHA-256 before displaying JSON up to 2 MiB.
+
+```sh
+python -m workbench evidence scan
+python -m workbench evidence list
+python -m workbench evidence inspect ARTIFACT_ID
+```
+
 ## Native repository integration
 
 * Native batch lab loads actual `experiments/plans/*.json`, previews via

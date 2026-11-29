@@ -135,6 +135,8 @@ def parser_for_cli():
                 lambda db, a: apparatus.apply(db, a.task, {}))
 
     command("evidence", "list", "list indexed evidence", lambda db, _a: apparatus.catalog_state(db))
+    command("evidence", "inspect", "read an indexed JSON artifact by ID",
+            lambda db, a: apparatus.apply(db, "inspect_artifact", {"artifact_id": a.id}), (("id", int),))
     command("evidence", "scan", "index repository evidence",
             lambda db, _a: apparatus.apply(db, "scan_repository", {}))
     command("campaign", "list", "list symbolic campaigns",
