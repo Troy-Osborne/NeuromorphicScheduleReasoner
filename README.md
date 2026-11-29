@@ -40,6 +40,8 @@ python -m workbench issues run batches/rapid-issue-check-01
 
 Start with [the reviewed research agenda](docs/research_agenda_2026-11-29.md) and the workbench **Research frontier**. After local verification, run focused discovery and relay replication packs separately; execution success does not certify a scientific claim.
 
+The [long-term research roadmap](docs/research_roadmap_v1.md) sequences 29 proposed experiments through evidence-based release gates. Its [design catalogue](docs/research_roadmap_v1.json) is planning data, not a runnable queue.
+
 ## Choose a research path
 
 | Question | Where to start |
