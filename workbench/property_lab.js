@@ -47,6 +47,10 @@ function scriptEditor(area, catalog) {
   records.replaceChildren();
   const select = labSelect(records, 'Recorded run', runs.map(r => r.id));
   if (!runs.length) return;
+  labButton(records, 'Load recorded script', async () => {
+   const run = await api('property_run', {id:select.value});
+   parent = null; draft.value = JSON.stringify([run.script], null, 2); draft.focus();
+  });
   labButton(records, 'Inspect evidence', async () => {
    const run = await api('property_run', {id:select.value});
    detail.replaceChildren(); raw(detail, run.script.algebra+' · '+run.rows.length+' comparisons', run);

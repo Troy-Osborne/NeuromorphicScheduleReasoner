@@ -44,7 +44,9 @@ with tempfile.TemporaryDirectory() as tmp:
         assert result["comparisons"] == 12
         parent = result["run_ids"][1]
         followup = post("property_followup", id=parent)
-        assert post("script_submit", scripts=followup["scripts"])["comparisons"] == 2
+        child = post("script_submit", scripts=followup["scripts"], parent=parent)
+        assert child["comparisons"] == 2
+        assert post("property_run", id=child["run_ids"][0])["parent"] == parent
         assert post("property_run", id=parent)["rows"][0]["equal"] is False
         graph = post("graph_save", nodes=[dict(op="x",inputs=[])], operands=scripts[0]["operands"][0], algebra="quaternion")
         assert graph["type"] == "vector"
