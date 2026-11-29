@@ -1,4 +1,4 @@
-:- module(workbench, [serve/0, serve/1, available/3]).
+:- module(workbench, [serve/0, serve/1, available/3, studio_descriptor/2, layout_tab/2]).
 :- use_module(library(http/thread_httpd)).
 :- use_module(library(http/http_dispatch)).
 :- use_module(library(http/http_json)).
@@ -14,6 +14,7 @@
 :- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
 :- http_handler(root(.), home, [method(get)]).
 :- http_handler(root(api), api, [method(post)]).
+:- http_handler(root('studio.js'), studio_script, [method(get)]).
 
 % Trusted local extensions may contribute more navigation facts/rules.
 :- multifile tab/2, available/3.
@@ -22,6 +23,8 @@ tab(experiments, 'Experiments').
 tab(repository, 'NSR evidence registry').
 tab(native, 'Native batch lab').
 tab(builder, 'Workbench designer').
+tab(packs, 'Bulk experiment packs').
+tab(studio, 'Workspace studio').
 tab(test, 'Auto-test').
 tab(plugins, 'Plugins').
 tab(interfaces, 'Interfaces').
@@ -49,6 +52,11 @@ available(native, _, native_change).
 available(native, _, native_recover).
 available(native, _, native_list).
 available(builder, _, save_view).
+available(packs, _, pack_preview).
+available(packs, _, pack_import).
+available(packs, _, pack_report).
+available(studio, _, layout_save).
+available(studio, _, layout_history).
 available(patterns, _, pattern_preview).
 available(patterns, _, pattern_save).
 available(patterns, _, reduction_graph).
@@ -75,6 +83,10 @@ home(Request) :-
     root_directory(Root), directory_file_path(Root, 'workbench/index.html', File),
     http_reply_file(File, [unsafe(true)], Request).
 
+studio_script(Request) :-
+    root_directory(Root), directory_file_path(Root, 'workbench/studio.js', File),
+    http_reply_file(File, [unsafe(true)], Request).
+
 python(Exe) :- (getenv('NSR_PYTHON', Exe) -> true ; Exe = path(python)).
 bridge(Action, Data, Reply) :-
     python(Exe),
@@ -99,6 +111,36 @@ view_tab(S, _{key:Key,title:T,actions:Actions,items:[],custom:true}) :-
     string_concat("custom:",V.name,Key),
     findall(A,(member(X,V.actions),atom_string(A,X),once(available(_,S,A))),Actions).
 
+
+% Declarative workspace palette. The generic renderer never executes user code.
+% A layout revision records authorship as a label, not an authentication identity.
+studio_widget(worker, 'Worker status', _{kind:fields,path:[desk],columns:[
+    _{key:online,label:'Online'},_{key:paused,label:'Paused'},_{key:fault,label:'Fault'}]}).
+studio_widget(native_runs, 'Native queue', _{kind:table,path:[native,runs],limit:12,columns:[
+    _{key:status,label:'Status'},_{key:priority,label:'Priority'},_{key:attempt,label:'Attempt'},_{key:message,label:'Message'}]}).
+studio_widget(campaigns, 'Symbolic campaigns', _{kind:table,path:[desk,runs],limit:12,columns:[
+    _{key:question,label:'Question'},_{key:done,label:'Done'},_{key:budget,label:'Budget'},_{key:reviewed,label:'Reviewed'}]}).
+studio_widget(packs, 'Experiment packs', _{kind:table,path:[packs],limit:12,columns:[
+    _{key:name,label:'Pack'},_{key:jobs,label:'Jobs'},_{key:timeout_seconds,label:'Timeout seconds'}]}).
+studio_widget(evidence, 'Evidence catalogue', _{kind:table,path:[catalog,artifacts],limit:12,columns:[
+    _{key:path,label:'Artifact'},_{key:grade,label:'Grade'},_{key:validity,label:'Validity'}]}).
+studio_widget(controls, 'Research controls', _{kind:actions}).
+studio_control(desk,pause,'Pause new work').
+studio_control(desk,resume,'Resume').
+studio_control(desk,enable_refill,'Enable symbolic refill').
+studio_control(desk,disable_refill,'Stop symbolic refill').
+studio_control(repository,scan_repository,'Rescan evidence').
+studio_descriptor(S,D) :- studio_descriptor(S,_,D).
+studio_descriptor(S,Id,D) :-
+    studio_widget(Id,T,Spec),
+    ( Id == controls -> findall(_{action:A,label:L},
+        (studio_control(Tab,A,L),once(available(Tab,S,A))),Actions), D=Spec.put(_{id:Id,title:T,actions:Actions})
+    ; D=Spec.put(_{id:Id,title:T}) ).
+layout_tab(S, _{key:Key,title:T,actions:[],items:[],layout:true,widgets:Widgets}) :-
+    member(V,S.layouts), V.enabled == true, T=V.title,
+    string_concat("layout:",V.name,Key),
+    findall(D,(member(X,V.widgets),atom_string(Id,X),studio_descriptor(S,Id,D)),Widgets).
+
 api(Request) :-
     ( memberchk(x_nsr_workbench('1'), Request), local_host(Request)
     -> catch(dispatch_request(Request), E, failure_reply(E))
@@ -111,19 +153,35 @@ local_host(Request) :-
       memberchk(Base,['127.0.0.1',localhost]), atom_number(Port,N), between(1,65535,N) ).
 failure_reply(E) :- message_to_string(E, S), reply_json_dict(_{error:S}, [status(400)]).
 dispatch_request(Request) :-
+    ( memberchk(content_length(L),Request), L > 3145728 -> throw(error(resource_error(request_size),_)) ; true ),
     http_read_json_dict(Request, D), atom_string(A, D.action),
     bridge(state, _{}, S),
     ( A == state ->
         findall(_{key:K,title:T,actions:Actions,items:Items},
                 (tab(K,T), findall(X,available(K,S,X),Actions),
                  findall(_{name:N,detail:V},capability(K,N,V),Items)), BaseTabs),
-        findall(V,view_tab(S,V),CustomTabs), append(BaseTabs,CustomTabs,Tabs),
+        findall(V,view_tab(S,V),CustomTabs),
+        findall(V,layout_tab(S,V),Layouts), append([BaseTabs,CustomTabs,Layouts],Tabs),
+        findall(W,studio_descriptor(S,W),StudioWidgets),
         research_frontier(Tracks),
-        reply_json_dict(_{tabs:Tabs, state:S, frontier:Tracks})
-    ; A == pattern_preview -> design_summary(D.pattern, M), reply_json_dict(M)
-    ; A == reduction_graph -> reduction_graph(D.pattern,G), reply_json_dict(G)
-    ; A == reduction_probe -> reduction_probe(D.pattern,R), reply_json_dict(R)
-    ; A == pattern_save -> design_summary(D.pattern, M), bridge(A,D,R),
+        reply_json_dict(_{
+            tabs:Tabs,
+            state:S,
+            frontier:Tracks,
+            studio_widgets:StudioWidgets
+        })
+    ; A == pattern_preview ->
+        design_summary(D.pattern, M),
+        reply_json_dict(M)
+    ; A == reduction_graph ->
+        reduction_graph(D.pattern, G),
+        reply_json_dict(G)
+    ; A == reduction_probe ->
+        reduction_probe(D.pattern, R),
+        reply_json_dict(R)
+    ; A == pattern_save ->
+        design_summary(D.pattern, M),
+        bridge(A, D, R),
         (get_dict(error,R,_) -> reply_json_dict(R,[status(400)]) ; reply_json_dict(R.put(summary,M)))
     ; once(available(_, S, A)) ->
         bridge(A, D, R),

@@ -1,0 +1,14 @@
+{
+  "schema": "nsr.queue_pack/1",
+  "name": "quick-check-v1",
+  "purpose": "Four execution-only smoke jobs. Verify native queue, manifests, receipts and export before longer research runs.",
+  "max_jobs": 4,
+  "max_timeout_seconds": 1200,
+  "stages": [
+    {
+      "id": "smoke",
+      "plan": "smoke_v3.json",
+      "git_blob": "9b24ed9fc812f001a6c8c32b6260febfc573ab99"
+    }
+  ]
+}

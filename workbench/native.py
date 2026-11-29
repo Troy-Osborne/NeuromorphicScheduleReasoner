@@ -24,6 +24,8 @@ def initialize(db):
     CREATE TABLE IF NOT EXISTS wb_views(name TEXT NOT NULL, revision INTEGER NOT NULL,
       body TEXT NOT NULL, created REAL NOT NULL, PRIMARY KEY(name,revision));
     ''')
+    from workbench import queue_pack, studio_layout
+    queue_pack.initialize(db); studio_layout.initialize(db)
 
 
 def canonical(x):
@@ -90,7 +92,8 @@ def change(db,key,action,priority=0):
 def claim(db):
     with Q.transaction(db):
         if db.execute('SELECT paused FROM operator').fetchone()[0] or db.execute("SELECT 1 FROM wb_runs WHERE status='running'").fetchone(): return None
-        row=db.execute("SELECT id,plan_id,attempt FROM wb_runs WHERE status='queued' ORDER BY priority DESC,created,id LIMIT 1").fetchone()
+        from workbench.queue_pack import CLAIM_GUARD
+        row=db.execute("SELECT id,plan_id,attempt FROM wb_runs WHERE status='queued' "+CLAIM_GUARD+" ORDER BY priority DESC,created,id LIMIT 1").fetchone()
         if not row: return None
         key,plan,attempt=row
         db.execute("UPDATE wb_runs SET status='running',started=?,attempt=attempt+1 WHERE id=?",(time.time(),key)); event(db,key,'running')

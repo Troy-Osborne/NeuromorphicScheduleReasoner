@@ -35,7 +35,21 @@ with tempfile.TemporaryDirectory() as tmp:
                         headers={"Content-Type":"application/json","X-NSR-Workbench":"1"})
             with urllib.request.urlopen(req,timeout=30) as response:
                 return json.load(response)
-        assert {"native","builder","patterns","frontier"} <= {t["key"] for t in post("state")["tabs"]}
+        assert {"native","builder","patterns","frontier","packs","studio"} <= {t["key"] for t in post("state")["tabs"]}
+        with urllib.request.urlopen(host+"/studio.js",timeout=5) as response:
+            assert b"function studioLab" in response.read()
+        quick=(ROOT/"workbench"/"queue_packs"/"quick_check_v1.json").read_text(encoding="utf-8")
+        assert post("pack_preview",text=quick)["jobs"]==4
+        pack=post("pack_import",text=quick)
+        assert not pack["already_imported"] and post("pack_import",text=quick)["already_imported"]
+        assert post("pack_report",pack_id=pack["pack_id"])["stages"][0]["status"]=="queued"
+        layout=dict(name="smoke_lab",title="Smoke laboratory",widgets=["packs","worker"],enabled=True,author="human",expected_revision=0)
+        assert post("layout_save",**layout)["revision"]==1
+        tab=next(t for t in post("state")["tabs"] if t["key"]=="layout:smoke_lab")
+        assert [w["id"] for w in tab["widgets"]]==["packs","worker"]
+        layout.update(author="system",widgets=["worker","packs"],expected_revision=1)
+        assert post("layout_save",**layout)["revision"]==2
+        assert len(post("layout_history",name="smoke_lab")["revisions"])==2
         leaf=dict(kind="leaf",name="relay",neurons=32,input="spike",output="spike")
         pattern=dict(kind="repeat",mode="bank",count=1000000,child=leaf)
         assert post("pattern_preview",pattern=pattern)["nodes"]==32000000

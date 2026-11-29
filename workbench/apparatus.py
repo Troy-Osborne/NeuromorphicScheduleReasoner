@@ -80,7 +80,8 @@ def state(db):
     demo = json.loads((Path(__file__).parent/"plans"/"swap_order.json").read_text())
     digest = hashlib.sha256(json.dumps(demo, sort_keys=True, separators=(",",":")).encode()).hexdigest()
     from workbench import native
-    return dict(native=native.snapshot(db, ROOT), catalog=catalog_state(db), desk=operations.dashboard(db), campaign_available=digest not in published, selectors=W.SELECTORS, operations=list(OPS), properties=PROPERTIES, structures=structures,
+    from workbench import queue_pack, studio_layout
+    return dict(packs=queue_pack.snapshot(db), layouts=studio_layout.snapshot(db), native=native.snapshot(db, ROOT), catalog=catalog_state(db), desk=operations.dashboard(db), campaign_available=digest not in published, selectors=W.SELECTORS, operations=list(OPS), properties=PROPERTIES, structures=structures,
                 classes=classes, probes=probes, unprobed=[s for s in structures if s not in {p["name"] for p in probes}],
                 completed=db.execute("SELECT COUNT(*) FROM results").fetchone()[0],
                 pending=db.execute("SELECT COUNT(*) FROM pending").fetchone()[0], recent=recent)
@@ -94,6 +95,15 @@ def catalog_state(db):
 def apply(db, action, data):
     from workbench import catalog
     from workbench import native
+    from workbench import queue_pack, studio_layout
+    if action in ("pack_preview", "pack_import"):
+        if type(data.get("text")) is not str: raise ValueError("Expected queue pack JSON text")
+        pack=queue_pack.decode(data["text"].encode("utf-8"))
+        if action=="pack_preview": return queue_pack.preview(ROOT,pack)
+        return queue_pack.enqueue(db,ROOT,pack,data.get("priority",0))
+    if action == "pack_report": return queue_pack.consistent_report(db,data["pack_id"])
+    if action == "layout_save": return studio_layout.save(db,{k:v for k,v in data.items() if k!="action"})
+    if action == "layout_history": return {"revisions":studio_layout.history(db,data["name"])}
     if action == "native_load": return {"plan": native.load(ROOT, data["name"])}
     if action == "native_make": return native.save(db, ROOT, data["plan"])
     if action == "native_preview": return {"jobs":native.validate(ROOT, data["plan"])}
@@ -162,7 +172,7 @@ def apply(db, action, data):
     elif action == "test":
         import unittest
         import io
-        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog"])
+        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog", "workbench.test_queue_pack", "workbench.test_studio_layout"])
         output = io.StringIO()
         result = unittest.TextTestRunner(stream=output).run(suite)
         return dict(ok=result.wasSuccessful(), tests=result.testsRun, log=output.getvalue())
