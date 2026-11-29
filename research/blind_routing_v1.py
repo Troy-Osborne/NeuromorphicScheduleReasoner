@@ -14,7 +14,7 @@ import torch
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from symplectic_rf import MorphogeneticSubstrate, CASTE_CON
-from shadow_state import ShadowSnapshot
+from research.shadow_state import ShadowSnapshot
 
 FREQS=(54.,57.,60.,63.)
 ROUTES=('anchors','fixed_union','broadcast','oracle_target')

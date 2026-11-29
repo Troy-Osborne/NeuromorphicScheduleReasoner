@@ -11,9 +11,12 @@ function studioTable(parent,columns,rows){
  parent.append(t);if(!rows.length)parent.append(el('small','No records'));
 }
 function packLab(s){
- const p=panel('Bulk experiment packs');p.append(el('p','Drop an NSR queue pack JSON here, or choose a file. Preview checks the actual plan blobs, source pins and cumulative job timeout budget. Import is atomic and idempotent.'));
- const drop=el('div','Drop queue pack JSON here');drop.className='wb-drop';drop.tabIndex=0;p.append(drop);
- const file=el('input');file.type='file';file.accept='.json,application/json';p.append(file);
+ const p=panel('Bulk experiment packs');p.dataset.guideArea='pack-editor';p.append(el('p','Drop an NSR queue pack JSON here, or choose a file. Preview checks the actual plan blobs, source pins and cumulative job timeout budget. Import is atomic and idempotent.'));
+ const example=el('button','Load quick-check pack');
+ example.type='button';example.dataset.guideTarget='pack-example';p.append(example);
+ const drop=el('button','Choose or drop a queue pack');
+ drop.className='wb-drop';drop.type='button';p.append(drop);
+ const file=el('input');file.type='file';file.accept='.json,application/json';file.hidden=true;p.append(file);
  const e=el('textarea');e.setAttribute('aria-label','Queue pack JSON');e.value=packDraft;p.append(e);
  const output=el('div');p.append(output);
  function display(){output.replaceChildren();if(!packCheck)return;
@@ -21,21 +24,36 @@ function packLab(s){
   studioTable(output,[{key:'stage',label:'Stage'},{key:'name',label:'Plan'},{key:'jobs',label:'Jobs'},{key:'timeout_seconds',label:'Timeout seconds'}],packCheck.stages);
  }
  const f=el('form');field(f,'priority','Priority (−100 to 100)',null,0);p.append(f);
- const preview=el('button','Validate and preview');preview.type='button';p.append(preview);
- const submit=el('button','Import entire pack');submit.type='button';submit.className='primary';p.append(submit);
- function reset(){packDraft=e.value;packCheck=null;submit.disabled=true;display()}
+ const preview=el('button','Validate and preview');preview.type='button';preview.dataset.guideTarget='pack_preview';p.append(preview);
+ const submit=el('button','Import entire pack');submit.type='button';submit.dataset.guideTarget='pack_import';submit.className='primary';p.append(submit);
+ function reset(){packDraft=e.value;packCheck=null;submit.disabled=true;display();guideInvalidated('pack_preview','pack_import','pack_report')}
  e.oninput=reset;
  async function load(fl){try{if(!fl||fl.size>1048576)throw Error('Choose a JSON file of at most 1 MiB');e.value=await fl.text();reset();note.textContent='Queue pack loaded; validate before import'}catch(err){note.textContent=err.message}}
- file.onchange=()=>load(file.files[0]);drop.ondragover=ev=>{ev.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');drop.ondrop=ev=>{ev.preventDefault();drop.classList.remove('over');if(ev.dataTransfer.files.length!==1){note.textContent='Drop one pack file at a time';return}load(ev.dataTransfer.files[0])};
- drop.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();file.click()}};drop.onclick=()=>file.click();
- preview.onclick=async()=>{preview.disabled=true;const text=e.value;try{const r=await api('pack_preview',{text});if(e.value!==text)return;packCheck=r;packDraft=text;display();submit.disabled=false;note.textContent='Preflight passed'}catch(err){reset();note.textContent=err.message}finally{preview.disabled=false}};
- submit.onclick=async()=>{submit.disabled=true;try{const priority=Number(new FormData(f).get('priority'));const r=await api('pack_import',{text:e.value,priority});packCheck=null;await refresh();note.textContent=(r.already_imported?'Already imported: ':'Queued: ')+r.pack_id}catch(err){note.textContent=err.message;submit.disabled=false}};
+ example.onclick=async()=>{
+  example.disabled=true;
+  const previous=e.value;
+  try{
+   const response=await fetch('/quick-check.json');
+   if(!response.ok)throw Error('Could not load the quick-check pack');
+   const text=await response.text();
+   if(!e.isConnected||e.value!==previous)return;
+   e.value=text;
+   reset();
+   guideCompleted('pack-example');
+   note.textContent='Quick-check pack loaded';
+  }catch(err){note.textContent=err.message}
+  finally{example.disabled=false}
+ };
+ file.onchange=()=>{if(file.files.length)load(file.files[0]);file.value=''};drop.ondragover=ev=>{ev.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');drop.ondrop=ev=>{ev.preventDefault();drop.classList.remove('over');if(ev.dataTransfer.files.length!==1){note.textContent='Drop one pack file at a time';return}load(ev.dataTransfer.files[0])};
+ drop.onclick=()=>file.click();
+ preview.onclick=async()=>{preview.disabled=true;const text=e.value;try{const r=await api('pack_preview',{text});if(!e.isConnected||e.value!==text)return;packCheck=r;packDraft=text;display();submit.disabled=false;guideCompleted('pack_preview');note.textContent='Preflight passed'}catch(err){if(e.isConnected&&e.value===text){reset();note.textContent=err.message}}finally{preview.disabled=false}};
+ submit.onclick=async()=>{submit.disabled=true;try{const priority=Number(new FormData(f).get('priority'));const r=await api('pack_import',{text:e.value,priority});packCheck=null;guideCompleted('pack_import',r.pack_id);await refresh();note.textContent=(r.already_imported?'Already imported: ':'Queued: ')+r.pack_id}catch(err){note.textContent=err.message;submit.disabled=false}};
  submit.disabled=!packCheck;display();
- for(const k of s.packs){const q=panel(k.name);q.append(el('small',k.pack_id),el('p',k.jobs+' jobs · ordered stages; failure blocks successors'));
+ for(const k of s.packs){const q=panel(k.name);q.dataset.guideArea='pack-report';q.append(el('small',k.pack_id),el('p',k.jobs+' jobs · ordered stages; failure blocks successors'));
   studioTable(q,[{key:'stage',label:'Stage'},{key:'jobs',label:'Jobs'},{key:'status',label:'Run state'},{key:'blocked_by_predecessor',label:'Blocked'},{key:'attempt',label:'Attempt'}],k.stages);
-  const b=el('button','Download current queue report');q.append(b);b.onclick=async()=>{try{saveJSON('nsr-'+k.pack_id.slice(0,12)+'-report.json',await api('pack_report',{pack_id:k.pack_id}));note.textContent='Queue report downloaded; raw artifacts remain local'}catch(err){note.textContent=err.message}};
+  const b=el('button','Download current queue report');b.dataset.guideTarget='pack_report';b.dataset.packId=k.pack_id;q.append(b);b.onclick=async()=>{try{saveJSON('nsr-'+k.pack_id.slice(0,12)+'-report.json',await api('pack_report',{pack_id:k.pack_id}));guideCompleted('pack_report',k.pack_id);note.textContent='Queue report downloaded; raw artifacts remain local'}catch(err){note.textContent=err.message}};
   const cmd=el('pre','python -m workbench.queue_pack export '+k.pack_id+' nsr-'+k.pack_id.slice(0,12)+'.zip');q.append(el('small','For raw evidence, run from the repository root (terminal stages only):'),cmd);
-  const go=el('button','Open native queue');q.append(go);go.onclick=()=>{active='native';render()};
+  const go=el('button','Open native queue');q.append(go);go.onclick=()=>openTab('native');
  }
 }
 function freshLayout(){return {name:'my_workspace',title:'My research workspace',widgets:['worker','packs'],enabled:true,author:'human',expected_revision:0}}

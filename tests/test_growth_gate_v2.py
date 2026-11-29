@@ -46,6 +46,22 @@ def test_exact_trace_and_multi_child_count():
     assert bool(s._last_fork_gate['state']['onset_confirmed'][0])
 
 
+
+def test_lineage_changes_when_a_fork_reuses_a_pruned_slot():
+    s = forced(trace=True)
+    s.step_metabolism_and_rewrites(0., 0.)
+    first = s.fork_events_this_tick[0]["child_lineage_id"]
+    # Let the engine prune the first child, then force the same parent to fork.
+    s.energy[1], s.alpha[1], s.refract_ticks[1] = 0., .075, 0
+    s.step_metabolism_and_rewrites(0., 0.)
+    assert s.fork_lifecycle_this_tick["killed"] == [{"slot": 1, "lineage_id": first}]
+    s.energy[0], s.refract_ticks[0] = 10., 0
+    s.step_metabolism_and_rewrites(0., 0.)
+    reused = s.fork_events_this_tick[0]
+    assert reused["target"] == 1 and reused["child_lineage_id"] != first
+    assert reused["parent_lineage_id"] == "0@0"
+
+
 def test_instrumentation_rng_and_state_parity():
     a = forced(); ar = a.step_metabolism_and_rewrites(0., 0.); rng = torch.random.get_rng_state().clone()
     b = forced(trace=True); br = b.step_metabolism_and_rewrites(0., 0.)
@@ -53,6 +69,31 @@ def test_instrumentation_rng_and_state_parity():
     for k, v in vars(a).items():
         if torch.is_tensor(v):
             assert torch.equal(v, getattr(b, k)), k
+
+
+
+def test_vectorized_and_standalone_onset_transitions():
+    from onset_detectors import Cusum, ZGate
+
+    samples = [.1] * 10 + [.107] * 3 + [.15] * 8 + [.1] * 6
+    for mode, standalone in (("zgate", ZGate(K=4, z_on=3., warmup=10, sigma_min=.01)),
+                             ("cusum", Cusum(h=12., k=1., warmup=10, sigma_min=.01))):
+        substrate = MorphogeneticSubstrate(dict(max_nodes=2, seed_nodes=1, phasor_dim=32,
+            resonant_band_hz=(45, 54), onset_mode=mode, node_warmup_ticks=0, onset_k=4,
+            onset_baseline_ticks=10, onset_sigma_abs=.01, onset_sigma_rel=0, onset_z_clip=100.))
+        substrate._init_con_node(0, 45.)
+        expected, observed = [], []
+        for value in samples:
+            substrate._update_onset(torch.tensor([value, value]))
+            expected.append(standalone.step(value))
+            observed.append(bool(substrate.onset_confirmed[0]))
+            assert not substrate.onset_confirmed[1]
+        assert any(expected)
+        differences = [i for i, (a, b) in enumerate(zip(expected, observed)) if a != b]
+        # The vector baseline continues its early cumulative update after
+        # warm-up. On this input the CUSUM crosses one tick later.
+        assert differences == ([] if mode == "zgate" else [16])
+        assert observed[17]
 
 
 def test_threshold_is_strict_and_trace_agrees():

@@ -101,4 +101,12 @@ test(rejects_unbound_connection_without_binding) :-
     compose_components(L,R,[connect(X,input)],none,invalid(Errors)),
     var(X), memberchk(malformed_connections,Errors).
 
+test(link_assumptions_require_port_specific_guarantees) :-
+    Left = subnetwork(u, 1, [u0], [], [port(out, out, bit, [latency(1)])],
+                      [], [ensures(out, synchronous), ensures(other, bounded)], [], draft),
+    Right = subnetwork(v, 1, [v0], [], [port(in, in, bit, [latency(1)])],
+                       [requires(in, synchronous), requires(in, bounded)], [], [], draft),
+    check_link_assumptions(Left, Right, [connect(out, in)], Result),
+    assertion(Result == unmet([missing(out, in, bounded)])).
+
 :- end_tests(subnetwork_contracts).

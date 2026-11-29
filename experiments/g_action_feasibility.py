@@ -215,11 +215,15 @@ PROBE_PROTOCOLS = ("v1", "v2")
 FORK_WIRINGS = ("inherit", "carrier_tuned", "sibling_coupled")
 
 
+
+def probe_routing_scope(routing, protocol):
+    return "label_conditioned_diagnostic" if routing == "anchors" and protocol == "v2" else "independent"
+
 def _probe_drive_mask(substrate, target_hz, probe_protocol, pool_half_width_hz):
     """Drive mask for one probe, or None for the substrate's default routing.
 
     v1 (original): None. The probe drives whatever input_routing selects (anchors under anchor routing).
-    v2 (new): anchors plus every node that projects to the probed pool (any nonzero W into a pool node).
+    v2 (oracle diagnostic): anchors plus every node that projects to the probed pool (any nonzero W into a pool node).
               Defined only for anchor routing. Under broadcast routing every node is already driven, so v2
               reduces to v1 and returns None.
     The mask is computed from topology before the probe starts and held fixed during it.
@@ -481,6 +485,7 @@ def run_condition(
         "tie_break_order": [item["action"] for item in POOL_ACTIONS],
         "max_forks_per_tick_cli": int(max_forks_per_tick),
         "probe_protocol": probe_protocol,
+        "probe_routing_scope": probe_routing_scope(routing, probe_protocol),
         "trial_state": "independent_probe_v2",
         "torch_threads": int(torch_threads),
     }
@@ -565,6 +570,7 @@ def run_condition(
             "respected": budget_respected,
         },
         "g_action_pass": bool(passed),
+        "independent_g_action_pass": (bool(passed) if protocol["probe_routing_scope"] == "independent" else None),
         "gate_rule": (
             "all four pools populated; all 8 (4 frequencies x 2 phases) probes "
             "correct; no ties/no-action; node and per-tick fork caps respected"
@@ -647,6 +653,8 @@ def _build_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
             "mean_balanced_accuracy": sum(accuracies) / len(accuracies),
             "all_four_pools_reached_runs": pool_reached,
             "g_action_pass_runs": passed,
+            "probe_routing_scope": probe_routing_scope(routing, probe_protocol),
+            "independent_pass_runs": (passed if probe_routing_scope(routing, probe_protocol) == "independent" else None),
             "run_count": len(group),
             "selectivity": selectivity_metrics(group),
         })
@@ -655,6 +663,7 @@ def _build_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
         "record_type": "g_action_feasibility_summary",
         "run_count": len(records),
         "pass_count": sum(int(row["g_action_pass"]) for row in records),
+        "independent_pass_count": sum(row["independent_g_action_pass"] is True for row in records),
         "groups": rows,
     }
 
@@ -696,7 +705,7 @@ def main(argv: list[str] | None = None) -> int:
                         help="non-overlapping frequency half-width used to assign carrier pools")
     parser.add_argument("--no-action-floor", type=float, default=DEFAULT_NO_ACTION_FLOOR)
     parser.add_argument("--probe-protocol", nargs="+", choices=PROBE_PROTOCOLS, default=["v1"],
-                        help="v1 = original probe; v2 = anchors plus the probed pool's presynaptic set. "
+                        help="v1 = independent probe; v2 = target-conditioned diagnostic under anchor routing. "
                              "Several values run each combination.")
     parser.add_argument("--fork-wiring", nargs="+", choices=FORK_WIRINGS, default=["inherit"],
                         help="inherit = original fork rule; carrier_tuned = children wired to nearest-carrier nodes. "

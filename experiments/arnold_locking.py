@@ -23,7 +23,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from symplectic_rf import CASTE_CON, MorphogeneticSubstrate
+from symplectic_rf import MorphogeneticSubstrate
+from experiments.run_environment import environment_fingerprint, file_sha256
 
 CASES = (
     (45.0, 45.0, 1, 1),
@@ -75,8 +76,12 @@ def _set_carrier(substrate: MorphogeneticSubstrate, node: int, frequency_hz: flo
     substrate.b_damp[node] = substrate._damping_rate(substrate.omega[node])
 
 
-def _phase_locking_value(phases_a: list[float], phases_b: list[float], p: int, q: int) -> float:
+def _phase_locking_value(phases_a: list[float], phases_b: list[float], p: int, q: int) -> float | None:
     """PLV of q*phase_A - p*phase_B; p:q is the tested f_A:f_B ratio."""
+    if len(phases_a) != len(phases_b):
+        raise ValueError("Phase sample counts must match")
+    if len(phases_a) < 2:
+        return None
     a = torch.tensor(phases_a, dtype=torch.float64)
     b = torch.tensor(phases_b, dtype=torch.float64)
     relative = q * a - p * b
@@ -93,7 +98,8 @@ def measure_case(
     seed: int,
     duration_ms: int,
     warmup_ms: int,
-) -> dict[str, float | int | bool]:
+    fixed_gain: bool = False,
+) -> dict:
     """Measure phase locking in the final interval of an unforced oscillator pair."""
     substrate = _make_substrate(seed, coupling)
     _set_carrier(substrate, 0, frequency_a)
@@ -102,8 +108,14 @@ def measure_case(
     phase_b: list[float] = []
     spike_a = 0
     spike_b = 0
+    effective = []
 
     for step in range(duration_ms):
+        if fixed_gain:
+            substrate.G[0, 1] = substrate.G[1, 0] = 1.0
+        if step >= warmup_ms:
+            effective.append([float(substrate.W[0, 1] * substrate.G[0, 1]),
+                              float(substrate.W[1, 0] * substrate.G[1, 0])])
         spikes = substrate.step_oscillators(0.0)
         if step >= warmup_ms:
             amp_a = math.hypot(float(substrate.x[0]), float(substrate.y[0]))
@@ -121,7 +133,13 @@ def measure_case(
         "ratio_p": p,
         "ratio_q": q,
         "coupling": coupling,
-        "plv": _phase_locking_value(phase_a, phase_b, p, q) if phase_a else 0.0,
+        "plv": _phase_locking_value(phase_a, phase_b, p, q),
+        "phase_window_samples": len(effective),
+        "phase_amplitude_floor": 0.05,
+        "effective_coupling": {
+            "min_by_edge": [min(edge) for edge in zip(*effective)],
+            "max_by_edge": [max(edge) for edge in zip(*effective)],
+        },
         "valid_phase_samples": len(phase_a),
         "spikes_a": spike_a,
         "spikes_b": spike_b,
@@ -131,10 +149,11 @@ def measure_case(
 def run_diagnostic(seed: int, duration_ms: int, warmup_ms: int, coupling: float) -> list[dict]:
     rows = []
     for fa, fb, p, q in CASES:
-        for label, weight in (("uncoupled", 0.0), ("coupled", coupling)):
+        for label, weight, fixed in (("uncoupled", 0., False), ("adaptive_gain", coupling, False),
+                                     ("fixed_gain", coupling, True)):
             result = measure_case(
                 fa, fb, p, q, coupling=weight, seed=seed,
-                duration_ms=duration_ms, warmup_ms=warmup_ms,
+                duration_ms=duration_ms, warmup_ms=warmup_ms, fixed_gain=fixed,
             )
             result["condition"] = label
             rows.append(result)
@@ -155,27 +174,38 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.duration_ms < 2 or not (0 <= args.warmup_ms < args.duration_ms):
         parser.error("duration-ms must be >= 2 and warmup-ms must be in [0, duration-ms)")
-    if args.coupling <= 0:
+    if not math.isfinite(args.coupling) or args.coupling <= 0:
         parser.error("coupling must be positive")
 
+    if args.output is not None and args.output.exists():
+        parser.error("choose a fresh output path")
+    torch.set_num_threads(1)
     rows = run_diagnostic(args.seed, args.duration_ms, args.warmup_ms, args.coupling)
     print("Empirical locking diagnostic (PLV 0..1; compare coupled with uncoupled):")
     for row in rows:
+        plv = "undefined" if row["plv"] is None else f"{row['plv']:.3f}"
         print(
             f"  {row['frequency_a_hz']:g}:{row['frequency_b_hz']:g} Hz "
-            f"{row['condition']:10s} PLV={row['plv']:.3f} "
+            f"{row['condition']:13s} PLV={plv} "
             f"samples={row['valid_phase_samples']} spikes=({row['spikes_a']},{row['spikes_b']})"
         )
     print("Interpretation is empirical and configuration-specific; no locking threshold is assumed.")
     if args.output is not None:
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(json.dumps({
+        artifact = {
+            "schema": "nsr.arnold_locking/2",
             "seed": args.seed,
             "duration_ms": args.duration_ms,
             "warmup_ms": args.warmup_ms,
             "coupling": args.coupling,
+            "environment": environment_fingerprint(),
+            "source_sha256": {str(p.relative_to(ROOT)): file_sha256(p)
+                              for p in (Path(__file__).resolve(), ROOT / "symplectic_rf.py")},
             "results": rows,
-        }, indent=2) + "\n", encoding="utf-8")
+        }
+        with args.output.open("x", encoding="utf-8") as output:
+            json.dump(artifact, output, indent=2, allow_nan=False)
+            output.write("\n")
         print(f"Wrote {args.output}")
     return 0
 

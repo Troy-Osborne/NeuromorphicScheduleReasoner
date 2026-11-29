@@ -18,13 +18,14 @@ def tick(db):
         return None
 
 
-def main():
+def main(argv=None, *, database=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worker-only", action="store_true")
     parser.add_argument("--port", type=int, default=8080)
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    database = Path(database).resolve() if database is not None else A.DB
     os.chdir(A.ROOT)
-    db = A.open_db()
+    db = A.open_db(database)
     from workbench import catalog
     catalog.scan(db, A.ROOT)
     from workbench.native import Worker
@@ -37,7 +38,7 @@ def main():
             if not 1 <= args.port <= 65535:
                 parser.error("invalid port")
             server = subprocess.Popen(["swipl","-q","-s","workbench/workbench.pl","-g",
-                f"workbench:serve({args.port}),thread_get_message(_)"],env=dict(os.environ,NSR_PYTHON=sys.executable,NSR_WORKBENCH_DB=str(A.DB)))
+                f"workbench:serve({args.port}),thread_get_message(_)"],env=dict(os.environ,NSR_PYTHON=sys.executable,NSR_WORKBENCH_DB=str(database)))
             print(f"Local desk: http://127.0.0.1:{args.port}/",flush=True)
         while server is None or server.poll() is None:
             worker.tick()

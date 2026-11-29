@@ -14,7 +14,10 @@
 :- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
 :- http_handler(root(.), home, [method(get)]).
 :- http_handler(root(api), api, [method(post)]).
-:- http_handler(root('studio.js'), studio_script, [method(get)]).
+:- http_handler(root('studio.js'), workbench_asset('studio.js'), [method(get)]).
+:- http_handler(root('guide.js'), workbench_asset('guide.js'), [method(get)]).
+:- http_handler(root('navigation.css'), workbench_asset('navigation.css'), [method(get)]).
+:- http_handler(root('quick-check.json'), workbench_asset('queue_packs/quick_check_v1.json'), [method(get)]).
 
 % Trusted local extensions may contribute more navigation facts/rules.
 :- multifile tab/2, available/3.
@@ -64,12 +67,15 @@ available(patterns, _, reduction_probe).
 available(repository, _, scan_repository).
 available(repository, _, annotate_artifact).
 available(test, _, test).
+available(composites, _, component_list).
+available(composites, _, component_check).
 available(composites, _, structure).
 available(composites, _, class).
 available(composites, S, probe) :- S.unprobed = [_|_].
 capability(plugins, 'Exact component evaluator', 'Built in • symbolic').
 capability(plugins, 'Finite-domain property analysis', 'Built in • deterministic').
 capability(interfaces, 'Browser', 'Loopback HTTP • JSON').
+capability(interfaces, 'Command line', 'python -m workbench --help').
 capability(interfaces, 'Experiment queue', 'SQLite • Python worker').
 capability(interfaces, 'Native experiment batches', 'Existing pinned NSR plans and receipts; durable local queue').
 capability(interfaces, 'Prolog model export', 'Latest case • worker CLI').
@@ -83,8 +89,9 @@ home(Request) :-
     root_directory(Root), directory_file_path(Root, 'workbench/index.html', File),
     http_reply_file(File, [unsafe(true)], Request).
 
-studio_script(Request) :-
-    root_directory(Root), directory_file_path(Root, 'workbench/studio.js', File),
+workbench_asset(Name, Request) :-
+    root_directory(Root), directory_file_path(Root, workbench, Directory),
+    directory_file_path(Directory, Name, File),
     http_reply_file(File, [unsafe(true)], Request).
 
 python(Exe) :- (getenv('NSR_PYTHON', Exe) -> true ; Exe = path(python)).
@@ -191,3 +198,14 @@ dispatch_request(Request) :-
 % The existing pattern store remains content-addressed; dispatch by schema.
 design_summary(D,M) :-
     (is_dict(D), get_dict(kind,D,"reduction") -> reduction_summary(D,M) ; pattern_summary(D,M)).
+
+% The local CLI uses the same grammar and emits only JSON on success.
+pattern_cli :-
+    current_prolog_flag(argv, [Command]),
+    json_read_dict(current_input, Pattern),
+    cli_pattern_result(Command, Pattern, Result),
+    json_write_dict(current_output, Result), nl.
+
+cli_pattern_result(check, Pattern, Result) :- design_summary(Pattern, Result).
+cli_pattern_result(compile, Pattern, Result) :- reduction_graph(Pattern, Result).
+cli_pattern_result(probe, Pattern, Result) :- reduction_probe(Pattern, Result).

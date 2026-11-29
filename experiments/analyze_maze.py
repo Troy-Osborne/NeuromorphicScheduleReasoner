@@ -20,9 +20,18 @@ import collections
 import hashlib
 import json
 import random
+import sys
 from pathlib import Path
 
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from experiments import maze_receipts
+from experiments.experiment_batch import read
+from maze_env import MAX_DECISIONS
+
 LINEAR_CONTROLS = ("linear_matched_centroid", "linear_matched_bfs", "linear_matched_filter")
+HISTORY_CONTROL = "linear_matched_history"
 MARGIN = 0.10   # precondition: each linear control clears random by this much (docs/maze_claim_C.md, section 3)
 SUBSTRATE_ARMS = ("C1_static_zero", "C2_static_fixedrandom", "C3_growth_zero",
                   "C4_growth_fixedrandom", "C5_growth_inherit_mutated")
@@ -30,12 +39,19 @@ BOOTSTRAP = 2000
 
 
 def load(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return maze_receipts.read_rows(path)
 
 
 def validate_manifest(path: Path, rows: list[dict]) -> dict:
     raw = path.read_bytes()
-    plan = json.loads(raw)
+    plan = read(path)
+    if isinstance(plan, dict) and plan.get("schema") == maze_receipts.SCHEMA:
+        maze_receipts.verify_rows(plan, rows, complete=True)
+        return {"mode": "versioned_manifest", "episodes": len(rows), "split": plan["split"],
+                "decoder_calibrated": bool((plan.get("decoder_calibration") or {}).get("calibrated")),
+                "decision_budget": plan["max_decisions"],
+                "layout_sizes": sorted({layout["size"] for layout in plan["layouts"].values()}),
+                "manifest_file": path.name, "manifest_sha256": hashlib.sha256(raw).hexdigest()}
     axes = {"arms": str, "layout_ids": str, "seeds": int}
     if not isinstance(plan, dict) or plan.keys() != axes.keys():
         raise ValueError("manifest requires exactly arms, layout_ids and seeds")
@@ -66,6 +82,26 @@ def validate_manifest(path: Path, rows: list[dict]) -> dict:
         raise ValueError("manifest coverage mismatch: " + ", ".join(details))
     return {"mode": "planned", "episodes": len(expected), "manifest_file": path.name,
             "manifest_sha256": hashlib.sha256(raw).hexdigest()}
+
+
+
+def validate_observed_provenance(rows):
+    shared = {}
+    per_layout = {}
+    per_arm = {}
+    for row in rows:
+        for key in ("protocol", "split", "source_hashes", "environment"):
+            value = row.get(key)
+            if shared.setdefault(key, value) != value:
+                raise ValueError(f"mixed maze {key}")
+        layout = row["layout_id"]
+        fingerprint = row.get("layout_sha256")
+        if per_layout.setdefault(layout, fingerprint) != fingerprint:
+            raise ValueError(f"layout fingerprint mismatch for {layout}")
+        arm = row["arm"]
+        config_id = (row.get("config_hash"), row.get("config"))
+        if per_arm.setdefault(arm, config_id) != config_id:
+            raise ValueError(f"mixed maze configuration for {arm}")
 
 
 def per_arm(rows: list[dict]) -> dict[str, dict]:
@@ -114,7 +150,7 @@ def paired_diff_ci(rows: list[dict], arm: str, control: str, rng: random.Random)
     by_layout = collections.defaultdict(list)
     for k in keys:
         by_layout[k[0]].append(a[k] - c[k])
-    layouts = list(by_layout)
+    layouts = sorted(by_layout)
     boots = []
     for _ in range(BOOTSTRAP):
         sample = [rng.choice(layouts) for _ in layouts]
@@ -130,15 +166,27 @@ def paired_diff_ci(rows: list[dict], arm: str, control: str, rng: random.Random)
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("path", type=Path)
-    p.add_argument("--manifest", type=Path, help="JSON file declaring expected arms, layout_ids and seeds")
+    p.add_argument("--manifest", type=Path, help="prospective maze manifest")
+    p.add_argument("--output", type=Path, help="write the analysis to a fresh path")
     args = p.parse_args(argv)
-    rows = load(args.path)
     coverage = {"mode": "observed_only"}
-    if args.manifest is not None:
-        try:
-            coverage = validate_manifest(args.manifest, rows)
-        except (OSError, ValueError) as exc:
-            p.error(str(exc))
+    try:
+        rows = load(args.path)
+        adjacent = maze_receipts.manifest_path(args.path)
+        manifest = args.manifest or (adjacent if adjacent.is_file() else None)
+        if manifest is not None:
+            coverage = validate_manifest(manifest, rows)
+        if any(row.get("protocol") == "maze_benchmark_v3" for row in rows):
+            if coverage["mode"] != "versioned_manifest":
+                raise ValueError("maze v3 requires its versioned prospective manifest")
+        if not rows:
+            raise ValueError("no maze episodes")
+        validate_observed_provenance(rows)
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        p.error(str(exc))
+    controls = (*LINEAR_CONTROLS, HISTORY_CONTROL) if coverage["mode"] == "versioned_manifest" else LINEAR_CONTROLS
+    eligible = (coverage["mode"] == "versioned_manifest" and coverage["split"] == "fresh"
+                and coverage["decoder_calibrated"] and coverage["decision_budget"] == MAX_DECISIONS)
     # Validate observed arms before reporting descriptive statistics or verdicts.
     reference = None
     for arm in sorted({row["arm"] for row in rows}):
@@ -161,7 +209,7 @@ def main(argv: list[str] | None = None) -> int:
     print("\nPrecondition: each linear control minus random >= MARGIN with layout-bootstrap interval above zero:")
     precondition_ok = True
     margin_checks = {}
-    for control in LINEAR_CONTROLS:
+    for control in controls:
         if control not in stats or "random" not in stats:
             precondition_ok = False
             print(f"  {control:26s} missing: precondition cannot be met")
@@ -182,22 +230,25 @@ def main(argv: list[str] | None = None) -> int:
     for arm in SUBSTRATE_ARMS:
         if arm not in stats:
             continue
-        for control in LINEAR_CONTROLS:
+        for control in controls:
             res = paired_diff_ci(rows, arm, control, rng)
             if res is None:
                 continue
             claims[(arm, control)] = res
             print(f"  {arm:26s} vs {control:24s} diff={res['difference']:+.3f} "
                   f"CI={res['ci95_over_layouts'][0]:+.3f}..{res['ci95_over_layouts'][1]:+.3f} "
-                  f"{'CLAIM' if res['excludes_zero'] and res['difference'] > 0 else 'no claim'}")
+                  f"{'positive interval' if res['excludes_zero'] and res['difference'] > 0 else 'no positive interval'}")
     verdicts = {}
     for arm in SUBSTRATE_ARMS:
+        if not eligible:
+            verdicts[arm] = "undecided(verification_scope)"
+            continue
         if not precondition_ok:
             verdicts[arm] = "undecided(controls_below_margin)"
             continue
         wins = all(
             claims.get((arm, c)) is not None and claims[(arm, c)]["excludes_zero"]
-            and claims[(arm, c)]["difference"] > 0 for c in LINEAR_CONTROLS)
+            and claims[(arm, c)]["difference"] > 0 for c in controls)
         verdicts[arm] = "CLAIM" if wins else "no claim"
     print("\nVerdicts:")
     for arm, v in verdicts.items():
@@ -205,8 +256,14 @@ def main(argv: list[str] | None = None) -> int:
     summary = {"coverage": coverage, "source": args.path.name, "per_arm": stats, "precondition_met": precondition_ok,
                "margin_checks": margin_checks, "verdicts": verdicts,
                "claims": {f"{a} vs {c}": v for (a, c), v in claims.items()}}
-    out = args.path.with_suffix("").with_name(args.path.stem + ".analysis.json")
-    out.write_text(json.dumps(summary, indent=2, sort_keys=True), encoding="utf-8")
+    out = args.output or args.path.with_suffix(".analysis.json")
+    try:
+        with out.open("x" if args.output or coverage["mode"] == "versioned_manifest" else "w",
+                      encoding="utf-8") as handle:
+            json.dump(summary, handle, indent=2, sort_keys=True, allow_nan=False)
+            handle.write("\n")
+    except OSError as exc:
+        p.error(str(exc))
     print(f"wrote {out}")
     return 0
 

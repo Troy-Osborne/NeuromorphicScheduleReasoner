@@ -1,16 +1,16 @@
-"""Maze navigation benchmark, protocol v2 (docs/maze_benchmark_spec_v2.md).
+"""Maze navigation benchmark with matched developmental and history controls.
 
 Arms
   random                      uniform N/E/S/W.
-  oracle_bfs                  shortest-path upper bound (not a competitor).
+  oracle_bfs                  shortest-path reference with full map and goal access.
   linear_matched_centroid     hand-set linear scoring of the 11-channel observation (unsupervised, no training).
   linear_matched_bfs          ridge readout of the same 11-channel observation, trained on dev layouts with BFS
                               labels. Supervised imitation, declared as such.
   C1..C5                      substrate factorial. Observation time-multiplexed into the sensory anchors
-                              (input_routing='anchors'); decision read by the spatial_centroid decoder.
+                              (input_routing='anchors'); an optional dev-trained readout compares it with the centroid.
 
 Every episode is a (layout, seed) pair; arms are paired on the same manifest. Output: one JSONL record per episode.
-Stage-scale runs are costly for the substrate arms (about 100 steps per decision, up to 40 decisions); use --episodes
+Stage-scale runs are costly for the substrate arms (about 100 steps per decision, up to 40 decisions); use --max-decisions
 or a subset of layouts for timing checks first.
 
 Run from the repository root:
@@ -22,11 +22,11 @@ import argparse
 import contextlib
 import hashlib
 import json
-import math
+import os
 import sys
 import time
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import torch
 
@@ -38,7 +38,11 @@ import maze_env as M
 import test_substrate_fixes as T
 from symplectic_rf import MorphogeneticSubstrate, CASTE_CON
 
-PROTOCOL = "maze_benchmark_v2"
+from experiments import maze_receipts
+from experiments.experiment_batch import lock, read, write
+from experiments.run_environment import environment_fingerprint
+
+PROTOCOL = "maze_benchmark_v3"
 DRIVE_AMPLITUDE = 0.05          # weak-drive regime (docs/tempo_readout_only_findings.md)
 READ_LAST_MS = 50
 FILTER_ALPHA = 0.40         # matched to measured substrate retention per decision
@@ -49,6 +53,7 @@ ARMS: dict[str, dict[str, Any]] = {
     "oracle_bfs": {"kind": "oracle"},
     "linear_matched_centroid": {"kind": "linear_centroid", "supervision_mode": "none"},
     "linear_matched_filter": {"kind": "linear_filter", "alpha": 0.40, "supervision_mode": "supervised_bfs"},
+    "linear_matched_history": {"kind": "linear_history", "history": 4, "supervision_mode": "supervised_bfs"},
     "linear_matched_bfs": {"kind": "linear_bfs", "supervision_mode": "supervised_bfs"},
     "C1_static_zero": {"kind": "substrate", "max_forks_per_tick": 0, "axonal_delay_init": "zero",
                        "delay_mutation_ms": 0, "snr_mode": "legacy"},
@@ -122,6 +127,7 @@ def build_substrate(arm: dict[str, Any], seed: int) -> MorphogeneticSubstrate:
     with contextlib.redirect_stdout(None):
         s.instantiate_macro_clones(3, 8)
     s._fork_total = 0
+    s._gate_pass_total = 0
     return s
 
 
@@ -153,21 +159,80 @@ def spatial_centroid_action(s: MorphogeneticSubstrate) -> int | None:
     return best
 
 
-def substrate_decision(s: MorphogeneticSubstrate, obs: list[float], growth: bool) -> int | None:
+def read_observation(s: MorphogeneticSubstrate, obs: list[float]) -> torch.Tensor:
     drive = M.time_multiplex(obs, amplitude=DRIVE_AMPLITUDE)
-    acc = torch.zeros(s.N)
+    acc = torch.zeros_like(s.x)
+    anchors = s.sensory_mask
+    quadrature = []
     for t in range(M.DECISION_MS):
         s.step_oscillators(float(drive[t]))
+        if t % M.SLOT_PERIOD_MS == M.SLOT_ACTIVE_MS - 1 and len(quadrature) < 2 * M.N_CHANNELS:
+            quadrature.extend((s.x[anchors].mean(), s.y[anchors].mean()))
         if t >= M.DECISION_MS - READ_LAST_MS:
             acc += s.x.square() + s.y.square()
     s._read_rms = torch.sqrt(acc / READ_LAST_MS)
+    return torch.stack(quadrature)
+
+
+def advance_development(s):
+    with contextlib.redirect_stdout(None):
+        _, gates, forks = s.step_metabolism_and_rewrites(s._err_accum / max(1, s._err_count), reward_rebate=0.5)
+    s._fork_total += forks
+    s._gate_pass_total += gates
+    s._err_accum.zero_()
+    s._err_count = 0
+
+
+def substrate_decision(s: MorphogeneticSubstrate, obs: list[float], growth: bool) -> int | None:
+    read_observation(s, obs)
+    selected = spatial_centroid_action(s)
     if growth:
-        with contextlib.redirect_stdout(None):
-            _, _, n_forks = s.step_metabolism_and_rewrites(s._err_accum / max(1, s._err_count), reward_rebate=0.5)
-        s._fork_total += int(n_forks)
-        s._err_accum.zero_()
-        s._err_count = 0
-    return spatial_centroid_action(s)
+        advance_development(s)
+    return selected
+
+
+def ridge_action(features, weights):
+    scores = features @ weights
+    choices = torch.where(scores == scores.max())[0]
+    return int(choices[0]) if len(choices) == 1 else None
+
+
+def calibrate_substrate_decoder(layouts):
+    from experiments.maze_linear_history import fit_ridge
+
+    features, targets, layout_ids = [], [], []
+    for layout in layouts:
+        for seed in (0, 1, 2):
+            s = build_substrate(ARMS["C1_static_zero"], seed)
+            pos, goal = M.episode_positions(layout, seed)
+            for _ in range(4):
+                if pos == goal:
+                    break
+                action = M.oracle_action(layout, pos, goal)
+                observation = M.encode_observation(layout, pos, goal)
+                features.append(read_observation(s, observation))
+                targets.append(action)
+                layout_ids.append(layout.layout_id)
+                advance_development(s)
+                pos, _ = M.step_position(layout, pos, action)
+    x = torch.stack(features)
+    # Add a bias while keeping identical feature width across fork budgets.
+    x = torch.cat((x, torch.ones((len(x), 1))), dim=1)
+    y = torch.tensor(targets)
+    assessments = []
+    for layout in layouts:
+        test = torch.tensor([layout.layout_id == key for key in layout_ids])
+        weights = fit_ridge(x[~test], y[~test])
+        predicted = [ridge_action(row, weights) for row in x[test]]
+        truth = y[test].tolist()
+        majority = int(torch.bincount(y[~test], minlength=4).argmax())
+        assessments.append({"layout_id": layout.layout_id, "layout_sha256": layout.sha256,
+                            "trials": len(truth), "correct": sum(a == b for a, b in zip(predicted, truth)),
+                            "majority_correct": truth.count(majority), "predictions": predicted, "expected": truth})
+    calibrated = (sum(row["correct"] for row in assessments) > sum(row["majority_correct"] for row in assessments)
+                  and len({a for row in assessments for a in row["predictions"] if a is not None}) >= 2)
+    return fit_ridge(x, y), {"folds": assessments, "calibrated": calibrated,
+                              "scope": "leave-one-layout-out on development maps only"}
 
 
 # ---------------- episodes ----------------
@@ -175,7 +240,9 @@ def substrate_decision(s: MorphogeneticSubstrate, obs: list[float], growth: bool
 
 def run_episode(arm_name: str, arm: dict[str, Any], layout: M.Layout, seed: int,
                 bfs_policy: torch.Tensor | None, max_decisions: int = M.MAX_DECISIONS,
-                scent_radius: int = M.SCENT_RADIUS, filter_policy: torch.Tensor | None = None) -> dict[str, Any]:
+                scent_radius: int = M.SCENT_RADIUS, filter_policy: torch.Tensor | None = None,
+                history_policy: torch.Tensor | None = None,
+                substrate_policy: torch.Tensor | None = None) -> dict[str, Any]:
     start, goal = M.episode_positions(layout, seed)
     pos = start
     actions: list[int | None] = []
@@ -187,6 +254,7 @@ def run_episode(arm_name: str, arm: dict[str, Any], layout: M.Layout, seed: int,
     t0 = time.perf_counter()
     decisions = 0
     filt = [0.0] * 11
+    history = []
     for _ in range(max_decisions):
         if pos == goal:
             break
@@ -204,11 +272,23 @@ def run_episode(arm_name: str, arm: dict[str, Any], layout: M.Layout, seed: int,
         elif kind == "linear_filter":
             assert filter_policy is not None
             a = int((torch.tensor([filt], dtype=torch.float32) @ filter_policy).argmax(dim=1))
+        elif kind == "linear_history":
+            from experiments.maze_linear_history import window_features
+            history.append(obs)
+            del history[:-arm["history"]]
+            features = torch.tensor(window_features(history, arm["history"]), dtype=torch.float32)
+            assert history_policy is not None
+            a = int((features @ history_policy).argmax())
         elif kind == "linear_bfs":
             assert bfs_policy is not None
             a = int((torch.tensor([obs], dtype=torch.float32) @ bfs_policy).argmax(dim=1))
         elif kind == "substrate":
-            a = substrate_decision(substrate, obs, growth=int(arm["max_forks_per_tick"]) > 0)
+            if substrate_policy is None:
+                a = substrate_decision(substrate, obs, growth=True)
+            else:
+                features = read_observation(substrate, obs)
+                a = ridge_action(torch.cat((features, features.new_ones(1))), substrate_policy)
+                advance_development(substrate)
         else:
             raise ValueError(kind)
         decisions += 1
@@ -230,7 +310,8 @@ def run_episode(arm_name: str, arm: dict[str, Any], layout: M.Layout, seed: int,
         "success": bool(pos == goal), "decisions": decisions, "collisions": collisions,
         "no_action_count": no_action,
         "oracle_steps": M.bfs_distance(layout, start, goal),
-        "decoder_mode": "spatial_centroid" if kind == "substrate" else kind,
+        "decoder_mode": (("dev_ridge" if substrate_policy is not None else "spatial_centroid")
+                         if kind == "substrate" else kind),
         "supervision_mode": arm.get("supervision_mode", "none"),
         "snr_mode": arm.get("snr_mode", "n/a"),
         "elig_presynaptic": "delivered" if kind == "substrate" else "n/a",
@@ -240,6 +321,8 @@ def run_episode(arm_name: str, arm: dict[str, Any], layout: M.Layout, seed: int,
         live = (substrate.caste == CASTE_CON) & (substrate.alpha > 0.1)
         rec["live_nodes_final"] = int(live.sum())
         rec["forks_total"] = int(substrate._fork_total)
+        rec["gate_passes"] = int(substrate._gate_pass_total)
+        rec["development_ticks"] = int(substrate.dev_tick_count)
     rec["config"] = {k: v for k, v in arm.items() if k != "kind"}
     rec["config_hash"] = hashlib.sha256(json.dumps(rec["config"], sort_keys=True).encode()).hexdigest()[:16]
     return rec
@@ -247,7 +330,9 @@ def run_episode(arm_name: str, arm: dict[str, Any], layout: M.Layout, seed: int,
 
 def source_hashes() -> dict[str, str]:
     out = {}
-    for name in ("benchmark_maze.py", "maze_env.py", "symplectic_rf.py"):
+    for name in ("benchmark_maze.py", "maze_env.py", "symplectic_rf.py", "test_substrate_fixes.py",
+                 "experiments/maze_receipts.py", "experiments/maze_linear_history.py",
+                 "experiments/maze_filter_control.py", "experiments/run_environment.py"):
         out[name] = hashlib.sha256((ROOT / name).read_bytes()).hexdigest()
     return out
 
@@ -255,12 +340,17 @@ def source_hashes() -> dict[str, str]:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--arms", nargs="+", default=list(ARMS), choices=list(ARMS))
-    p.add_argument("--split", choices=["dev", "held", "held2"], default="held")
+    p.add_argument("--split", choices=["dev", "held", "held2", "fresh"], default="dev")
     p.add_argument("--layouts", nargs="*", default=None, help="layout ids; default = all in the split")
+    p.add_argument("--fresh-layout-seeds", nargs="+", type=int, help="predeclared new layout seeds for --split fresh")
+    p.add_argument("--layout-size", type=int, choices=(M.DEV_SIZE, M.HELD_SIZE),
+                   help="explicit size for --split fresh")
     p.add_argument("--seeds", type=int, nargs="+", default=[0])
-    p.add_argument("--output", type=Path, default=Path("experiments/results/maze_v2.jsonl"))
-    p.add_argument("--resume", action="store_true",
-                   help="append to --output and skip (arm, layout, seed) triples already recorded there")
+    p.add_argument("--output", type=Path, default=Path("experiments/results/maze_v3.jsonl"))
+    p.add_argument("--resume", action="store_true", help="resume an exactly matching prospective manifest")
+    p.add_argument("--max-decisions", type=int, default=M.MAX_DECISIONS)
+    p.add_argument("--decoder", choices=("dev_ridge", "spatial_centroid"), default="dev_ridge")
+    p.add_argument("--supersedes", type=Path, help="record the fingerprint of the earlier run this output replaces")
     args = p.parse_args(argv)
 
     dev = M.dev_layouts()
@@ -269,49 +359,104 @@ def main(argv: list[str] | None = None) -> int:
     M.check_disjoint(dev, held)
     M.check_disjoint(dev, held2)
     M.check_disjoint(held, held2)
-    layouts = {"dev": dev, "held": held, "held2": held2}[args.split]
-    if args.layouts:
-        layouts = [l for l in layouts if l.layout_id in set(args.layouts)]
+    if args.split == "fresh":
+        if args.layout_size is None or not args.fresh_layout_seeds:
+            p.error("fresh layouts require --layout-size and --fresh-layout-seeds")
+        layouts = [M.make_layout(seed, args.layout_size, "fresh") for seed in args.fresh_layout_seeds]
+        prior = {layout.sha256 for layout in dev + held + held2} | M.calibration_pool_hashes()
+        hashes = {layout.sha256 for layout in layouts}
+        if hashes & prior or len(hashes) != len(layouts):
+            p.error("fresh layout hashes must be distinct from each other and recorded pools")
+    else:
+        if args.fresh_layout_seeds or args.layout_size is not None:
+            p.error("fresh-layout options require --split fresh")
+        layouts = {"dev": dev, "held": held, "held2": held2}[args.split]
+    if args.layouts is not None:
+        selected = set(args.layouts)
+        known = {layout.layout_id for layout in layouts}
+        if not selected or len(selected) != len(args.layouts) or not selected <= known:
+            p.error("choose unique layouts from the selected split")
+        layouts = [layout for layout in layouts if layout.layout_id in selected]
+    if len(set(args.arms)) != len(args.arms) or len(set(args.seeds)) != len(args.seeds):
+        p.error("arms and seeds must be unique")
+    if args.max_decisions < 1:
+        p.error("max-decisions must be positive")
 
-    bfs_policy = None
-    if "linear_matched_bfs" in args.arms:
-        bfs_policy = fit_bfs_ridge(dev)     # trained on dev only, for every split
-    filter_policy = None
-    if "linear_matched_filter" in args.arms:
-        import experiments.maze_filter_control as FC
-        import experiments.maze_linear_history as HL
-        X, y = FC.collect(dev, M.SCENT_RADIUS, FILTER_ALPHA)
-        filter_policy = HL.fit_ridge(X, y)  # dev only
-
-    hashes = source_hashes()
+    torch.set_num_threads(1)
+    path = maze_receipts.manifest_path(args.output)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    total = len(args.arms) * len(layouts) * len(args.seeds)
-    done = 0
-    recorded: set[tuple[str, str, int]] = set()
-    if args.resume and args.output.exists():
-        for line in args.output.read_text(encoding="utf-8").splitlines():
-            if line.strip():
-                r = json.loads(line)
-                recorded.add((r["arm"], r["layout_id"], int(r["seed"])))
-        print(f"resume: {len(recorded)} episodes already recorded, skipping them", flush=True)
-    with args.output.open("a" if args.resume else "w", encoding="utf-8") as out:
-        for arm_name in args.arms:
-            arm = ARMS[arm_name]
+    lock_folder = args.output.with_name(args.output.name + ".state")
+    lock_folder.mkdir(exist_ok=True)
+    try:
+        with lock(lock_folder):
+            return collect_run(args, layouts, dev, path)
+    except (KeyError, OSError, TypeError, ValueError) as exc:
+        p.error(str(exc))
+
+
+def collect_run(args, layouts, dev, manifest_file):
+    if args.supersedes is not None and args.supersedes.resolve() == args.output.resolve():
+        raise ValueError("choose a new output when superseding an earlier run")
+    supersedes = ({"file": args.supersedes.name, "sha256": hashlib.sha256(args.supersedes.read_bytes()).hexdigest()}
+                  if args.supersedes is not None else None)
+    bfs_policy = fit_bfs_ridge(dev) if "linear_matched_bfs" in args.arms else None
+    filter_policy = history_policy = substrate_policy = calibration = None
+    if args.output.exists() and not args.resume:
+        raise FileExistsError(f"choose a fresh output path: {args.output}")
+    if args.resume and not manifest_file.exists():
+        raise ValueError("resume requires the original prospective manifest")
+    if not args.resume and manifest_file.exists():
+        raise FileExistsError(f"choose a fresh manifest path: {manifest_file}")
+    if "linear_matched_filter" in args.arms or "linear_matched_history" in args.arms:
+        from experiments import maze_linear_history as H
+        if "linear_matched_filter" in args.arms:
+            from experiments import maze_filter_control as F
+            filter_policy = H.fit_ridge(*F.collect(dev, M.SCENT_RADIUS, FILTER_ALPHA))
+        if "linear_matched_history" in args.arms:
+            history_policy = H.fit_ridge(*H.collect(dev, M.SCENT_RADIUS, ARMS["linear_matched_history"]["history"]))
+    if args.decoder == "dev_ridge" and any(ARMS[arm]["kind"] == "substrate" for arm in args.arms):
+        substrate_policy, calibration = calibrate_substrate_decoder(dev)
+        if args.split != "dev" and not calibration["calibrated"]:
+            raise ValueError("decoder did not beat the training-majority control on development folds")
+
+    plan = {"schema": maze_receipts.SCHEMA, "protocol": PROTOCOL, "split": args.split,
+            "arms": {name: ARMS[name] for name in args.arms},
+            "layouts": {layout.layout_id: {"sha256": layout.sha256, "size": layout.size} for layout in layouts},
+            "seeds": sorted(args.seeds), "max_decisions": args.max_decisions,
+            "decoder": args.decoder, "decoder_calibration": calibration, "scent_radius": M.SCENT_RADIUS,
+            "source_hashes": source_hashes(), "environment": environment_fingerprint(), "supersedes": supersedes}
+    if args.resume:
+        if read(manifest_file) != plan:
+            raise ValueError("resume manifest differs in protocol, factors, source, configuration or environment")
+        previous = maze_receipts.read_rows(args.output) if args.output.exists() else []
+        recorded = maze_receipts.verify_rows(plan, previous, complete=False)
+    else:
+        write(manifest_file, plan)
+        previous, recorded = [], set()
+    failed = sum(row["status"] == "error" for row in previous)
+    with args.output.open("a" if args.resume else "x", encoding="utf-8") as out:
+        for name in args.arms:
             for layout in layouts:
                 for seed in args.seeds:
-                    if (arm_name, layout.layout_id, int(seed)) in recorded:
-                        done += 1
+                    key = (name, layout.layout_id, seed)
+                    if key in recorded:
                         continue
-                    rec = run_episode(arm_name, arm, layout, seed, bfs_policy, filter_policy=filter_policy)
-                    rec["source_hashes"] = hashes
-                    out.write(json.dumps(rec, sort_keys=True) + "\n")
+                    identity = maze_receipts.factors(plan, *key)
+                    try:
+                        episode = run_episode(name, ARMS[name], layout, seed, bfs_policy,
+                            max_decisions=args.max_decisions, filter_policy=filter_policy,
+                            history_policy=history_policy, substrate_policy=substrate_policy)
+                        row = {**episode, **identity, "status": "complete"}
+                    except (ArithmeticError, RuntimeError, ValueError) as exc:
+                        row = {**identity, "record_type": "maze_episode", "status": "error",
+                               "error": f"{type(exc).__name__}: {exc}"}
+                        failed += 1
+                    out.write(json.dumps(row, sort_keys=True, allow_nan=False) + "\n")
                     out.flush()
-                    done += 1
-                    print(f"[{done}/{total}] {arm_name:26s} {layout.layout_id:10s} seed={seed} "
-                          f"success={rec['success']} decisions={rec['decisions']} "
-                          f"no_action={rec['no_action_count']} wall={rec['wall_seconds']}s", flush=True)
-    print(f"Wrote {args.output}")
-    return 0
+                    os.fsync(out.fileno())
+                    print(name, layout.layout_id, seed, row["status"], row.get("decisions"), flush=True)
+    print(f"Wrote {args.output} with {manifest_file.name}; error episodes: {failed}")
+    return int(bool(failed))
 
 
 if __name__ == "__main__":

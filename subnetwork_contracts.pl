@@ -1,6 +1,7 @@
 :- module(subnetwork_contracts, [
     validate_component/2,
     compose_components/5,
+    check_link_assumptions/4,
     boundary_preserved/2
 ]).
 
@@ -133,6 +134,31 @@ valid_connection(Left, Right, connect(OutName, InName)) :-
     Right = subnetwork(_, _, _, _, RightPorts, _, _, _, _),
     memberchk(port(OutName, out, Signal, _), LeftPorts),
     memberchk(port(InName, in, Signal, _), RightPorts).
+
+
+% Literal interface check before any behavioral interpretation. Constraints on
+% connected input ports and requires(In, Condition) assumptions need an
+% identical output constraint or ensures(Out, Condition) declaration.
+% Establishing that a declared guarantee has physical evidence is a separate step.
+check_link_assumptions(Left, Right, Connections, Report) :-
+    compose_components(Left, Right, Connections, _, Structure),
+    (   Structure == ok
+    ->  Left = subnetwork(_, _, _, _, LeftPorts, _, Guarantees, _, _),
+        Right = subnetwork(_, _, _, _, RightPorts, Assumptions, _, _, _),
+        findall(missing(Out, In, Condition),
+            (member(connect(Out, In), Connections),
+             memberchk(port(Out, out, _, Given), LeftPorts),
+             memberchk(port(In, in, _, Needed), RightPorts),
+             (member(Condition, Needed); member(requires(In, Condition), Assumptions)),
+             \+ memberchk(Condition, Given),
+             \+ memberchk(ensures(Out, Condition), Guarantees)), Missing),
+        sort(Missing, Unique),
+        ( Unique == [] -> Report = supported_declarations
+        ; Report = unmet(Unique)
+        )
+    ;   Report = Structure
+    ).
+
 
 external_ports(Id, Ports, Connections, Side, External) :-
     findall(port_ref(Id, Name, Direction, Signal, Constraints),

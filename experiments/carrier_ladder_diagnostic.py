@@ -94,6 +94,7 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
     instrument_fork_gate(substrate)
 
     stage_rows: dict[float, list[dict[str, Any]]] = {hz: [] for hz in STAGES_HZ}
+    lifecycle = {hz: [] for hz in STAGES_HZ}
     tick = 0
     phase = 0.0
     for stage_index, frequency in enumerate(STAGES_HZ):
@@ -111,6 +112,7 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
             substrate._err_accum.zero_()
             substrate._err_count = 0
             stage_rows[frequency].extend(substrate.fork_gate_rows)
+            lifecycle[frequency].append(substrate.fork_lifecycle_this_tick)
             tick += 1
 
     stages = []
@@ -126,6 +128,7 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
             entry["first_failed"][row.get("first_failed_gate") or "ALL_GATES_PASSED"] += 1
         stages.append({
             "drive_hz": frequency,
+            "lifecycle": lifecycle[frequency],
             "parent_events_in_stage": sum(v["parent_events"] for v in by_band.values()),
             "offspring_in_stage": sum(v["offspring"] for v in by_band.values()),
             "bands": {
@@ -140,7 +143,7 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
         })
 
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "source_hashes": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest()
                           for p in (Path(__file__).resolve(), ROOT / "symplectic_rf.py",
                                     ROOT / "experiments/fork_gate_diagnostic.py", ROOT / "test_substrate_fixes.py")},
@@ -150,6 +153,7 @@ def run(routing: str, snr_mode: str, strategy: str, seed: int, max_forks_per_tic
         "strategy": strategy,
         "inherit_baseline": bool(inherit_baseline),
         "growth_routing": growth_routing,
+        "growth_routing_scope": ("label_conditioned_diagnostic" if growth_routing == "carrier_matched" else "independent"),
         "seed": int(seed),
         "config": {
             "pre_ticks": PRE_TICKS, "stage_ticks": STAGE_TICKS, "stages_hz": list(STAGES_HZ),
@@ -175,7 +179,7 @@ def main(argv: list[str] | None = None) -> int:
                    help="standard = v1g (substrate input_routing); carrier_matched = v2g (anchors plus nodes at the drive carrier)")
     p.add_argument("--phase-policy", choices=("continuous", "abrupt"), default="continuous")
     p.add_argument("--snr-threshold", type=float, default=3.0)
-    p.add_argument("--output", type=Path, default=Path("experiments/results/carrier_ladder_v2.jsonl"))
+    p.add_argument("--output", type=Path, default=Path("experiments/results/carrier_ladder_v3.jsonl"))
     args = p.parse_args(argv)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     if len(set(args.seeds)) != len(args.seeds):
