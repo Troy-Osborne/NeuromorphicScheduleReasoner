@@ -1,0 +1,14 @@
+{
+  "schema": "nsr.queue_pack/1",
+  "name": "discovery-goal-v1",
+  "purpose": "G1: development function discovery; manually review evidence, not a held-out claim.",
+  "max_jobs": 7,
+  "max_timeout_seconds": 50400,
+  "stages": [
+    {
+      "id": "discovery",
+      "plan": "discovery_dev_v3.json",
+      "git_blob": "7d356da85d3321d67b0d4b18883dec678878b17d"
+    }
+  ]
+}

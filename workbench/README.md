@@ -58,6 +58,10 @@ python -m workbench evidence list
 python -m workbench evidence inspect ARTIFACT_ID
 ```
 
+## Goal-directed research
+
+Open **Research frontier** from the Research desk. The reviewed agenda distinguishes immediately useful experiments, diagnostics, and blocked follow-up work. Load focused packs for G0/G1/G2, preview the source pins and explicitly import only after reviewing prerequisites. No automatic scientific promotion or scheduling is performed. See [the agenda](../docs/research_agenda_2026-11-29.md) for commands, evidence and decisions.
+
 ## Native repository integration
 
 * Native batch lab loads actual `experiments/plans/*.json`, previews via

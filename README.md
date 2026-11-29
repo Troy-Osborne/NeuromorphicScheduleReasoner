@@ -36,6 +36,10 @@ python -m workbench issues run batches/rapid-issue-check-01
 
 [Workbench guide and verification commands](workbench/README.md)
 
+## Current research goals
+
+Start with [the reviewed research agenda](docs/research_agenda_2026-11-29.md) and the workbench **Research frontier**. After local verification, run focused discovery and relay replication packs separately; execution success does not certify a scientific claim.
+
 ## Choose a research path
 
 | Question | Where to start |

@@ -9,6 +9,7 @@
 :- use_module(library(lists)).
 :- use_module(library(error)).
 :- use_module(patterns).
+:- use_module(research_goals).
 :- use_module(reduction_patterns).
 :- dynamic root_directory/1.
 :- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
@@ -18,6 +19,8 @@
 :- http_handler(root('guide.js'), workbench_asset('guide.js'), [method(get)]).
 :- http_handler(root('navigation.css'), workbench_asset('navigation.css'), [method(get)]).
 :- http_handler(root('quick-check.json'), workbench_asset('queue_packs/quick_check_v1.json'), [method(get)]).
+:- http_handler(root('discovery-goal.json'), workbench_asset('queue_packs/discovery_goal_v1.json'), [method(get)]).
+:- http_handler(root('cascade-goal.json'), workbench_asset('queue_packs/cascade_goal_v1.json'), [method(get)]).
 
 % Trusted local extensions may contribute more navigation facts/rules.
 :- multifile tab/2, available/3.
@@ -172,10 +175,12 @@ dispatch_request(Request) :-
         findall(V,layout_tab(S,V),Layouts), append([BaseTabs,CustomTabs,Layouts],Tabs),
         findall(W,studio_descriptor(S,W),StudioWidgets),
         research_frontier(Tracks),
+        research_goals(Goals),
         reply_json_dict(_{
             tabs:Tabs,
             state:S,
             frontier:Tracks,
+            goals:Goals,
             studio_widgets:StudioWidgets
         })
     ; A == pattern_preview ->
