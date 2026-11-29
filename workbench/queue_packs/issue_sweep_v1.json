@@ -1,0 +1,13 @@
+{
+  "schema": "nsr.queue_pack/1",
+  "name": "issue-sweep-2026-11-29-v1",
+  "purpose": "Sequential execution-only smoke, frozen cascade replication, functional discovery development, and matched tempo comparison. Retain failures and distinguish replication from fresh holdout.",
+  "max_jobs": 24,
+  "max_timeout_seconds": 172800,
+  "stages": [
+    {"id": "smoke", "plan": "smoke_v3.json", "git_blob": "9b24ed9fc812f001a6c8c32b6260febfc573ab99"},
+    {"id": "cascade", "plan": "cascade_holdout_fixed8_v3.json", "git_blob": "7e542fd2c3da5c4a87f224ab910bcd8ec94054df"},
+    {"id": "discovery", "plan": "discovery_dev_v3.json", "git_blob": "7d356da85d3321d67b0d4b18883dec678878b17d"},
+    {"id": "tempo", "plan": "matched_tempo_v3_batch_v3.json", "git_blob": "c0b2a9f2aed233e5716d6833f9da67bf2789fac4"}
+  ]
+}

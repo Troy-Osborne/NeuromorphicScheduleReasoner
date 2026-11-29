@@ -73,3 +73,7 @@ recovery, priority, immutable definitions and evidence indexing. The integration
 build has not run a real pinned NSR physical batch, SWI-Prolog, or HTTP runtime
 in this environment. Run the commands above on the actual repository before
 using it for long-running research. No scientific results were generated here.
+
+## V0.4 bulk experiment packs and workspace studio
+
+See [WORKBENCH_V04.md](WORKBENCH_V04.md) for the quick-check queue, 24-job issue sweep, evidence export and shared revisioned tab designer. Do the quick check before leaving the long campaign unattended.
