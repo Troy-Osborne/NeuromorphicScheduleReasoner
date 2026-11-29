@@ -22,6 +22,7 @@ progress{display:block;width:100%;height:.55rem;accent-color:var(--mint);margin:
     <article id="body" tabindex="-1"></article>
   </div>
 </main>
+<script src="/sprint.js"></script>
 <script src="/property_lab.js"></script>
 <script src="/studio.js"></script>
 <script src="/guide.js"></script>
@@ -47,7 +48,7 @@ if(action==='probe')field(f,'name','Structure',s.unprobed);
 const go=el('button',({new_campaign:'Queue this plan',campaign:'Queue campaign',push:'Queue',step:'Run',test:'Test',structure:'Save',class:'Save',probe:'Measure'})[action]);go.className='primary';f.append(go);p.append(f);
 f.onsubmit=async e=>{e.preventDefault();go.disabled=true;try{const form=new FormData(f);const data=Object.fromEntries(form);if(action==='new_campaign')data.selectors=form.getAll('selectors');const v=await api(action,data);if(action==='test')testRun=v;await refresh();note.textContent=action==='test'?(v.ok?v.tests+' tests passed':'Tests failed; see output'):'Saved'}catch(err){note.textContent=err.message}finally{go.disabled=false}}}
 const navigation = [
- ['Run', ['desk','experiments','packs','native','test']],
+ ['Run', ['desk','sprint','experiments','packs','native','test']],
  ['Review', ['repository','insights','frontier']],
  ['Build', ['patterns','composites','scripting','graph_editor','studio','builder']],
  ['Reference', ['interfaces','plugins']]
@@ -86,7 +87,7 @@ renderNavigation();
 body.replaceChildren();
 const title=el('h1',tab.title);title.tabIndex=-1;body.append(title);
 if(active==='experiments'){body.append(el('p',s.completed+' completed · '+s.pending+' queued'));const p=panel('Recent observations');if(!s.recent.length)p.append(el('p','Run a case to record the first observation.'));for(const r of s.recent)raw(p,'#'+r.id+' · '+r.selector+' · '+r.operation,r)}
-if(active==='scripting'||active==='graph_editor')openPropertyLab(active);else if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(active==='packs')packLab(s);else if(active==='studio')studioLab(s);else if(tab.layout)renderStudioTab(s,tab);else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)if(Object.hasOwn(labels,a))actionForm(a,s);
+if(active==='sprint')sprintDesk();else if(active==='scripting'||active==='graph_editor')openPropertyLab(active);else if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(active==='packs')packLab(s);else if(active==='studio')studioLab(s);else if(tab.layout)renderStudioTab(s,tab);else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)if(Object.hasOwn(labels,a))actionForm(a,s);
 if(active==='test'&&testRun)panel('Last test run').append(el('pre',testRun.log));
 if(active==='composites'){booleanLibrary();const p=panel('Registered definitions');for(const [name,criteria] of Object.entries(s.classes))p.append(el('p',name+' requires '+criteria.join(' and ')));for(const n of s.structures)p.append(el('p',n+(s.unprobed.includes(n)?' · ready to probe':' · measured')));if(!s.structures.length&&!Object.keys(s.classes).length)p.append(el('p','Save a structure or define a class above.'))}
 for(const x of tab.items)panel(x.name).append(el('p',x.detail));

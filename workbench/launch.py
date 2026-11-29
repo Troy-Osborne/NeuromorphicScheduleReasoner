@@ -46,6 +46,7 @@ def main(argv=None, *, database=None):
             if stop_file and stop_file.exists():
                 return 0
             worker.tick()
+            A.sprint.tick(db)
             result = tick(db)
             time.sleep(.25 if result else 1)
         return server.returncode

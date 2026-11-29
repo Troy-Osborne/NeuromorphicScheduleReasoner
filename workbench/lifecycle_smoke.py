@@ -37,10 +37,23 @@ def main():
                 else:
                     raise RuntimeError("Server/worker startup timed out")
                 if launch == 0:
+                    sprint_id = post("sprint_start")["id"]
+                    assert post("sprint_start")["id"] == sprint_id
                     script = post("property_catalog")["templates"]["octonion"]
                     ident = post("script_submit", scripts=[script])["run_ids"][0]
                 else:
                     assert post("property_run", id=ident)["script"] == script
+                    deadline = time.monotonic() + 60
+                    while time.monotonic() < deadline:
+                        report = post("sprint_report", id=sprint_id, evidence=True)
+                        if report["finished"]:
+                            break
+                        time.sleep(.25)
+                    else:
+                        raise RuntimeError("Sprint did not finish after restart")
+                    assert all(s["status"] in ("done", "skipped") for s in report["stages"]), report
+                    assert any(s.get("evidence") for s in report["stages"])
+                    assert post("sprint_review", id=sprint_id, note="Lifecycle smoke")["id"] == sprint_id
             finally:
                 stop.touch()
                 try:

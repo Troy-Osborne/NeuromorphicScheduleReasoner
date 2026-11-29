@@ -79,6 +79,7 @@ def parser_for_cli():
 
     categories = {}
     for area, help_text in (
+        ("sprint", "start the current sprint or export its evidence"),
         ("pack", "preview, import and inspect experiment packs"),
         ("plan", "preview and save native batch plans"),
         ("queue", "inspect or change native runs"),
@@ -140,6 +141,10 @@ def parser_for_cli():
             lambda db, a: apparatus.apply(db, "inspect_artifact", {"artifact_id": a.id}), (("id", int),))
     command("evidence", "scan", "index repository evidence",
             lambda db, _a: apparatus.apply(db, "scan_repository", {}))
+    from workbench import sprint
+    command("sprint", "start", "queue the current frozen revision", lambda db, _: sprint.start(db))
+    command("sprint", "list", "list sprint revisions and local runs", lambda db, _: sprint.desk(db))
+    command("sprint", "report", "export all stage evidence", lambda db, a: sprint.report(db, a.id, True), (("id", str),))
     command("campaign", "list", "list symbolic campaigns",
             lambda db, _a: apparatus.operations.dashboard(db)["runs"])
     command("campaign", "submit", "queue a symbolic campaign JSON plan",

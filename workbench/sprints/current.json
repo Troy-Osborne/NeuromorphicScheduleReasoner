@@ -1,0 +1,572 @@
+{
+  "schema": "nsr.sprint/1",
+  "revision": "02-alternativity",
+  "title": "Repeated operands across the Cayley\u2013Dickson boundary",
+  "stages": [
+    {
+      "id": "quaternion_control",
+      "when": {},
+      "validate": "Confirm both sides agree for every row before interpreting later stages.",
+      "script": {
+        "schema": "nsr.property-script/1",
+        "algebra": "quaternion",
+        "properties": [
+          "associativity",
+          "left_distributivity",
+          "right_distributivity"
+        ],
+        "operands": [
+          [
+            [
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1
+            ]
+          ],
+          [
+            [
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              1,
+              1,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              1
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "octonion_replay",
+      "when": {
+        "quaternion_control": "all_equal"
+      },
+      "validate": "Check that the grouped products have opposite e7 coefficients.",
+      "script": {
+        "schema": "nsr.property-script/1",
+        "algebra": "octonion",
+        "properties": [
+          "associativity"
+        ],
+        "operands": [
+          [
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "octonion_repeated",
+      "when": {
+        "octonion_replay": "counterexample"
+      },
+      "validate": "Check both repeated-operand cases for equality.",
+      "script": {
+        "schema": "nsr.property-script/1",
+        "algebra": "octonion",
+        "properties": [
+          "associativity"
+        ],
+        "operands": [
+          [
+            [
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ]
+          ],
+          [
+            [
+              0,
+              1,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sedenion_boundary",
+      "when": {
+        "octonion_repeated": "all_equal"
+      },
+      "validate": "Compare (xx)y and x(xy) for x=e1+e10 and y=e4. Record the differing coordinate.",
+      "script": {
+        "schema": "nsr.property-script/1",
+        "algebra": "sedenion",
+        "properties": [
+          "associativity"
+        ],
+        "operands": [
+          [
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "component_controls",
+      "when": {
+        "sedenion_boundary": "counterexample"
+      },
+      "validate": "Check whether each isolated basis term regains equality.",
+      "script": {
+        "schema": "nsr.property-script/1",
+        "algebra": "sedenion",
+        "properties": [
+          "associativity"
+        ],
+        "operands": [
+          [
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ],
+          [
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "sedenion_control",
+      "when": {
+        "sedenion_boundary": "counterexample"
+      },
+      "validate": "Check both distributive laws on the exact inputs that broke left alternativity.",
+      "script": {
+        "schema": "nsr.property-script/1",
+        "algebra": "sedenion",
+        "properties": [
+          "left_distributivity",
+          "right_distributivity"
+        ],
+        "operands": [
+          [
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "alternate_probe",
+      "when": {
+        "sedenion_boundary": "all_equal"
+      },
+      "validate": "If the preregistered witness did not reproduce, inspect this second frozen mixture and report both results.",
+      "script": {
+        "schema": "nsr.property-script/1",
+        "algebra": "sedenion",
+        "properties": [
+          "associativity"
+        ],
+        "operands": [
+          [
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "id": "control_diagnostic",
+      "when": {
+        "quaternion_control": "counterexample"
+      },
+      "validate": "If the quaternion control failed, inspect the identity/basis product before interpreting any octonion results.",
+      "script": {
+        "schema": "nsr.property-script/1",
+        "algebra": "quaternion",
+        "properties": [
+          "associativity"
+        ],
+        "operands": [
+          [
+            [
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0
+            ]
+          ]
+        ]
+      }
+    }
+  ]
+}

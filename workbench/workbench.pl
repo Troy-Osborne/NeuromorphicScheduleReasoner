@@ -15,6 +15,7 @@
 :- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
 :- http_handler(root(.), home, [method(get)]).
 :- http_handler(root(api), api, [method(post)]).
+:- http_handler(root('sprint.js'), workbench_asset('sprint.js'), [method(get)]).
 :- http_handler(root('property_lab.js'), workbench_asset('property_lab.js'), [method(get)]).
 :- http_handler(root('studio.js'), workbench_asset('studio.js'), [method(get)]).
 :- http_handler(root('guide.js'), workbench_asset('guide.js'), [method(get)]).
@@ -25,6 +26,7 @@
 
 % Trusted local extensions may contribute more navigation facts/rules.
 :- multifile tab/2, available/3.
+tab(sprint, 'Sprint autorun').
 tab(scripting, 'User scripting').
 tab(graph_editor, 'Typed graph editor').
 tab(desk, 'Research desk').
@@ -42,6 +44,10 @@ tab(patterns, 'Network pattern lab').
 tab(frontier, 'Research frontier').
 tab(insights, 'Insights').
 
+available(sprint, _, sprint_desk).
+available(sprint, _, sprint_start).
+available(sprint, _, sprint_report).
+available(sprint, _, sprint_review).
 available(scripting, _, property_catalog).
 available(scripting, _, script_submit).
 available(scripting, _, property_run).
