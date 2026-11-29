@@ -11,6 +11,7 @@ async function openPropertyLab(key) {
 
 function labSelect(parent, label, choices) {
  const wrapper = el('label', label), select = el('select');
+ select.setAttribute('aria-label',label);
  for (const name of choices) select.append(new Option(name, name));
  wrapper.append(select); parent.append(wrapper);
  return select;

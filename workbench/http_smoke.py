@@ -93,7 +93,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert post("state")["state"]["probes"][0]["matches"]==["even_at_origin"]
         post("campaign")
         assert "campaign" not in next(t for t in post("state")["tabs"] if t["key"]=="experiments")["actions"]
-        assert post("test")["ok"]
+        suite = post("test")
+        assert suite["ok"], suite["log"]
         print("HTTP smoke passed")
     finally:
         proc.terminate()
