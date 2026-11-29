@@ -41,7 +41,7 @@ def validate(root, plan):
 
 
 def existing(root):
-    p = root/'experiments'/'plans'
+    p = root.resolve()/'experiments'/'plans'
     return [f.name for f in sorted(p.glob('*.json')) if f.is_file() and not f.is_symlink() and f.resolve() == f]
 
 
@@ -110,7 +110,7 @@ def finish(db,key,code,message='',status=None,attempt=None):
 class Worker:
     """One native child at a time. No shell; native outputs never rewritten."""
     def __init__(self,db,root):
-        self.db,self.root=db,root
+        self.db,self.root=db,root.resolve()
         self.process=None
         self.run=None
         self.attempt=None
@@ -180,6 +180,7 @@ def save_pattern(db, data):
 
 
 def snapshot(db,root):
+    root = root.resolve()
     plans=[dict(id=k,name=n,created=t) for k,n,t in db.execute('SELECT id,name,created FROM wb_plans ORDER BY created DESC')]
     cols='id plan_id priority status created started finished exit_code message attempt'.split()
     runs=[dict(zip(cols,r)) for r in db.execute('SELECT '+','.join(cols)+' FROM wb_runs ORDER BY created DESC')]

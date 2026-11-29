@@ -1,0 +1,452 @@
+{
+  "generator": {
+    "parent": "c30ad15bef5442f66efd9a21c6985fdbeae6aa5a42a35238e2b73266c5a8bf6b",
+    "case": 0,
+    "reason": "permute_counterexample",
+    "scripts": [
+      {
+        "algebra": "octonion",
+        "operands": [
+          [
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ]
+          ],
+          [
+            [
+              0,
+              0,
+              0,
+              0,
+              1,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0
+            ],
+            [
+              0,
+              1,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0
+            ]
+          ]
+        ],
+        "properties": [
+          "associativity"
+        ],
+        "schema": "nsr.property-script/1"
+      }
+    ]
+  },
+  "parent_run": {
+    "id": "c30ad15bef5442f66efd9a21c6985fdbeae6aa5a42a35238e2b73266c5a8bf6b",
+    "script": {
+      "algebra": "octonion",
+      "operands": [
+        [
+          [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "properties": [
+        "associativity",
+        "left_distributivity",
+        "right_distributivity"
+      ],
+      "schema": "nsr.property-script/1"
+    },
+    "parent": null,
+    "rows": [
+      {
+        "case": 0,
+        "equal": false,
+        "left": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ],
+        "property": "associativity",
+        "right": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -1
+        ]
+      },
+      {
+        "case": 0,
+        "equal": true,
+        "left": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0
+        ],
+        "property": "left_distributivity",
+        "right": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          1,
+          0,
+          0
+        ]
+      },
+      {
+        "case": 0,
+        "equal": true,
+        "left": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0
+        ],
+        "property": "right_distributivity",
+        "right": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1,
+          0
+        ]
+      },
+      {
+        "case": 1,
+        "equal": true,
+        "left": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "property": "associativity",
+        "right": [
+          0,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "case": 1,
+        "equal": true,
+        "left": [
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "property": "left_distributivity",
+        "right": [
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "case": 1,
+        "equal": true,
+        "left": [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        "property": "right_distributivity",
+        "right": [
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "scope": "frozen_symbolic_cases",
+    "sources": {
+      "arithmetic": "18caa1dcadbae20bbcfe1b82fb272dc9130501161b7fcbc2325b5bf9bb2d1292",
+      "laws": "7658ebb20c3dfa14e5dbef845fa26ebd214466a5183a42f2e7938f0fd7fe0647"
+    }
+  },
+  "followup_run": {
+    "id": "fcbdecf65acb5aebc6b6ccc437b218d7ed4623e9ad0dfe3bc8d7a0f2cef57f77",
+    "script": {
+      "algebra": "octonion",
+      "operands": [
+        [
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ]
+      ],
+      "properties": [
+        "associativity"
+      ],
+      "schema": "nsr.property-script/1"
+    },
+    "parent": "c30ad15bef5442f66efd9a21c6985fdbeae6aa5a42a35238e2b73266c5a8bf6b",
+    "rows": [
+      {
+        "case": 0,
+        "equal": false,
+        "left": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -1
+        ],
+        "property": "associativity",
+        "right": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      },
+      {
+        "case": 1,
+        "equal": false,
+        "left": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          -1
+        ],
+        "property": "associativity",
+        "right": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1
+        ]
+      }
+    ],
+    "scope": "frozen_symbolic_cases",
+    "sources": {
+      "arithmetic": "18caa1dcadbae20bbcfe1b82fb272dc9130501161b7fcbc2325b5bf9bb2d1292",
+      "laws": "7658ebb20c3dfa14e5dbef845fa26ebd214466a5183a42f2e7938f0fd7fe0647"
+    }
+  }
+}

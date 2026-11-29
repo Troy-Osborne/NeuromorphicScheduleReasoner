@@ -72,6 +72,7 @@ def parser_for_cli():
 
     start = main.add_parser("launch", help="start the browser interface and worker")
     start.add_argument("--port", type=int, default=8080)
+    start.add_argument("--stop-file", type=Path, help="Exit when this file appears")
     start.add_argument("--worker-only", action="store_true")
     main.add_parser("guide", help="show the quick-check walkthrough")
     main.add_parser("status", help="summarize worker, queues and packs").set_defaults(run=status)
@@ -184,6 +185,8 @@ def main(argv=None):
         if args.area == "launch":
             from workbench import launch
             options = ["--worker-only"] if args.worker_only else ["--port", str(args.port)]
+            if args.stop_file:
+                options.extend(["--stop-file", str(args.stop_file)])
             return launch.main(options, database=args.db)
         if args.area == "issues":
             from experiments import rapid_issue_sweep

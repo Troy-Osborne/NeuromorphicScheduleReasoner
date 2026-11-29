@@ -22,7 +22,9 @@ def main(argv=None, *, database=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--worker-only", action="store_true")
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--stop-file", type=Path, help="Exit when this file appears")
     args = parser.parse_args(argv)
+    stop_file = args.stop_file.resolve() if args.stop_file else None
     database = Path(database).resolve() if database is not None else A.DB
     os.chdir(A.ROOT)
     db = A.open_db(database)
@@ -41,6 +43,8 @@ def main(argv=None, *, database=None):
                 f"workbench:serve({args.port}),thread_get_message(_)"],env=dict(os.environ,NSR_PYTHON=sys.executable,NSR_WORKBENCH_DB=str(database)))
             print(f"Local desk: http://127.0.0.1:{args.port}/",flush=True)
         while server is None or server.poll() is None:
+            if stop_file and stop_file.exists():
+                return 0
             worker.tick()
             result = tick(db)
             time.sleep(.25 if result else 1)
@@ -50,7 +54,11 @@ def main(argv=None, *, database=None):
     finally:
         if server is not None and server.poll() is None:
             server.terminate()
-            server.wait()
+            try:
+                server.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                server.kill()
+                server.wait()
         worker.close()
         db.close()
 

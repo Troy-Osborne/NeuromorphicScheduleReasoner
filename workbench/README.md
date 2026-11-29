@@ -139,3 +139,13 @@ are saved immutably; screens are downloadable but not yet in the native queue.
 No MCF dependency or Python execution code is introduced in this change.
 
     swipl -q -s workbench/test_reduction_patterns.pl -g run_tests -t halt
+
+### User scripting and typed graphs
+
+Open **Build → User scripting**, choose the quaternion or octonion template and select **Validate and run batch**. Edit the JSON array to submit several scripts together. Each script specifies its algebra, named properties and exact integer coefficient triples in basis order. One invalid script rejects the entire batch. Submissions run synchronously, with a limit of 256 comparisons. Replaying an identical batch with the same evaluator sources reuses the recorded runs.
+
+In the computational property registry, select a run and inspect both sides of each equation. **Generate follow-up draft** uses the first counterexample to propose two operand permutations, or negates the first operand of a matching case. Submitting the generated draft records its parent. Editing the draft starts an independent run. The first recorded campaign is in [examples/octonion_followup.json](examples/octonion_followup.json). Results apply to the listed symbolic operands.
+
+Open **Build → Typed graph editor** to select frozen inputs, add operations and wire them to earlier outputs of the required type. The final node supplies the result. **Evaluate and save** records the graph, inputs and output. The optional integer-valued **count_active** operation calls the sibling Spiking_Microcircuit_Composites project's mcf_ops module. Install NumPy in the launcher's Python environment and include the trusted MCF checkout on PYTHONPATH before starting the Workbench. Its source hash is included in the result.
+
+Run the live HTTP regression with `python -m workbench.http_smoke` and the stop/restart check with `python -m workbench.lifecycle_smoke`. Both require SWI-Prolog on PATH. The lifecycle check runs the public launcher twice on one port and database and verifies that recorded evidence survives shutdown.

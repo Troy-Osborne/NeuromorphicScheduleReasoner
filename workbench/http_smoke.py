@@ -30,12 +30,26 @@ with tempfile.TemporaryDirectory() as tmp:
                 break
             except OSError:
                 time.sleep(0.1)
+        else:
+            raise RuntimeError("Server did not accept HTTP requests")
         def post(action, **fields):
             req=urllib.request.Request(host+"/api",data=json.dumps(dict(action=action,**fields)).encode(),
                         headers={"Content-Type":"application/json","X-NSR-Workbench":"1"})
             with urllib.request.urlopen(req,timeout=30) as response:
                 return json.load(response)
         assert {"native","builder","patterns","frontier","packs","studio"} <= {t["key"] for t in post("state")["tabs"]}
+        catalog = post("property_catalog")
+        scripts = [catalog["templates"][k] for k in ("quaternion", "octonion")]
+        result = post("script_submit", scripts=scripts)
+        assert result["comparisons"] == 12
+        parent = result["run_ids"][1]
+        followup = post("property_followup", id=parent)
+        child = post("script_submit", scripts=followup["scripts"], parent=parent)
+        assert child["comparisons"] == 2
+        assert post("property_run", id=child["run_ids"][0])["parent"] == parent
+        assert post("property_run", id=parent)["rows"][0]["equal"] is False
+        graph = post("graph_save", nodes=[dict(op="x",inputs=[])], operands=scripts[0]["operands"][0], algebra="quaternion")
+        assert graph["type"] == "vector"
         goals=post("state")["goals"]
         assert [g["id"] for g in goals]==["G"+str(i) for i in range(8)]
         assert all(g["question"] and g["acceptance"] and g["next"] for g in goals)
@@ -44,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert post("pack_preview",text=response.read().decode("utf-8"))["jobs"]==jobs
         with urllib.request.urlopen(host+"/studio.js",timeout=5) as response:
             assert b"function studioLab" in response.read()
-        for asset in ("guide.js", "navigation.css"):
+        for asset in ("guide.js", "navigation.css", "property_lab.js"):
             with urllib.request.urlopen(host+"/"+asset,timeout=5) as response:
                 assert response.read()
         with urllib.request.urlopen(host+"/quick-check.json",timeout=5) as response:
@@ -81,7 +95,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert post("state")["state"]["probes"][0]["matches"]==["even_at_origin"]
         post("campaign")
         assert "campaign" not in next(t for t in post("state")["tabs"] if t["key"]=="experiments")["actions"]
-        assert post("test")["ok"]
+        suite = post("test")
+        assert suite["ok"], suite["log"]
         print("HTTP smoke passed")
     finally:
         proc.terminate()

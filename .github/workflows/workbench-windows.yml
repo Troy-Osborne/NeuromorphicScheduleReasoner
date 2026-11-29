@@ -1,0 +1,29 @@
+name: Windows Workbench lifecycle
+on:
+  pull_request:
+    paths:
+      - 'workbench/**'
+      - '.github/workflows/workbench-windows.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  lifecycle:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install SWI-Prolog
+        shell: pwsh
+        run: |
+          choco install swi-prolog --yes --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $bin = Join-Path $env:ProgramFiles 'swipl/bin'
+          if (!(Test-Path "$bin/swipl.exe")) { throw "SWI-Prolog executable missing" }
+          $bin >> $env:GITHUB_PATH
+      - run: python -m workbench.http_smoke
+      - run: python -m workbench.lifecycle_smoke
