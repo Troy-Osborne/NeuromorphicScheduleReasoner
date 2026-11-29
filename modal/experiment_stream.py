@@ -78,6 +78,20 @@ def step(db):
         return evidence
 
 
+def counterexamples(db, limit):
+    """Return newest measured violations of Box(equals_reference)."""
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    found = []
+    for (raw,) in db.execute("SELECT evidence FROM results ORDER BY id DESC"):
+        evidence = json.loads(raw)
+        if evidence["box"] is False:
+            found.append(evidence)
+            if len(found) == limit:
+                break
+    return found
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("database", type=Path)
@@ -91,6 +105,8 @@ def main():
     run.add_argument("--limit", type=int, help="stop after this many cases (default: continuous)")
     run.add_argument("--interval", type=float, default=1.0, help="seconds between cases")
     sub.add_parser("status")
+    search = sub.add_parser("counterexamples", help="show recent cases with a false box verdict")
+    search.add_argument("--limit", type=int, default=5)
     sub.add_parser("latest")
     sub.add_parser("model", help="print latest ground Prolog model")
     args = parser.parse_args()
@@ -112,6 +128,10 @@ def main():
                 count += 1
                 if count != args.limit:
                     time.sleep(args.interval)
+        elif args.action == "counterexamples":
+            if args.limit < 1:
+                parser.error("limit must be positive")
+            print(json.dumps(counterexamples(db, args.limit)))
         elif args.action == "push":
             push(db, args.tasks)
         elif args.action == "status":
