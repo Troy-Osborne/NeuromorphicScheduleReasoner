@@ -1,4 +1,5 @@
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 import tempfile
 import unittest
@@ -63,7 +64,8 @@ class PassiveDesk(unittest.TestCase):
     def test_old_records_stay_unattributed(self):
         old=self.path.with_name("old.sqlite")
         A.Q.initialize(old,["real"],False,17)
-        with sqlite3.connect(old) as legacy:
+        # sqlite3.Connection.__exit__ commits or rolls back, but does not close.
+        with closing(sqlite3.connect(old)) as legacy, legacy:
             legacy.execute("INSERT INTO results(task,case_id,evidence) VALUES('real',0,'{}')")
         migrated=A.Q.connect(old)
         try:
