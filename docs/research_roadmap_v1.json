@@ -1,0 +1,406 @@
+{
+  "schema": "nsr.research_roadmap/1",
+  "reviewed_main": "25d839c1d6eb7d70703268057ee866c84d7d4b74",
+  "advisory_only": true,
+  "phases": {
+    "I": "Scientific foundations",
+    "II": "Compositional intelligence",
+    "III": "Temporal computation",
+    "IV": "Learning and morphogenesis",
+    "V": "Autonomous scientific reasoning",
+    "VI": "Recursive architectures",
+    "VII": "Embodied intelligence"
+  },
+  "experiments": [
+    {
+      "id": "E01",
+      "phase": "I",
+      "status": "ready",
+      "requires": [],
+      "title": "Local integrity",
+      "hypothesis": "Native/symbolic apparatus preserves complete evidence on owner machine.",
+      "design": "G0 quick-check and combined tests; interrupted run/resume, export and tampered receipt fixtures.",
+      "gate": "No missing or duplicate trial keys; hash/receipt verification and local tests pass.",
+      "if_not": "Repair before any science; preserve failed logs."
+    },
+    {
+      "id": "E02",
+      "phase": "I",
+      "status": "ready",
+      "requires": [
+        "E01"
+      ],
+      "title": "Physical function inventory",
+      "hypothesis": "Nonconstant Boolean functions can be inferred independently of intended wiring.",
+      "design": "G1 discovery pack; seven candidates, three seeds, two amplitudes, four live/cut arms; reversed replay.",
+      "gate": "All declared keys, null zero and input separation; stable nonconstant table plus raw cut effects.",
+      "if_not": "Retain unresolved/constant candidates; freeze useful ones for E04."
+    },
+    {
+      "id": "E03",
+      "phase": "I",
+      "status": "ready",
+      "requires": [
+        "E01"
+      ],
+      "title": "Regenerative relay",
+      "hypothesis": "Frozen fixed8 transmits at depth two without saturation or persistence.",
+      "design": "G2 cascade pack, depth 1/2/4/8; matched middle-edge cut, raw current and spike margin.",
+      "gate": "Depth two all live 0/1/0 and cut 0/0/0; no near clamp; report deeper limits separately.",
+      "if_not": "If fails, diagnose current/phase/gain, do not scale."
+    },
+    {
+      "id": "E04",
+      "phase": "I",
+      "status": "design",
+      "requires": [
+        "E02"
+      ],
+      "title": "Fresh primitive contract",
+      "hypothesis": "Frozen useful functions survive new contexts beyond the discovery grid.",
+      "design": "Cross amplitude, phase and seed independently; history, quiet, rate-matched noise; live and cut; replicate NAND protocol.",
+      "gate": "Full finite grid agreement within stated domain, repeatability, frozen margin and recovery; unknown outside domain.",
+      "if_not": "Narrow contract or reject; never retune against holdout."
+    },
+    {
+      "id": "E05",
+      "phase": "I",
+      "status": "ready",
+      "requires": [
+        "E01"
+      ],
+      "title": "OR composition replication",
+      "hypothesis": "Fixed8 reproduces prior OR development observations.",
+      "design": "G3 physical_or_v1 dev and raw verifier; native2 reference, matched cuts; separately preregister fresh contexts.",
+      "gate": "Complete replay, predicted live/cut tables, recovery and margin; dev repeat not held-out.",
+      "if_not": "Fresh validation before OR used as general interface."
+    },
+    {
+      "id": "E06",
+      "phase": "II",
+      "status": "design",
+      "requires": [
+        "E03",
+        "E04",
+        "E05"
+      ],
+      "title": "Port compatibility",
+      "hypothesis": "Measured sender guarantees satisfy receiver assumptions.",
+      "design": "Cross pulse amplitude/rate/phase, lag, fan-in and fan-out; disconnected twins; vary one interface factor at a time.",
+      "gate": "Declare passing ranges, uncertainty and boundary failures; same behavior on matched new contexts.",
+      "if_not": "Introduce explicit adapter or restrict allowed links."
+    },
+    {
+      "id": "E07",
+      "phase": "II",
+      "status": "design",
+      "requires": [
+        "E06"
+      ],
+      "title": "Unseen heterogeneous graph",
+      "hypothesis": "Contracts predict a previously unbuilt NAND/OR/relay graph.",
+      "design": "Freeze two- and three-module topology, prediction and cut predictions before execution; complete truth table; raw spike delivery only.",
+      "gate": "All in-scope predictions pass including cut/recovery and no prohibited interference.",
+      "if_not": "Retain disagreement, localize boundary; don't silently patch prediction."
+    },
+    {
+      "id": "E08",
+      "phase": "II",
+      "status": "design",
+      "requires": [
+        "E07"
+      ],
+      "title": "Substitution and non-interference",
+      "hypothesis": "Different internal realization preserves downstream behavior within contract.",
+      "design": "Actual consumer reroute; isolated and partitioned twins; dense shared-policing positive counterexample; matched resource scope.",
+      "gate": "Matching output traces within frozen tolerance, unaffected observer and bounded delay; check shared resources.",
+      "if_not": "Restrict scope or use partitioned resources; record counterexample."
+    },
+    {
+      "id": "E09",
+      "phase": "II",
+      "status": "design",
+      "requires": [
+        "E08"
+      ],
+      "title": "Contract-guided synthesis and reduction",
+      "hypothesis": "Known rules build or simplify new functions without altering obligations.",
+      "design": "Synthesize mux, half adder, parity; compare hand-built, symbolic-only and contract-constrained search; check exact table then physical trace.",
+      "gate": "All reference rows and physical obligations pass; report search trials and cost, failures too.",
+      "if_not": "Keep symbolic and physical libraries distinct."
+    },
+    {
+      "id": "E10",
+      "phase": "III",
+      "status": "design",
+      "requires": [
+        "E06"
+      ],
+      "title": "Signal representation and conversion",
+      "hypothesis": "Explicit converters preserve relevant meaning and quantify information loss.",
+      "design": "Bit, rate, spike timing, phase and population codes; identity/no-op control; jitter/noise, channel capacity, latency; reverse conversion where defined.",
+      "gate": "Frozen semantic equivalence or measured distortion; abstain outside supported domain.",
+      "if_not": "Choose cheapest adequate encoding per task."
+    },
+    {
+      "id": "E11",
+      "phase": "III",
+      "status": "design",
+      "requires": [
+        "E01"
+      ],
+      "title": "Delay and coincidence",
+      "hypothesis": "Spikes encode order and coincidence, not just count.",
+      "design": "Same-count inputs with permuted timing; delay lines, coincidence gate, inhibition; rate and fixed delay baselines.",
+      "gate": "Separate order/coincidence with held-out jitter and timing margins; no future-input leakage.",
+      "if_not": "Reject timing claims if count-only control explains performance."
+    },
+    {
+      "id": "E12",
+      "phase": "III",
+      "status": "design",
+      "requires": [
+        "E11"
+      ],
+      "title": "Memory and temporal logic",
+      "hypothesis": "Small recurrent networks retain task-relevant history.",
+      "design": "Delayed XOR, latch, reset, sequence order; compare history window, leaky filter, fixed reservoir; sweep delay and distractors on dev.",
+      "gate": "Held-out sequence-family accuracy vs matched controls; retention curve, reset and latency.",
+      "if_not": "Use explicit history if recurrence offers no advantage."
+    },
+    {
+      "id": "E13",
+      "phase": "III",
+      "status": "design",
+      "requires": [
+        "E01"
+      ],
+      "title": "Fair tempo and phase benchmark",
+      "hypothesis": "Native dynamics add value for nonstationary temporal tasks.",
+      "design": "Short stable V4 pilot, then chirp, onset, phase shift and mixed-carrier dev tests; matched linear, Goertzel/projection, uncoupled and native arms.",
+      "gate": "Finite gradients, matched split/hash/budget; predeclared practically meaningful paired effect and CI on fresh test.",
+      "if_not": "Keep classical baseline when no advantage; no V3 long sweep before stability."
+    },
+    {
+      "id": "E14",
+      "phase": "III",
+      "status": "design",
+      "requires": [
+        "E11",
+        "E13"
+      ],
+      "title": "Polychronous and rhythmic computation",
+      "hypothesis": "Distinct delays and rhythms enable useful coincidence motifs.",
+      "design": "Compare periodic, prime-period and random matched rate/duty cycle; phase scrambling and topology ablations; hold observation budget constant.",
+      "gate": "Advantage on order/prediction with jitter transfer, matched rate/spectral baseline and cost.",
+      "if_not": "Retain only mechanisms with demonstrated benefit; primes not assumed special."
+    },
+    {
+      "id": "E15",
+      "phase": "IV",
+      "status": "design",
+      "requires": [
+        "E04"
+      ],
+      "title": "Local learning rule",
+      "hypothesis": "A candidate adapts from nonfunctional initialization.",
+      "design": "No learning, reward-shuffled, current eligibility, bounded signed three-factor variant, simple trained readout; same initial tensors and samples.",
+      "gate": "Held-out improvement over no learning/shuffle, finite weights and rates; log both effective W*G and cost.",
+      "if_not": "If no learning, diagnose credit and timing before growth."
+    },
+    {
+      "id": "E16",
+      "phase": "IV",
+      "status": "design",
+      "requires": [
+        "E11",
+        "E15"
+      ],
+      "title": "Unsupervised temporal specialization",
+      "hypothesis": "Local rules discover useful recurring motifs without task labels.",
+      "design": "Repeat latent temporal patterns with nuisance variation; frozen/random/shuffled-time and simple clustering baseline; labels only for evaluation.",
+      "gate": "Held-out motif retrieval/prediction and anomaly precision-recall vs baselines; avoid collapsed representation.",
+      "if_not": "Use local homeostasis/competition only if ablation supports it."
+    },
+    {
+      "id": "E17",
+      "phase": "IV",
+      "status": "diagnostic",
+      "requires": [
+        "E01"
+      ],
+      "title": "Growth gate diagnosis",
+      "hypothesis": "Onset or shape thresholds are preventing useful forks.",
+      "design": "Instrument gate sequence and independent input/downstream calibration; matched drive, fork budget zero vs positive; inspect actual lineage.",
+      "gate": "Gate engagement with valid causal trigger; not merely number of forks.",
+      "if_not": "If none, isolate blocking condition; no large growth sweep."
+    },
+    {
+      "id": "E18",
+      "phase": "IV",
+      "status": "design",
+      "requires": [
+        "E15",
+        "E17"
+      ],
+      "title": "Useful structural growth",
+      "hypothesis": "Adaptive topology improves performance or resource efficiency.",
+      "design": "Static, weight-only, random budget-matched rewrites and guided fork arms; same reward/metabolism and compute accounting.",
+      "gate": "Fresh-context improvement or equal performance at lower declared cost; actual lineage and gate evidence.",
+      "if_not": "Reject gratuitous growth; restrict policy to measured conditions."
+    },
+    {
+      "id": "E19",
+      "phase": "IV",
+      "status": "design",
+      "requires": [
+        "E08",
+        "E18"
+      ],
+      "title": "Pruning and repair",
+      "hypothesis": "Local pruning removes redundancy while preserving contracts.",
+      "design": "Redundant vs necessary cuts, random pruning, no pruning, contract-aware pruning; damage and recovery after freeze.",
+      "gate": "Preserve known contracts or detect invalidation; cost reduction and recovery trajectory.",
+      "if_not": "Restore snapshot or mark affected contracts invalid."
+    },
+    {
+      "id": "E20",
+      "phase": "V",
+      "status": "design",
+      "requires": [
+        "E02"
+      ],
+      "title": "Active experiment selection",
+      "hypothesis": "Hypothesis disagreement identifies functions in fewer physical queries.",
+      "design": "Known finite Boolean truth tables and noisy variants; random, exhaustive, disagreement and cost-aware selection; independent verifier.",
+      "gate": "Equal or better held-out identification/calibration at fewer queries or lower compute; compare over independent task instances.",
+      "if_not": "Keep unknown/abstention when candidate grammar insufficient."
+    },
+    {
+      "id": "E21",
+      "phase": "V",
+      "status": "design",
+      "requires": [
+        "E07",
+        "E20"
+      ],
+      "title": "Inductive motif knowledge",
+      "hypothesis": "Measured repeated instances support transfer to unseen instances.",
+      "design": "Canonical typed graphs, ID-renamed and isomorphic variants, matched random graph control, independently measured held-out motifs.",
+      "gate": "New-instance prediction and provenance binding; detect counterexamples and invalidate affected claims.",
+      "if_not": "No structural recurrence alone as evidence of function."
+    },
+    {
+      "id": "E22",
+      "phase": "V",
+      "status": "design",
+      "requires": [
+        "E21"
+      ],
+      "title": "Counterexample-guided revision",
+      "hypothesis": "A reasoner can revise an overly broad contract without destroying valid narrower knowledge.",
+      "design": "Inject known violations, incompatible context and corrupted evidence; compare append-only revision vs naive overwrite.",
+      "gate": "Correct support/refutation/unknown distinctions, downstream invalidation and reproducible proof/evidence trace.",
+      "if_not": "Quarantine contradictions until new discriminating trials."
+    },
+    {
+      "id": "E23",
+      "phase": "V",
+      "status": "design",
+      "requires": [
+        "E20",
+        "E22"
+      ],
+      "title": "Autonomous campaign planner",
+      "hypothesis": "Planning selects useful experiments under a finite budget.",
+      "design": "Fixed schedule, random legal selection and goal/disagreement policy; simulated oracle first, then real executor; freeze benchmark and budget.",
+      "gate": "More resolved obligations or fewer false promotions per unit compute; all requests allowlisted, no test leakage.",
+      "if_not": "Require explicit review for costly runs, new protocols or claim promotion."
+    },
+    {
+      "id": "E24",
+      "phase": "VI",
+      "status": "design",
+      "requires": [
+        "E09",
+        "E21"
+      ],
+      "title": "Recursive network patterning",
+      "hypothesis": "Compositional contracts remain predictive as heterogeneous graphs grow.",
+      "design": "Chain, bank, tree and DAG at 2/4/8/16 modules; fan-out and cut controls; monolithic and hand-designed reference.",
+      "gate": "Report prediction coverage, failures, latency, memory and compute; scale only on preceding pass.",
+      "if_not": "Find largest verified domain, not nominal neuron count."
+    },
+    {
+      "id": "E25",
+      "phase": "VI",
+      "status": "design",
+      "requires": [
+        "E08"
+      ],
+      "title": "Sparse execution equivalence",
+      "hypothesis": "Event-local implementation preserves dense reference semantics.",
+      "design": "Fixed graph, matching seed/event trace, delay and W/G/elig evolution; quiet intervals, slot reuse and developmental operations in stages.",
+      "gate": "Discrete outputs exact, continuous state within preregistered tolerance; report break-even, memory and throughput.",
+      "if_not": "Keep dense oracle; no speed claim before equivalence."
+    },
+    {
+      "id": "E26",
+      "phase": "VI",
+      "status": "design",
+      "requires": [
+        "E16",
+        "E19",
+        "E24"
+      ],
+      "title": "Continual learning and specialist recruitment",
+      "hypothesis": "Modular adaptation reduces interference across tasks.",
+      "design": "Sequential task families with held-out contexts; monolithic, frozen, replay-budget matched, modular recruitment and no-recruit arms.",
+      "gate": "Per-task retention, backward/forward transfer, new-task performance, resource cost and contract invalidation.",
+      "if_not": "Retain fixed modular policy if recruitment does not help."
+    },
+    {
+      "id": "E27",
+      "phase": "VII",
+      "status": "design",
+      "requires": [
+        "E12",
+        "E13"
+      ],
+      "title": "Closed-loop memory task",
+      "hypothesis": "Temporal specialists improve simple partially observed action selection.",
+      "design": "Cue-delay-response and corridor decision; memoryless, explicit-history, matched filter and substrate; paired seeds/layouts.",
+      "gate": "Dev passes baseline margin; freeze fresh test layouts, report success/collisions/latency.",
+      "if_not": "No held-out maze before navigation and growth gates relevant to claim pass."
+    },
+    {
+      "id": "E28",
+      "phase": "VII",
+      "status": "design",
+      "requires": [
+        "E26",
+        "E27"
+      ],
+      "title": "Embodied specialization",
+      "hypothesis": "Learned modules transfer to sensorimotor tasks without catastrophic interference.",
+      "design": "Small simulation then Fly-Brained integration as separate optional target; randomized dynamics, matched hand-coded controller and observation histories.",
+      "gate": "Stable closed-loop behavior, adaptation/retention, costs and interface evidence; no biological fidelity claim.",
+      "if_not": "Use simulation failures to refine sensor/actuator contracts."
+    },
+    {
+      "id": "E29",
+      "phase": "VII",
+      "status": "design",
+      "requires": [
+        "E23",
+        "E24",
+        "E27"
+      ],
+      "title": "End-to-end research demonstration",
+      "hypothesis": "NSR autonomously proposes and validates a previously unseen useful architecture.",
+      "design": "Freeze held-out task families, budget, candidate grammar and independent evaluator; compare hand-built and random search, retain every proposal.",
+      "gate": "Predict before build, independently execute, revise on failure, achieve predeclared functional target and resource bound.",
+      "if_not": "Report negative outcomes and scope; no general intelligence claim."
+    }
+  ]
+}
