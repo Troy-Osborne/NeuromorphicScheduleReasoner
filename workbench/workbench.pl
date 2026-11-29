@@ -9,6 +9,7 @@
 :- use_module(library(lists)).
 :- use_module(library(error)).
 :- use_module(patterns).
+:- use_module(reduction_patterns).
 :- dynamic root_directory/1.
 :- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
 :- http_handler(root(.), home, [method(get)]).
@@ -58,6 +59,8 @@ available(studio, _, layout_save).
 available(studio, _, layout_history).
 available(patterns, _, pattern_preview).
 available(patterns, _, pattern_save).
+available(patterns, _, reduction_graph).
+available(patterns, _, reduction_probe).
 available(repository, _, scan_repository).
 available(repository, _, annotate_artifact).
 available(test, _, test).
@@ -161,11 +164,30 @@ dispatch_request(Request) :-
         findall(V,layout_tab(S,V),Layouts), append([BaseTabs,CustomTabs,Layouts],Tabs),
         findall(W,studio_descriptor(S,W),StudioWidgets),
         research_frontier(Tracks),
-        reply_json_dict(_{tabs:Tabs, state:S, frontier:Tracks,studio_widgets:StudioWidgets})
-    ; A == pattern_preview -> pattern_summary(D.pattern, M), reply_json_dict(M)
-    ; A == pattern_save -> pattern_summary(D.pattern, M), bridge(A,D,R),
+        reply_json_dict(_{
+            tabs:Tabs,
+            state:S,
+            frontier:Tracks,
+            studio_widgets:StudioWidgets
+        })
+    ; A == pattern_preview ->
+        design_summary(D.pattern, M),
+        reply_json_dict(M)
+    ; A == reduction_graph ->
+        reduction_graph(D.pattern, G),
+        reply_json_dict(G)
+    ; A == reduction_probe ->
+        reduction_probe(D.pattern, R),
+        reply_json_dict(R)
+    ; A == pattern_save ->
+        design_summary(D.pattern, M),
+        bridge(A, D, R),
         (get_dict(error,R,_) -> reply_json_dict(R,[status(400)]) ; reply_json_dict(R.put(summary,M)))
     ; once(available(_, S, A)) ->
         bridge(A, D, R),
         (get_dict(error,R,_) -> reply_json_dict(R,[status(400)]) ; reply_json_dict(R))
     ; reply_json_dict(_{error:"Action unavailable in current state"}, [status(409)]) ).
+
+% The existing pattern store remains content-addressed; dispatch by schema.
+design_summary(D,M) :-
+    (is_dict(D), get_dict(kind,D,"reduction") -> reduction_summary(D,M) ; pattern_summary(D,M)).

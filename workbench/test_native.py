@@ -16,7 +16,9 @@ class NativeTests(unittest.TestCase):
             self.key=N.save(self.db,self.root,self.plan)['plan_id']
             self.assertEqual(N.save(self.db,self.root,self.plan)['plan_id'],self.key)
     def test_priority_pause_and_reopen(self):
-        a=N.enqueue(self.db,self.key,-10)['run_id'];b=N.enqueue(self.db,self.key,10)['run_id']
+        # Windows clocks can return identical timestamps for consecutive enqueues.
+        with patch.object(N.time, "time", return_value=1000.0):
+            a=N.enqueue(self.db,self.key,-10)['run_id'];b=N.enqueue(self.db,self.key,10)['run_id']
         A.apply(self.db,'pause',{});self.assertIsNone(N.claim(self.db));A.apply(self.db,'resume',{})
         self.assertEqual(N.claim(self.db)[0],b);self.assertIsNone(N.claim(self.db))
         N.finish(self.db,b,0);self.assertEqual(N.claim(self.db)[0],a)
@@ -25,7 +27,15 @@ class NativeTests(unittest.TestCase):
         N.recover(self.db,a,True);N.change(self.db,a,'retry');self.assertEqual(N.claim(self.db),(a,self.key,2))
         N.finish(self.db,a,0,attempt=1);self.assertIsNone(N.claim(self.db))
         N.finish(self.db,a,1,attempt=2)
-        r=N.snapshot(self.db,self.root)['runs'][1];self.assertEqual(r['status'],'failed');self.assertEqual(len(r['events']),6)
+        runs={r['id']:r for r in N.snapshot(self.db,self.root)['runs']}
+        self.assertEqual(set(runs),{a,b})
+        self.assertEqual(runs[a]['status'],'failed')
+        self.assertEqual(runs[a]['attempt'],2)
+        self.assertEqual([e['status'] for e in runs[a]['events']],
+                         ['queued','running','interrupted','queued','running','failed'])
+        self.assertEqual(runs[b]['status'],'completed')
+        self.assertEqual([e['status'] for e in runs[b]['events']],
+                         ['queued','running','completed'])
     def test_worker_real_subprocess_fixture(self):
         f=self.root/'experiments';f.mkdir();(f/'experiment_batch.py').write_text('import sys\nfrom pathlib import Path\np=Path(sys.argv[3]);p.mkdir(parents=True,exist_ok=True)\nprint("fixture runner")\n')
         k=N.enqueue(self.db,self.key)['run_id'];w=N.Worker(self.db,self.root);w.tick()

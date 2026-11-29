@@ -77,3 +77,20 @@ using it for long-running research. No scientific results were generated here.
 ## V0.4 bulk experiment packs and workspace studio
 
 See [WORKBENCH_V04.md](WORKBENCH_V04.md) for the quick-check queue, 24-job issue sweep, evidence export and shared revisioned tab designer. Do the quick check before leaving the long campaign unattended.
+## v0.4 reduction compiler (review branch)
+
+Network pattern lab additionally accepts a bottom-up heterogeneous reduction:
+
+    {"kind":"reduction","levels":[{"op":"or","fanin":2},{"op":"and","fanin":2},{"op":"majority","fanin":3}]}
+
+Estimate and save as before; compile emits stable module IDs, scalar destination
+ports and explicit one-tick wire delays. Exact symbolic cut screen compares a
+separate hierarchical Boolean reference against the compiled DAG, live and with
+root port zeroed. Up to eight inputs are exhaustive; larger designs use five
+structured rows. The probe is steady-state Boolean evaluation, not a temporal
+or physical simulation. The 4096-module expansion ceiling is independent of the
+lazy summary ceiling. Download the graph or screen JSON from the browser. Designs
+are saved immutably; screens are downloadable but not yet in the native queue.
+No MCF dependency or Python execution code is introduced in this change.
+
+    swipl -q -s workbench/test_reduction_patterns.pl -g run_tests -t halt
