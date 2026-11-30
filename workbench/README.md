@@ -179,3 +179,7 @@ Open **Guided mode → Develop an object from candidate paths**. Declare an obje
 Saving a route freezes its target, wiring and component tables. **Run the 16-row test** records the reference evaluator fingerprint, observed rows and physical obligations. Prolog compares recorded outputs to the declaration, retains counterexamples and flags an inconsistent mismatch list. Forking copies wiring into an editable draft. The saved parent and its evidence remain available alongside the child. With two tested alternatives, the desk selects the input separating the largest number of route pairs (domain order breaks ties). These worlds represent human-proposed alternatives; the implementation makes no general modal entailment or physical validity claim.
 
 Guided controls carry a title, priority, confidence basis and impact description. Priority measures relevance to the active task. Confidence refers to the documented UI effect. **Hide distracting panels** is reversible; relevant and destructive controls retain their captions.
+
+## Research strategy
+
+See [Research strategy V1](RESEARCH_STRATEGY_V1.md) for the opt-in, bounded diagnostic runner, prediction ledger and reported-metric triage. It does not start the worker or consume holdouts.

@@ -37,11 +37,14 @@ def pattern(args):
     swipl = shutil.which("swipl")
     if swipl is None:
         raise ValueError("Install SWI-Prolog to check network patterns")
+    design = json_file(args.file)
+    if args.task in ("compile","probe") and (not isinstance(design,dict) or design.get("kind") != "reduction"):
+        raise ValueError("Choose a reduction design for compile or probe; use check for repeat trees.")
     child = subprocess.run(
         [swipl, "-q", "-s", "workbench/workbench.pl", "-g", "workbench:pattern_cli",
          "-t", "halt", "--", args.task],
         cwd=apparatus.ROOT,
-        input=json.dumps(json_file(args.file), allow_nan=False),
+        input=json.dumps(design, allow_nan=False),
         capture_output=True,
         text=True,
     )

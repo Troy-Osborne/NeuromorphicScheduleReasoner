@@ -22,6 +22,7 @@ count_level(L,N0-S0,N-S) :- N is N0*L.fanin, S is S0+N.
 
 % Avoid expanding the million-module case. The summary remains cheap.
 reduction_graph(D,G) :-
+    require_reduction(D),
     reduction_summary(D,M),
     ( M.instances =< 4096 -> true
     ; throw(error(resource_error(reduction_expansion_limit),_)) ),
@@ -113,3 +114,8 @@ eval_module(Index,Arm,Cut,M,A,B) :-
 edge_value(A,Arm,Cut,E,V) :-
     ( Arm=="cut", E.src==Cut.src, E.dst==Cut.dst, E.port=:=Cut.port -> V=0
     ; get_assoc(E.src,A,V) ).
+
+% Reject incorrect input kinds at the graph/probe boundary.
+require_reduction(D) :-
+    ( is_dict(D), get_dict(kind,D,"reduction") -> true
+    ; throw(error(domain_error(reduction_design,D),_)) ).
