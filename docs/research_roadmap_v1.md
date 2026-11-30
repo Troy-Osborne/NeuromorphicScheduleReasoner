@@ -4,6 +4,8 @@ Planning snapshot: 29 November 2026, main `25d839c1d6eb7d70703268057ee866c84d7d4
 
 ## Objective and milestones
 
+**Alignment note, 1 December 2026:** This V1 snapshot remains a record of the proposed evidence sequence. The overarching objective is set by the [Founding Vision](FOUNDING_VISION.md); the milestones below are enabling steps. The [temporal compilation research track](temporal_compilation_research_track.md) restores architecture formation and resource reuse as a parallel reference-model programme. It does not change the V1 experiment catalogue, release gates, or running campaigns.
+
 Build a system that can discover, measure, compose and revise computational structures. The first decisive demonstration is an unseen heterogeneous physical graph predicted before construction. Subsequent milestones are temporal computation with measurable advantage, useful local adaptation, experiment selection with a finite budget, recursive verified networks, and closed-loop transfer. Phases are evidence gates, not deadlines. Parallel work is allowed where prerequisites do not overlap. Existing scoped NAND/OR/calibration evidence is a starting point, not a universal contract.
 
 ## Evidence and experiment governance

@@ -1,6 +1,10 @@
 # Neuromorphic Schedule Reasoner
 
-NSR studies whether a machine can discover what a small computational circuit does, predict what will happen when it is connected to another circuit, and use an experiment to revise that prediction. The long-term goal is a library of components with explicit contracts, construction rules, and counterexamples.
+**Founding vision: adaptive, temporally organised, self-assembling computational architecture.** NSR seeks to discover, describe, recursively compile and temporally coordinate functional neural composites when they are needed, inspired by the transient collective formations of fire ants. The long-term objective is to schedule the formation of the architecture itself, not merely computations on a permanently allocated network.
+
+Read the [Founding Vision and Long-Term Architectural Direction](docs/FOUNDING_VISION.md) before selecting a research direction. It is the architectural compass for development, not a claim of current capabilities. The [temporal compilation research track](docs/temporal_compilation_research_track.md) proposes a parallel deterministic reference programme.
+
+The present work investigates whether a machine can discover what a small computational circuit does, predict what will happen when it is connected to another circuit, and use an experiment to revise that prediction. A library of scoped component contracts, construction rules and counterexamples is an enabling milestone, not the final objective.
 
 The repository pairs a Python/PyTorch resonate-and-fire simulator with a SWI-Prolog reasoner. An exact Boolean evaluator provides a reference for graph rewrites. A component that preserves a truth table in the reference model can still change a downstream circuit’s response in the simulator. That gap is one of the project’s main experimental questions.
 
@@ -37,6 +41,8 @@ python -m workbench issues run batches/rapid-issue-check-01
 [Workbench guide and verification commands](workbench/README.md)
 
 ## Current research goals
+
+Distinguish the architectural scheduler (constructs and schedules computational structures) from the research scheduler (chooses experiments). The latter supports the former. The physical evidence track and the proposed temporal reference track can advance in parallel; physical promotion remains gated by evidence.
 
 Start with [the reviewed research agenda](docs/research_agenda_2026-11-29.md) and the workbench **Research frontier**. After local verification, run focused discovery and relay replication packs separately; execution success does not certify a scientific claim.
 
