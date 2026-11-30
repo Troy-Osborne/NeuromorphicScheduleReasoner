@@ -1,0 +1,9 @@
+{
+  "schema": "nsr.supervisor_session/1",
+  "organism": "demo-organism",
+  "manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "domain": "teaching",
+  "model": "finite_support",
+  "revision": "demo1",
+  "grammar": "demo_v1"
+}

@@ -1,0 +1,34 @@
+{
+  "schema": "nsr.neural_frame/1",
+  "request_id": "demo-request",
+  "organism": "demo-organism",
+  "manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "grammar": "demo_v1",
+  "codebook": "demo-codebook-v1",
+  "windows": [
+    [
+      12,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      12,
+      0,
+      0,
+      0,
+      0
+    ],
+    [
+      0,
+      0,
+      12,
+      0,
+      0,
+      0
+    ]
+  ]
+}
