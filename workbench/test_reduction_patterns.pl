@@ -24,4 +24,8 @@ test(limit,[throws(error(resource_error(reduction_expansion_limit),_))]) :-
     reduction_graph(_{kind:"reduction",levels:L},_).
 test(invalid,[throws(error(domain_error(bounded_reduction,_),_))]) :-
     reduction_summary(_{kind:"reduction",levels:[_{op:"execute",fanin:2}]},_).
+test(compile_wrong_kind,[throws(error(domain_error(reduction_design,_),_))]) :-
+    reduction_graph(_{kind:"repeat"},_).
+test(probe_wrong_kind,[throws(error(domain_error(reduction_design,_),_))]) :-
+    reduction_probe(_{kind:"repeat"},_).
 :- end_tests(reduction_patterns).
