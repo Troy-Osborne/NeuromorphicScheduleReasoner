@@ -75,7 +75,9 @@ class RecoveryTests(unittest.TestCase):
 
     def test_recover_verified_native_outcome_without_rerun(self):
         unit=dict(id="discovery-c00",kind="discovery",job={"id":"x"},candidate="c00",timeout=1)
-        details=dict(artifact="discovery/x/result.json",sha256="abc",classification="constant")
+        details=dict(artifact="discovery/x/result.json",sha256="abc",classification="constant",scope="development_observation",
+                     observations=[dict(id="c00",stable_rows=[dict(a=a,b=b,y=0) for a in (0,1) for b in (0,1)],
+                                        intervention_changes={k:dict(n=24,unpaired=0,changed_bits=0) for k in ("remove_a","remove_b","disconnect")})])
         with tempfile.TemporaryDirectory() as tmp,patch.object(N.O,"load_plans",return_value={}), \
              patch.object(N,"units",return_value=[unit]),patch.object(N,"fingerprint",return_value={"revision":"abc"}), \
              patch.object(N.S,"checkout",return_value="abc"),patch.object(N.O,"admit",return_value=True):

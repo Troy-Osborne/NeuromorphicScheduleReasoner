@@ -192,3 +192,7 @@ See [Research strategy V1](RESEARCH_STRATEGY_V1.md) for the opt-in diagnostic ru
 ## Resumable overnight sessions
 
 See [Overnight session V2](OVERNIGHT_SESSION_V2.md) for the contained, checkpointed G0/G1 CLI and recovery procedures. The old runner remains available; verify locally before unattended use.
+
+## Adaptive G1 and local readiness
+
+See [Overnight readiness](OVERNIGHT_READINESS.md) for the attended smoke-stage gate, adaptive native scheduling, verification, retrospective policy replay and morning handoff.
