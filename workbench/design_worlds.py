@@ -5,6 +5,7 @@ from pathlib import Path
 
 from modal import boolean_composites as parts, composite_contract as contract
 from workbench.property_lab import canonical, digest
+from workbench import design_followup
 
 SCOPE = "exact_boolean_reference_only"
 
@@ -81,9 +82,13 @@ def inspect(db, obj):
         body = json.loads(raw)
         checkrow = db.execute("SELECT id,body FROM wb_design_checks WHERE world=? ORDER BY rowid DESC LIMIT 1",(key,)).fetchone()
         evidence = dict(id=checkrow[0],**json.loads(checkrow[1])) if checkrow else None
-        worlds.append(dict(id=key,parent=parent,**body,evidence=evidence))
+        status = design_followup.receipt_status(key, body['request'], evidence)
+        followup = (design_followup.build(key, body['request'], evidence)
+                    if status == 'verified' and evidence['result']['prediction_matches'] else None)
+        worlds.append(dict(id=key,parent=parent,**body,evidence=evidence,
+                           evidence_status=status,followup=followup))
     # Pick an input with maximal disagreement across measured routes; ties use domain order.
-    measured = [w for w in worlds if w["evidence"]]
+    measured = [w for w in worlds if w["evidence_status"] == "verified"]
     separating = []
     for i,row in enumerate(contract.DOMAIN):
         sides = [[],[]]

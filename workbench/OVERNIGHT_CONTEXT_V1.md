@@ -49,3 +49,5 @@ follow-ups (G3 dev, G5 targeted diagnosis) after review of G1.
 
 No simulator, historical artifact, existing native plan or source pin changed.
 No holdout run, no physical promotion or issue closure.
+
+Driver-side prerequisites independently reject policy recommendations that skip G0 or smoke, repeat a candidate or continue after a failed native job. Repair gates return a nonzero CLI exit status. Preflight also runs the disposable lifecycle smoke check.

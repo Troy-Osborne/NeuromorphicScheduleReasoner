@@ -41,6 +41,32 @@ class Overnight(unittest.TestCase):
                 self.assertEqual(O.run(path)["reason"],"repair_smoke")
                 self.assertEqual(native.call_count,1)
 
+    def test_policy_cannot_bypass_driver_gates(self):
+        context=dict(completed=[],failed=False,holdout="unknown")
+        discovery=dict(kind="run",action="discovery",candidate="c00")
+        smoke=dict(kind="run",action="smoke")
+        for action in (discovery,smoke):
+            with self.assertRaises(ValueError):
+                O.authorize_action(context,action)
+        context["g0"]="pass"
+        O.authorize_action(context,smoke)
+        with self.assertRaises(ValueError):
+            O.authorize_action(context,discovery)
+        context["smoke"]="pass"
+        O.authorize_action(context,discovery)
+        context["completed"].append("c00")
+        with self.assertRaises(ValueError):
+            O.authorize_action(context,discovery)
+        context["failed"]=True
+        with self.assertRaises(ValueError):
+            O.authorize_action(context,dict(discovery,candidate="c01"))
+
+    def test_exit_status(self):
+        for reason,expected in (("repair_g0",1),("repair_smoke",1),
+                                ("review_discovery",0),("budget_stop",0)):
+            with patch.object(O,"run",return_value={"reason":reason}):
+                self.assertEqual(O.main(["unused"]),expected)
+
     def test_pinned_plans(self):
         plans=O.load_plans()
         self.assertEqual(len(plans["smoke"][1]),4)

@@ -92,14 +92,26 @@ async function designStudio() {
    if(!w.evidence)action(card,'design-check','Run the 16-row test',async()=>{
     await api('design_check',{world:w.id});guideCompleted('design-check');render();
    });
-   else if(w.triage.verdict==='incomplete_evidence')raw(card,'Inspect conflicting or incomplete receipt',w.evidence);
+   else if(w.triage.verdict==='incomplete_evidence'){
+    card.append(el('p','Receipt status: '+w.evidence_status+'. Recheck before using this route.'));
+    raw(card,'Inspect conflicting or incomplete receipt',w.evidence);
+    action(card,'design-check','Recheck reference',async()=>{
+     await api('design_check',{world:w.id});render();
+    });
+   }
    else{
     const result=w.evidence.result, misses=result.mismatch_indices;
     card.append(el('p',(16-misses.length)+'/16 rows match · physical behaviour unmeasured'));
     if(misses.length){
      const i=misses[0];card.append(el('p','Revise against input '+i.toString(2).padStart(4,'0')+
       ': expected '+report.goal.table[i]+', observed '+result.observed_table[i]+'.'));
-    }else card.append(el('p','Next apparatus: drive each input in isolation, measure each binding, then test the assembled output.'));
+    }else if(w.followup){
+     const plan=w.followup, cuts=plan.binding_interventions;
+     card.append(el('p','Next apparatus proposal: '+plan.isolated_instances.length+' isolated instances, '+cuts.length+' binding cuts. Physical execution is blocked pending measured implementations and frozen contexts.'));
+     for(const cut of cuts)card.append(el('p',cut.target+' input '+(cut.port+1)+' · '+cut.changed_rows.length+'/16 predicted changed rows'+(cut.discriminating?'':' · no-change control')));
+     raw(card,'Physical test proposal (symbolic predictions only)',plan);
+     action(card,'design-export','Download physical test proposal',()=>saveJSON('nsr-followup-'+plan.id.slice(0,12)+'.json',plan));
+    }
     raw(card,'Receipt, wiring and physical test obligations',w.evidence);
    }
    action(card,'design-export','Export runnable composite',()=>saveJSON('nsr-composite-'+w.id.slice(0,12)+'.json',w.request));

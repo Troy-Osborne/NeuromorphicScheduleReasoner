@@ -18,6 +18,7 @@ PREFLIGHT = (
     ("workbench", ["-m","unittest","discover","-s","workbench","-p","test_*.py"], 300),
     ("strategy_prolog", None, 120),
     ("http", ["-m","workbench.http_smoke"], 120),
+    ("lifecycle", ["-m","workbench.lifecycle_smoke"], 180),
 )
 RESERVE = 60
 
@@ -113,6 +114,23 @@ def native_job(kind, job, plan, jobs, folder):
         return details
 
 
+def authorize_action(context, action):
+    """Independent execution boundary: the Prolog policy cannot skip gates."""
+    if action.get("kind") != "run":
+        raise ValueError("Expected a run action")
+    name = action.get("action")
+    if name == "preflight" and "g0" not in context:
+        return
+    if name == "smoke" and context.get("g0") == "pass" and "smoke" not in context:
+        return
+    if (name == "discovery" and context.get("g0") == "pass"
+            and context.get("smoke") == "pass" and context.get("failed") is False
+            and action.get("candidate") in CANDIDATES
+            and action["candidate"] not in context["completed"]):
+        return
+    raise ValueError("Action violates overnight execution prerequisites")
+
+
 def run(directory, hours=8.0):
     if type(hours) not in (int,float) or not 1<=hours<=24:
         raise ValueError("Budget must be 1–24 hours")
@@ -142,8 +160,7 @@ def run(directory, hours=8.0):
                 reason=action["action"]
                 break
             name=action["action"]
-            if action["kind"]!="run" or name not in ("preflight","smoke","discovery"):
-                raise ValueError("Unknown overnight action")
+            authorize_action(context, action)
             if name=="preflight":
                 actual=preflight(directory,deadline)
                 if actual=="budget_stop":
@@ -207,8 +224,10 @@ def main(argv=None):
     p.add_argument("directory",type=Path)
     p.add_argument("--hours",type=float,default=8)
     a=p.parse_args(argv)
-    print(json.dumps(run(a.directory,a.hours),indent=2))
+    result=run(a.directory,a.hours)
+    print(json.dumps(result,indent=2))
+    return 0 if result["reason"] in ("review_discovery","budget_stop") else 1
 
 
 if __name__=="__main__":
-    main()
+    raise SystemExit(main())

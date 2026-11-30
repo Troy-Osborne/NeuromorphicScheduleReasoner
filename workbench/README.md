@@ -180,6 +180,8 @@ Saving a route freezes its target, wiring and component tables. **Run the 16-row
 
 Guided controls carry a title, priority, confidence basis and impact description. Priority measures relevance to the active task. Confidence refers to the documented UI effect. **Hide distracting panels** is reversible; relevant and destructive controls retain their captions.
 
+After a reproducible symbolic pass, download the generated physical test proposal with per-binding cut predictions and explicit execution prerequisites. See [Design follow-up V1](DESIGN_FOLLOWUP_V1.md).
+
 ## Research strategy
 
-See [Research strategy V1](RESEARCH_STRATEGY_V1.md) for the opt-in, bounded diagnostic runner, prediction ledger and reported-metric triage. It does not start the worker or consume holdouts.
+See [Research strategy V1](RESEARCH_STRATEGY_V1.md) for the opt-in diagnostic runner and [Overnight context V1](OVERNIGHT_CONTEXT_V1.md) for the bounded G0/G1 campaign. Neither consumes holdouts or promotes physical evidence.
