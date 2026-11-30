@@ -1,0 +1,31 @@
+name: Strategy governance
+on:
+  pull_request:
+    paths:
+      - 'workbench/**'
+      - '.github/workflows/strategy-governance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install SWI-Prolog
+        shell: pwsh
+        run: |
+          choco install swi-prolog --yes --no-progress
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $bin = Join-Path $env:ProgramFiles 'swipl/bin'
+          if (!(Test-Path "$bin/swipl.exe")) { throw "SWI-Prolog executable missing" }
+          $bin >> $env:GITHUB_PATH
+      - run: python -m unittest workbench.test_strategy_runner workbench.test_overnight_research workbench.test_design_worlds workbench.test_design_followup workbench.test_measured_components -v
+      - run: swipl -q -s workbench/test_research_strategy.pl -g run_tests -t halt
+      - run: swipl -q -s workbench/test_reduction_patterns.pl -g run_tests -t halt
+      - run: python -m workbench.strategy_runner preview
