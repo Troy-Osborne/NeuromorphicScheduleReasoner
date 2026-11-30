@@ -11,6 +11,8 @@ test(holdout_gate) :- next_action(_{unit_tests:"pass",prolog_tests:"pass",
     cli_readonly:"pass",modal_example:"match",route_repro:"guarded",
     cut_probe_diag:"witness",holdout:"unknown",holdout_audit:"audit_only"},A),
     assertion(A.action==check_holdout_provenance).
+test(priority_order) :- recommendations(_{holdout:"unknown"},[A,B,C]),
+    assertion(A.action==unit_tests),assertion(B.action==holdout_audit),assertion(C.action==check_holdout_provenance).
 test(physical_never_run) :- recommendations(_{physical_requested:true},Actions),
     assertion(\+ (member(A,Actions),A.kind==run,A.action==physical_review_required)).
 

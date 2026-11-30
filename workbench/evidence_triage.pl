@@ -1,6 +1,7 @@
 :- module(evidence_triage,[triage/2, verdict_count/3, citation_ok/4, triage_cli/0]).
 :- use_module(library(http/json)).
 :- use_module(library(lists)).
+:- use_module(library(pairs)).
 
 % Owner prototype triage_gate.pl thresholds, isolated as a versioned,
 % development-only policy. Inputs are reported facts, not authenticated runs.
@@ -16,6 +17,7 @@ triage(Record, Result) :-
              scope:"reported_metrics_only",physical_status:"unknown"}.
 
 valid_metrics(R,Signs) :-
+    get_dict(id,R,Id), string(Id), string_length(Id,L), L>0,
     get_dict(null_arm_max,R,N), finite_nonnegative(N),
     get_dict(unstable_frac,R,F), finite_nonnegative(F), F=<1,
     get_dict(expected_seeds,R,Seeds), is_list(Seeds), Seeds=[_|_],

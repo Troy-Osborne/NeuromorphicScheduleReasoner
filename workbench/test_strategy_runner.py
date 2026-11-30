@@ -42,7 +42,10 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(ValueError): S.run_action("physical",Path("unused"))
 
     def test_sample_is_only_witness(self):
-        probe=dict(coverage="structured_sample",cut_sensitive_inputs=1,total=12,matched=12,verified=True)
+        rows=[dict(inputs=[int(x) for x in format(i,"012b")],arm=arm,
+                   expected=int(i==0 and arm=="live"),observed=int(i==0 and arm=="live"),passed=True)
+              for i in range(6) for arm in ("live","cut")]
+        probe=dict(coverage="structured_sample",cut_sensitive_inputs=1,total=12,matched=12,verified=True,rows=rows)
         with tempfile.TemporaryDirectory() as tmp, patch.object(S,"invoke",return_value=dict(exit=0,stdout=json.dumps(probe),stderr="")):
             actual,_,details=S.run_action("cut_probe_diag",Path(tmp))
         self.assertEqual(actual,"witness")

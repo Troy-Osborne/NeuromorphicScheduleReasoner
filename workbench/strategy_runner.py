@@ -102,9 +102,28 @@ def run_action(name, directory):
             if p["total"] <= 0 or p["total"] % 2 or p["coverage"] not in ("exhaustive","structured_sample"):
                 raise ValueError("invalid coverage")
             summary["tested_inputs"] = p["total"]//2
-            if not 0 <= p["cut_sensitive_inputs"] <= summary["tested_inputs"]:
-                raise ValueError("invalid contrast")
-            summary["contrast_fraction"] = p["cut_sensitive_inputs"]/summary["tested_inputs"]
+            pairs = {}
+            for row in p["rows"]:
+                inputs = tuple(row["inputs"])
+                if len(inputs) != 12 or any(type(x) is not int or x not in (0,1) for x in inputs):
+                    raise ValueError("invalid input")
+                arm = row["arm"]
+                if arm not in ("live","cut") or arm in pairs.setdefault(inputs,{}):
+                    raise ValueError("duplicate or invalid arm")
+                expected, observed = row["expected"], row["observed"]
+                if any(type(x) is not int or x not in (0,1) for x in (expected,observed)):
+                    raise ValueError("invalid bit")
+                if row["passed"] is not (expected == observed):
+                    raise ValueError("pass flag disagrees with row")
+                pairs[inputs][arm] = (expected,observed)
+            if len(pairs) != summary["tested_inputs"] or any(set(x) != {"live","cut"} for x in pairs.values()):
+                raise ValueError("incomplete pairs")
+            if sum(a==b for arms in pairs.values() for a,b in arms.values()) != p["matched"]:
+                raise ValueError("match count disagrees with rows")
+            contrast = sum(arms["live"][1] != arms["cut"][1] for arms in pairs.values())
+            if contrast != p["cut_sensitive_inputs"]:
+                raise ValueError("contrast disagrees with rows")
+            summary["contrast_fraction"] = contrast/summary["tested_inputs"]
             if p["matched"] != p["total"]:
                 return "fail",receipts,summary
             if p["verified"] is not (p["cut_sensitive_inputs"]>0):

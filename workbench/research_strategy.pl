@@ -49,7 +49,7 @@ recommendations(Context, Actions) :-
     findall(Key-A,
       (rule(Id,P,Conditions,Kind,Name,Pred,Conf,Reason),
        maplist(condition(Context),Conditions),
-       Key= -P-Id,
+       Neg is -P, Key=Neg-Id,
        A=_{rule:Id,priority:P,kind:Kind,action:Name,predicted:Pred,
            confidence:Conf,confidence_basis:"subjective_forecast",reason:Reason}),
       Pairs),
