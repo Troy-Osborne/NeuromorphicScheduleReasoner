@@ -170,7 +170,9 @@ function renderGuide() {
  if (!walkthrough) {
   guide.append(el('p', 'Follow highlighted controls and read tips as you go.'));
   for (const [key, flow] of Object.entries(guidedWorkflows)) {
-   actions.append(guideButton(flow.title, 'guide-' + key, () => startGuide(key)));
+   const choice=guideButton(flow.title, 'guide-' + key, () => startGuide(key));
+   choice.disabled=!model;
+   actions.append(choice);
   }
  } else {
   const step = walkthrough.steps[guideIndex];
