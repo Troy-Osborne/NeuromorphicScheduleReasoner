@@ -51,7 +51,8 @@ graph_levels([L|Ls],Level,N,[Modules|Ms],[Edges|Es]) :-
 reduction_probe(D,R) :-
     reduction_graph(D,G), N=G.summary.in_ports,
     ( N =< 8 -> Coverage="exhaustive", findall(B,(length(B,N),maplist(bit,B)),Cases)
-    ; Coverage="structured_sample", sample_cases(N,Cases) ),
+    ; Coverage="structured_sample", sample_cases(N,Sample), last(D.levels,Root),
+      root_witness(N,Root,Witness), list_to_set([Witness|Sample],Cases) ),
     % First root port: deterministic matched cut across all rows.
     member(Cut,G.edges), Cut.dst == G.output, Cut.port =:= 0, !,
     edge_index(G.edges,Index),
@@ -61,9 +62,19 @@ reduction_probe(D,R) :-
                  ( Expected =:= Observed -> Pass=true ; Pass=false ),
                  Row=_{inputs:Bits,arm:Arm,expected:Expected,observed:Observed,passed:Pass}),Rows),
     length(Rows,Count), include(passed,Rows,Passes),length(Passes,Good),
-    R=_{schema:"nsr.reduction_probe/1",scope:"exact_symbolic_only",physical:"unknown",
+    findall(Bits,(member(Bits,Cases),reference(D.levels,Bits,"live",L),
+                  reference(D.levels,Bits,"cut",C), L =\= C),Sensitive),
+    length(Sensitive,Contrast),
+    (Good =:= Count, Contrast > 0 -> Verified=true ; Verified=false),
+    R=_{cut_sensitive_inputs:Contrast,verified:Verified,schema:"nsr.reduction_probe/1",scope:"exact_symbolic_only",physical:"unknown",
         design:D,summary:G.summary,coverage:Coverage,cut:Cut,rows:Rows,
         matched:Good,total:Count}.
+% Uniform subtrees feed each root port a known bit, for every supported gate.
+root_witness(N,Root,Bits) :-
+    F=Root.fanin, Width is N//F,
+    (Root.op=="and" -> Ones=F ; Root.op=="or" -> Ones=1 ; Ones is F//2+1),
+    High is Ones*Width,
+    findall(B,(between(1,N,I),(I=<High -> B=1 ; B=0)),Bits).
 bit(0).
 bit(1).
 passed(R) :- R.passed == true.

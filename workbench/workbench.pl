@@ -26,6 +26,7 @@
 
 % Trusted local extensions may contribute more navigation facts/rules.
 :- multifile tab/2, available/3.
+tab(preferences, 'Preferences').
 tab(sprint, 'Sprint autorun').
 tab(scripting, 'User scripting').
 tab(graph_editor, 'Typed graph editor').
@@ -44,6 +45,9 @@ tab(patterns, 'Network pattern lab').
 tab(frontier, 'Research frontier').
 tab(insights, 'Insights').
 
+available(preferences, _, storage_info).
+available(preferences, _, storage_save).
+available(preferences, _, storage_archive).
 available(sprint, _, sprint_desk).
 available(sprint, _, sprint_start).
 available(sprint, _, sprint_report).
@@ -71,6 +75,7 @@ available(native, _, native_queue).
 available(native, _, native_change).
 available(native, _, native_recover).
 available(native, _, native_list).
+available(native, _, native_attempts).
 available(builder, _, save_view).
 available(packs, _, pack_preview).
 available(packs, _, pack_import).
@@ -100,7 +105,7 @@ capability(interfaces, 'Prolog model export', 'Latest case • worker CLI').
 
 serve :- serve(8080).
 serve(Port) :-
-    bridge(state, _{}, _),
+    bridge(storage_info, _{}, Paths), setenv('NSR_DATA_ROOT', Paths.data),
     http_server(http_dispatch, [port('127.0.0.1':Port)]).
 
 home(Request) :-
@@ -200,6 +205,9 @@ dispatch_request(Request) :-
     ; A == pattern_preview ->
         design_summary(D.pattern, M),
         reply_json_dict(M)
+    ; memberchk(A,[reduction_graph,reduction_probe]),
+      \+ (is_dict(D.pattern),get_dict(kind,D.pattern,"reduction")) ->
+        reply_json_dict(_{error:"Choose a reduction pattern to compile wiring or run a cut screen. For banks and chains choose Check and estimate."},[status(400)])
     ; A == reduction_graph ->
         reduction_graph(D.pattern, G),
         reply_json_dict(G)

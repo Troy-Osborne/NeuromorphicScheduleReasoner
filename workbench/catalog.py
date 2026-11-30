@@ -1,5 +1,6 @@
 """Read-only inventory of native NSR evidence; no automatic scientific promotion."""
 import hashlib
+from workbench.paths import data_root
 import json
 from pathlib import Path
 import time
@@ -33,7 +34,7 @@ def initialize(db):
 
 def candidates(root):
     for folder, kind in EVIDENCE_DIRECTORIES:
-        base = root / folder
+        base = (data_root(root) if folder == 'batches' else root) / folder
         if not base.is_dir() or base.is_symlink() or base.resolve() != base:
             continue
         for path in sorted(base.rglob('*')):
@@ -92,6 +93,8 @@ def inspect_version(db, root, artifact_id):
     if Path(relative).suffix != '.json' or size > MAX_JSON_BYTES:
         raise ValueError('Preview supports JSON artifacts up to 2 MiB')
     root = Path(root).resolve()
+    if Path(relative).parts[:1] == ('batches',):
+        root = data_root(root)
     path = root / relative
     if (not any((root / folder) in path.parents for folder, _ in EVIDENCE_DIRECTORIES)
             or path.resolve() != path or not path.is_file()):
@@ -120,7 +123,7 @@ def scan(db, root):
         # Mark old versions absent from the latest observation; retain their history.
         db.execute('UPDATE artifacts SET current=0')
         for path, kind in candidates(root):
-            rel = path.relative_to(root).as_posix()
+            rel = path.relative_to(data_root(root) if kind.startswith('batch') else root).as_posix()
             try:
                 digest, size, meta = inspect(path)
             except OSError as exc:

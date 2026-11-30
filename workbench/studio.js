@@ -10,6 +10,15 @@ function studioTable(parent,columns,rows){
  for(const r of rows){const tr=el('tr');for(const c of columns)tr.append(el('td',cellText(r[c.key])));t.append(tr)}
  parent.append(t);if(!rows.length)parent.append(el('small','No records'));
 }
+function publicPackURL(value){
+  const url=new URL(value);
+  if(url.origin!=='https://raw.githubusercontent.com'||url.username||url.password||url.search||url.hash||
+     !/^\/[\w.-]+\/[\w.-]+\/[0-9a-f]{40}\/.+\.json$/i.test(url.pathname))throw Error('Choose a raw GitHub JSON URL pinned to a full commit SHA.');
+ return url;
+}
+function savedPackSource(){
+ try{return JSON.parse(localStorage.getItem('nsr-public-pack-v1')) || {};}catch{return {};}
+}
 function packLab(s){
  const p=panel('Bulk experiment packs');p.dataset.guideArea='pack-editor';p.append(el('p','Drop an NSR queue pack JSON here, or choose a file. Preview checks the actual plan blobs, source pins and cumulative job timeout budget. Import is atomic and idempotent.'));
  const example=el('button','Load quick-check pack');
@@ -44,6 +53,26 @@ function packLab(s){
   }catch(err){note.textContent=err.message}
   finally{example.disabled=false}
  };
+ const remoteLabel=el('label','Public queue-pack URL (raw GitHub file at a full commit SHA)');
+ const remote=el('input');remote.type='url';remoteLabel.append(remote);p.append(remoteLabel);
+ const savedSource=savedPackSource();remote.value=savedSource.url||'';
+ async function loadRemote(){
+  const url=publicPackURL(remote.value);
+  const previous=e.value;
+  const response=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
+  if(!response.ok)throw Error('GitHub returned '+response.status);
+  const reader=response.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
+  let size=0,text='';
+  try{while(true){const {done,value}=await reader.read();if(done)break;
+   size+=value.length;if(size>1048576)throw Error('Pack exceeds 1 MiB');
+   text+=decoder.decode(value,{stream:true});
+  }text+=decoder.decode();}finally{await reader.cancel();}
+  if(!e.isConnected||e.value!==previous)return;
+  const pack=JSON.parse(text);if(pack?.schema!=='nsr.queue_pack/1')throw Error('Expected nsr.queue_pack/1');
+  e.value=text;reset();note.textContent='Public pack loaded. Preview its plans before queuing.';
+ }
+ labButton(p,'Load pack from URL',loadRemote);
+ if(savedSource.auto && !e.value)loadRemote().catch(err=>{if(e.isConnected)note.textContent=err.message;});
  file.onchange=()=>{if(file.files.length)load(file.files[0]);file.value=''};drop.ondragover=ev=>{ev.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');drop.ondrop=ev=>{ev.preventDefault();drop.classList.remove('over');if(ev.dataTransfer.files.length!==1){note.textContent='Drop one pack file at a time';return}load(ev.dataTransfer.files[0])};
  drop.onclick=()=>file.click();
  preview.onclick=async()=>{preview.disabled=true;const text=e.value;try{const r=await api('pack_preview',{text});if(!e.isConnected||e.value!==text)return;packCheck=r;packDraft=text;display();submit.disabled=false;guideCompleted('pack_preview');note.textContent='Preflight passed'}catch(err){if(e.isConnected&&e.value===text){reset();note.textContent=err.message}}finally{preview.disabled=false}};
@@ -51,6 +80,7 @@ function packLab(s){
  submit.disabled=!packCheck;display();
  for(const k of s.packs){const q=panel(k.name);q.dataset.guideArea='pack-report';q.append(el('small',k.pack_id),el('p',k.jobs+' jobs · ordered stages; failure blocks successors'));
   studioTable(q,[{key:'stage',label:'Stage'},{key:'jobs',label:'Jobs'},{key:'status',label:'Run state'},{key:'blocked_by_predecessor',label:'Blocked'},{key:'attempt',label:'Attempt'}],k.stages);
+  labButton(q,'Save pack archive to exports',async()=>{await chooseArchive(q,'pack',k.pack_id);});
   const b=el('button','Download current queue report');b.dataset.guideTarget='pack_report';b.dataset.packId=k.pack_id;q.append(b);b.onclick=async()=>{try{saveJSON('nsr-'+k.pack_id.slice(0,12)+'-report.json',await api('pack_report',{pack_id:k.pack_id}));guideCompleted('pack_report',k.pack_id);note.textContent='Queue report downloaded; raw artifacts remain local'}catch(err){note.textContent=err.message}};
   const cmd=el('pre','python -m workbench.queue_pack export '+k.pack_id+' nsr-'+k.pack_id.slice(0,12)+'.zip');q.append(el('small','For raw evidence, run from the repository root (terminal stages only):'),cmd);
   const go=el('button','Open native queue');q.append(go);go.onclick=()=>openTab('native');

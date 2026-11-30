@@ -1,5 +1,16 @@
 /* Guided mode highlights existing controls and never submits actions on its own. */
 const guidedWorkflows = {
+ history: {
+  title:'Find out what actually ran',
+  steps:[
+   {tab:'native',target:'run-history',title:'Read the last recorded state',manual:true,
+    hint:'Queued means waiting. Running means the worker claimed the run. After a power outage this label can persist. Choose Inspect job receipts to see which jobs finished. Expand Latest log and Run event history for context.'},
+   {tab:'native',target:'run-history',title:'Distinguish completion from an observation',manual:true,
+    hint:'Look for a completion receipt for each job. An intent records a start. An unstable measurement can still have a complete receipt. A missing receipt leaves the outcome unknown.'},
+   {tab:'preferences',target:'storage-active',title:'Locate the evidence',manual:true,
+    hint:'Use the displayed batches folder to find job receipts and results. Archive packs and sprint reports using their save controls.'}
+  ],finish:'Record the run ID and the last job with a receipt when reporting an interruption.'
+ },
  quick: {
   title: 'Run a quick check',
   steps: [
@@ -137,7 +148,7 @@ function renderGuide() {
      }
      target.classList.add('guide-current');
      actions.append(guideButton('Go to highlighted area', 'guide-focus', () => {
-      const focus = target.matches('button, input, select, textarea') ? target : target.querySelector('summary');
+      const focus = target.matches('button, input, select, textarea') ? target : (target.querySelector('summary') || target);
       (focus?.disabled ? area.querySelector('textarea') : focus)?.focus();
       target.scrollIntoView({block:'nearest', inline:'nearest'});
      }));

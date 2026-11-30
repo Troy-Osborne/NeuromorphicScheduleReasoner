@@ -1,5 +1,6 @@
 """Durable native NSR batch queue; the existing runner remains authoritative."""
 import hashlib
+from workbench.paths import data_root
 import json
 from pathlib import Path
 import sqlite3
@@ -127,8 +128,8 @@ class Worker:
         self.attempt=attempt
         try:
             body=self.db.execute('SELECT body FROM wb_plans WHERE id=?',(plan,)).fetchone()[0]
-            folder=self.root/'batches'/('workbench-'+key)
-            control=self.root/'.nsr'/'runs'/key
+            folder=data_root(self.root)/'batches'/('workbench-'+key)
+            control=data_root(self.root)/'.nsr'/'runs'/key
             for path in (folder,control):
                 if path.resolve()!=path: raise ValueError('Symlinked execution directory')
             control.mkdir(parents=True,exist_ok=True)
@@ -146,6 +147,39 @@ class Worker:
         # an orphaned running entry requires explicit recovery (never auto-replay).
         if self.process is not None and self.process.poll() is not None:
             finish(self.db,self.run,self.process.returncode,'Native runner exited',attempt=self.attempt)
+
+
+def inspect_attempts(db, root, key):
+    """Summarize durable files for the most recent attempt of each native job."""
+    import re
+    if not isinstance(key, str) or not re.fullmatch("[a-f0-9]{32}",key):
+        raise ValueError("Invalid run ID")
+    if not db.execute("SELECT 1 FROM wb_runs WHERE id=?", (key,)).fetchone():
+        raise ValueError("Unknown native run")
+    folder=data_root(root)/"batches"/("workbench-"+key)
+    if folder.resolve()!=folder:
+        raise ValueError("Batch folder path changed")
+    rows=[]
+    for job in sorted(folder.glob("*")):
+        if job.resolve()!=job or not job.is_dir():
+            continue
+        attempts=sorted(p for p in job.glob("attempt-*") if p.is_dir() and p.resolve()==p and
+                        re.fullmatch(r"attempt-[0-9]+",p.name))
+        if not attempts:
+            continue
+        latest=max(attempts,key=lambda p:int(p.name.split("-")[1]))
+        receipt=latest/"receipt.json"
+        state="No completion receipt"
+        if receipt.is_file() and receipt.resolve()==receipt:
+            try:
+                with receipt.open("rb") as handle:
+                    raw=handle.read(65537)
+                record=json.loads(raw) if len(raw)<=65536 else {}
+                state="Receipt: "+str(record["status"]) if record["job_id"]==job.name else "Receipt job ID mismatch"
+            except (OSError, ValueError, TypeError, KeyError):
+                state="Receipt unreadable"
+        rows.append(dict(job=job.name, attempt=latest.name, state=state))
+    return dict(folder=str(folder),jobs=rows)
 
 
 def recover(db,key,confirmed):
@@ -186,7 +220,7 @@ def snapshot(db,root):
     runs=[dict(zip(cols,r)) for r in db.execute('SELECT '+','.join(cols)+' FROM wb_runs ORDER BY created DESC')]
     for r in runs:
         r['events']=[dict(status=s,detail=d,created=t) for s,d,t in db.execute('SELECT status,detail,created FROM wb_run_events WHERE run_id=? ORDER BY id',(r['id'],))]
-        path=root/'.nsr'/'runs'/r['id']/f"attempt-{r['attempt']:04}.log"
+        path=data_root(root)/'.nsr'/'runs'/r['id']/f"attempt-{r['attempt']:04}.log"
         r['log_tail']=''
         if path.is_file() and path.resolve()==path:
             with path.open('rb') as f:

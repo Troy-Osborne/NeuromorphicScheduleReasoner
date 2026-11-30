@@ -6,12 +6,12 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from workbench import sprint, operations, property_lab, typed_graph
+from workbench import paths, sprint, operations, property_lab, typed_graph
 from modal import encoded_worlds as W
 from workbench import symbolic_queue as Q
 
 ROOT = Path(__file__).resolve().parents[1]
-DB = Path(os.environ.get("NSR_WORKBENCH_DB", ROOT / ".nsr" / "workbench.sqlite")).resolve()
+DB = Path(os.environ.get("NSR_WORKBENCH_DB", paths.data_root(ROOT) / ".nsr" / "workbench.sqlite")).resolve()
 OPS = {"identity": lambda x: x, "negate": lambda x: -x, "square": lambda x: x*x,
        "double": lambda x: 2*x, "absolute": abs}
 PROPERTIES = ("even", "odd", "nonnegative", "zero_preserving")
@@ -100,6 +100,9 @@ def apply(db, action, data):
     from workbench import catalog
     from workbench import native
     from workbench import queue_pack, studio_layout
+    if action == "storage_info": return paths.describe(db)
+    if action == "storage_save": return paths.save(data["scope"], data["path"], data.get("category"))
+    if action == "storage_archive": return paths.archive(db, data["category"], data["id"], data.get("destination"))
     if action == "sprint_desk": return sprint.desk(db)
     if action == "sprint_start": return sprint.start(db)
     if action == "sprint_report": return sprint.report(db, data["id"], data.get("evidence") is True)
@@ -134,6 +137,7 @@ def apply(db, action, data):
     if action == "native_queue": return native.enqueue(db,data["plan_id"],data.get("priority",0))
     if action == "native_change": return native.change(db,data["run_id"],data["transition"],data.get("priority",0))
     if action == "native_recover": return native.recover(db,data["run_id"],data.get("confirmed"))
+    if action == "native_attempts": return native.inspect_attempts(db, ROOT, data["run_id"])
     if action == "native_list": return native.snapshot(db,ROOT)
     if action == "pattern_save": return native.save_pattern(db,data)
     if action == "save_view": return native.save_view(db,data)
@@ -198,7 +202,7 @@ def apply(db, action, data):
     elif action == "test":
         import unittest
         import io
-        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog", "workbench.test_queue_pack", "workbench.test_studio_layout", "workbench.test_property_lab", "workbench.test_sprint"])
+        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog", "workbench.test_queue_pack", "workbench.test_studio_layout", "workbench.test_property_lab", "workbench.test_sprint", "workbench.test_storage"])
         output = io.StringIO()
         result = unittest.TextTestRunner(stream=output).run(suite)
         return dict(ok=result.wasSuccessful(), tests=result.testsRun, log=output.getvalue())

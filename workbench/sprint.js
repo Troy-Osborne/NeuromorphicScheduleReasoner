@@ -1,3 +1,48 @@
+async function chooseArchive(parent,category,id){
+ const info=await api('storage_info');
+ if(!parent.isConnected)return;
+ const select=labSelect(parent,'Archive destination',info.destinations[category].effective);
+ labButton(parent,'Write '+category+' archive',async()=>{
+  const saved=await api('storage_archive',{category,id,destination:select.value});
+  note.textContent='Saved '+saved.path;
+ });
+}
+async function preferencesDesk(){
+ const panelEl=panel('Storage paths');
+ panelEl.dataset.guideArea='storage';panelEl.dataset.guideTarget='storage-active';panelEl.tabIndex=-1;
+ try {
+  const info=await api('storage_info');
+  if(!panelEl.isConnected)return;
+  for(const key of ['database','batches','exports'])panelEl.append(el('p',key+' · '+info[key]));
+  const source=panel('Public queue-pack source'), saved=savedPackSource();
+  const label=el('label','Raw GitHub JSON URL at a full commit SHA'),url=el('input');url.type='url';url.value=saved.url||'';label.append(url);source.append(label);
+  const toggle=el('label','Load into an empty pack editor when it opens'),check=el('input');check.type='checkbox';check.checked=!!saved.auto;toggle.append(check);source.append(toggle);
+  labButton(source,'Save source in this browser',()=>{
+   const value=url.value.trim();if(value)publicPackURL(value);
+   localStorage.setItem('nsr-public-pack-v1',JSON.stringify({url:value,auto:!!value&&check.checked}));note.textContent='Public pack source saved';
+  });
+  if(!info.windows){panelEl.append(el('p','Set NSR_DATA_ROOT before launching to choose a persistent workspace.'));return;}
+  panelEl.append(el('p','Choose a folder outside the checkout to keep future results across upgrades. Changes apply on the next launch. Existing files stay in their original folders.'));
+  for(const [scope,label,value] of [['all','Default for all Workbench versions',info.all],['version','Override for Workbench '+info.version,info.version_path]]){
+   const line=el('label',label),input=el('input');input.value=value||'';input.placeholder='Inherit default';
+   line.append(input);panelEl.append(line);
+   labButton(panelEl,'Save '+label,async()=>{await api('storage_save',{scope,path:input.value.trim()});note.textContent='Preference saved. Restart the launcher to use it.'});
+  }
+  for(const [category,prefs] of Object.entries(info.destinations)){
+   const block=panel(category==='pack'?'Pack export folders':'Sprint export folders');
+   block.append(el('p','One absolute folder per line. The first is the default. Clear the list to inherit.'));
+   for(const scope of ['all','version']){
+    const label=el('label',scope==='all'?'All versions':'This version'), input=el('textarea');
+    input.value=prefs[scope].join('\n');label.append(input);block.append(label);
+    labButton(block,'Save '+label.firstChild.textContent,async()=>{
+     const folders=input.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+     await api('storage_save',{scope,path:folders,category});note.textContent='Export folders saved';
+    });
+   }
+  }
+ }catch(err){note.textContent=err.message}
+}
+
 async function sprintDesk() {
  const area = panel('Current sprint');
  try {
@@ -44,6 +89,9 @@ async function sprintDesk() {
     const label=el('label','Your validation notes'), input=el('textarea');
     input.value=report.review || ''; label.append(input); results.append(label);
     labButton(results,'Save review',async()=>{await api('sprint_review',{id,note:input.value});note.textContent='Review saved';});
+    labButton(results,'Save to sprint exports',async()=>{
+     await chooseArchive(results,'sprint',id);
+    });
     labButton(results,'Download evidence JSON',async()=>{
      const full=await api('sprint_report',{id,evidence:true});
      const url=URL.createObjectURL(new Blob([JSON.stringify(full,null,2)],{type:'application/json'}));
