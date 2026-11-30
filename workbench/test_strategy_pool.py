@@ -21,6 +21,7 @@ class PoolTests(unittest.TestCase):
         p["candidates"][1]["weights"]=[2,0,0]
         a=P.experiment(p)
         self.assertTrue(all(v==0 for b in a["paired"][0]["benchmarks"].values() for v in b["delta"].values()))
+        self.assertEqual(a["equivalent_policies"][0]["names"],["priority","uncertainty"])
 
     def test_preregistration_genetic_lineage(self):
         p=P.example();p["search"]["method"]="genetic"

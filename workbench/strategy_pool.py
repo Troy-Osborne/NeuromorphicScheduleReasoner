@@ -56,6 +56,8 @@ def validate(p):
                 and any(w),"Weights must be three integers 0–4, not all zero")
         names.append(n)
     require(len(set(names))==len(names) and p["baseline"] in names,"Duplicate names or missing baseline")
+    # A scalar multiple induces exactly the same ranking. Allow it as an
+    # explicit negative control, but expose the equivalence in the report.
     bs=p["benchmarks"]; seeds=p["dev_seeds"]
     require(type(bs) is list and 2<=len(bs)<=3 and all(b in BENCHMARKS for b in bs)
             and len(set(bs))==len(bs),"Choose 2–3 distinct benchmarks")
@@ -190,6 +192,10 @@ def experiment(pool, journal=lambda event:None):
     return dict(schema="nsr.strategy_pool_result/1",pool=p,pool_sha256=ident,
                 scope="synthetic_development_only",physical_status="unknown",
                 leaderboard=leaderboard,pareto=pareto,paired=compare(p,results),lineage=lineage,
+                equivalent_policies=[{"weights_ratio":list(key),"names":[r["candidate"]["name"] for r in results
+                                     if distinct_key(r["candidate"]["weights"])==key]}
+                                     for key in sorted(seen)
+                                     if sum(distinct_key(r["candidate"]["weights"])==key for r in results)>1],
                 results=results,warning="Selection uses development seeds; no independent validation or promotion.")
 
 

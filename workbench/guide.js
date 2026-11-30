@@ -1,5 +1,22 @@
 /* Guided mode highlights existing controls and never submits actions on its own. */
 const guidedWorkflows = {
+ strategy_metrics: {
+  title:'Advanced · Design objectives and metrics',
+  steps:[
+   {tab:'strategy_pool',target:'strategy-example',title:'Load a reference pool',hint:'Use a fixed baseline and a competing policy; all candidates have the same synthetic tasks and budget.'},
+   {tab:'strategy_pool',target:'strategy-validate',title:'Choose the objective before observing results',hint:'Increase gain for discovering useful tasks, coverage for diversity, efficiency for gain per compute unit, or budget_used to penalise spending. Set search.method to none for a clean policy comparison.'},
+   {tab:'strategy_pool',target:'strategy-run',title:'Evaluate the fixed objectives',hint:'Compare policies without changing the objective or seeds during the evaluation.'},
+   {tab:'strategy_pool',target:'strategy-results',title:'Inspect conflicts between metrics',manual:true,hint:'A scalar winner may be dominated on a particular benchmark. Inspect all paired metric deltas and the Pareto set. If you change the objective now, it becomes a new development experiment.'}
+  ],finish:'Freeze a separate validation plan before interpreting an optimised result as an improvement.'
+ },
+ strategy_overnight: {
+  title:'Advanced · Prepare a native overnight session',
+  steps:[
+   {tab:'strategy_pool',target:'strategy-cli',title:'Separate the native run from policy learning',manual:true,hint:'The strategy pool CLI performs cheap synthetic experiments. The G0/G1 overnight runner from PR #62 runs the physical development agenda only after preflight. Do not run both against a competing native worker.'},
+   {tab:'strategy_pool',target:'strategy-cli',title:'Review the compute envelope',manual:true,hint:'Choose a fresh output directory, clean LF checkout, tested dependencies and an explicit budget. Admission control is not a hard process-tree shutdown. Test local recovery before unattended work.'},
+   {tab:'strategy_pool',target:'strategy-cli',title:'Plan your morning review',manual:true,hint:'Retain the ledger, summary, native manifests, raw results and receipts. Unknown and failed outcomes are not passes. Holdouts are not available for optimisation.'}
+  ],finish:'The guide does not launch native jobs. Use the reviewed native CLI only after local readiness checks.'
+ },
  strategy_pool: {
   title:'Advanced · Design a strategy pool',
   steps:[
@@ -131,6 +148,8 @@ let hideGuideDistractions = false;
 // not the probability that a scientific hypothesis is true.
 const impactRules = {
  strategy_pool:{
+  'strategy-remove':['destructive','Remove candidate','High','Known','Removes an unsaved non-baseline candidate; exported pools are unaffected.'],
+  'strategy-add':['related','Extend pool','Medium','Known','Adds a candidate to the unsaved declaration.'],
   'strategy-example':['destructive','Replace unsaved pool','High','Known','Loads the teaching example over the current draft.'],
   'strategy-run':['related','Consume bounded compute','High','Known','Runs synthetic development comparisons only; does not queue native work.'],
   'strategy-download':['related','Preserve declaration','High','Known','Exports the validated pool without modifying it.']

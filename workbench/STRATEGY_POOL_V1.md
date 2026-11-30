@@ -48,3 +48,5 @@ selection, and calibrated resource bounds before native adaptive scheduling.
 
 No real research work is queued by this module. No existing native source pins,
 historical artifacts, holdouts or simulator behavior are modified.
+
+The visual editor can add/remove candidates, edit weights, select the baseline, choose benchmarks, set seeds and metric weights, and configure search without editing raw JSON. Every edit invalidates the prior validation and comparison. Additional guided lessons cover objective design and native overnight preparation. Equivalent weight ratios are explicitly reported (useful negative controls, not independent strategies).
