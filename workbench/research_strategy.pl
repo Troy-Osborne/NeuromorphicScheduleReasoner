@@ -1,4 +1,4 @@
-:- module(research_strategy,[recommendations/2, next_action/2, strategy_cli/0]).
+:- module(research_strategy,[recommendations/2, next_action/2, strategy_cli/0, overnight_cli/0]).
 :- use_module(library(http/json)).
 :- use_module(library(lists)).
 
@@ -61,3 +61,29 @@ strategy_cli :-
     json_read_dict(current_input,Context),
     recommendations(Context,Actions),
     json_write_dict(current_output,_{schema:"nsr.strategy_recommendations/1",actions:Actions}), nl.
+
+
+% Separate, explicitly opted-in development mode. A candidate is attempted at
+% most once, using the frozen G1 job grid. Any execution/verification failure
+% stops this campaign rather than spending compute on uncontrolled retries.
+% Ordering is a research priority, not a prediction of biological usefulness.
+overnight_order(["c00","c02","c03","c04","c05","c01","c06"]).
+overnight_action(C,A) :-
+    ( get_dict(g0,C,"pass") ->
+      ( get_dict(smoke,C,"pass") ->
+        ( get_dict(failed,C,true) ->
+            A=_{kind:gate,action:"review_failed_job",reason:"Native verification failed"}
+        ; get_dict(completed,C,Done),overnight_order(Order),
+          ( once((member(K,Order),\+ memberchk(K,Done))) ->
+            A=_{kind:run,action:"discovery",candidate:K,predicted:"verified_grid",
+                reason:"Complete the frozen G1 development grid; no tuning"}
+          ; A=_{kind:gate,action:"review_discovery",reason:"All seven grids complete; review raw evidence before further physical experiments"} ))
+      ; get_dict(smoke,C,"fail") ->
+          A=_{kind:gate,action:"repair_smoke",reason:"Native smoke failed"}
+      ; A=_{kind:run,action:"smoke",predicted:"verified_grid",reason:"G0 native execution-only gate"} )
+    ; get_dict(g0,C,"fail") ->
+        A=_{kind:gate,action:"repair_g0",reason:"Combined baseline failed"}
+    ; A=_{kind:run,action:"preflight",predicted:"pass",reason:"G0 full tests and HTTP smoke"} ).
+overnight_cli :-
+    json_read_dict(current_input,C),overnight_action(C,A),
+    json_write_dict(current_output,A),nl.

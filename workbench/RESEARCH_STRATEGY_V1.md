@@ -57,3 +57,5 @@ freeze strategy versions and evaluate paired strategies on matched research
 tasks. Keep PR #60 follow-up predictions and PR #61 scoped component matching
 separate from strategy governance. Never let a subjective recommendation
 override a physical review gate. Holdout provenance still needs owner review.
+
+See [Overnight context V1](OVERNIGHT_CONTEXT_V1.md) for the separately opt-in G0/G1 development campaign, budget and handoff limitations.
