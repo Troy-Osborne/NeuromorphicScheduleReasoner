@@ -182,6 +182,9 @@ Guided controls carry a title, priority, confidence basis and impact description
 
 After a reproducible symbolic pass, download the generated physical test proposal with per-binding cut predictions and explicit execution prerequisites. See [Design follow-up V1](DESIGN_FOLLOWUP_V1.md).
 
+## Strategy laboratory
+
+Guided mode now includes **Design a strategy pool** and **Improve strategies with search**. See [Strategy pool V1](STRATEGY_POOL_V1.md). These matched synthetic development comparisons are separate from the native overnight campaign.
 ## Research strategy
 
 See [Research strategy V1](RESEARCH_STRATEGY_V1.md) for the opt-in diagnostic runner and [Overnight context V1](OVERNIGHT_CONTEXT_V1.md) for the bounded G0/G1 campaign. Neither consumes holdouts or promotes physical evidence.
