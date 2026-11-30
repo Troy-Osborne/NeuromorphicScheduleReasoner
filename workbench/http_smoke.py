@@ -47,6 +47,12 @@ with tempfile.TemporaryDirectory() as tmp:
         review=post("design_inspect",object=obj)
         assert [r["triage"]["verdict"] for r in review["worlds"]]==["meets_symbolic_target","counterexample"]
         assert review["worlds"][1]["parent"]==w and review["discriminator"]["pairs"]==1
+        proposal=review["worlds"][0]["followup"]
+        assert proposal["execution_status"]=="design_only" and proposal["physical_status"]=="unknown"
+        assert proposal["expected_live_table"]==[int(i>=12) for i in range(16)]
+        assert len(proposal["binding_interventions"])==2
+        assert all(c["changed_rows"]==[12,13,14,15] for c in proposal["binding_interventions"])
+        assert review["worlds"][1]["followup"] is None
         catalog = post("property_catalog")
         scripts = [catalog["templates"][k] for k in ("quaternion", "octonion")]
         result = post("script_submit", scripts=scripts)
