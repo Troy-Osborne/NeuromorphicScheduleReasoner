@@ -22,7 +22,7 @@ const guidedWorkflows = {
  strategy_overnight: {
   title:'Advanced · Prepare a native overnight session',
   steps:[
-   {tab:'strategy_pool',target:'strategy-cli',title:'Separate the native run from policy learning',manual:true,hint:'The strategy pool CLI performs cheap synthetic experiments. The resumable G0/G1 overnight session runs the physical development agenda only after preflight. Do not run both against a competing native worker.'},
+   {tab:'strategy_pool',target:'strategy-cli',title:'Separate the native run from policy learning',manual:true,hint:'The strategy pool CLI performs cheap synthetic experiments. The resumable G0/G1 overnight session (fixed, diversity or adaptive policy) runs the physical development agenda only after preflight. Do not run both against a competing native worker.'},
    {tab:'strategy_pool',target:'strategy-cli',title:'Review the compute envelope',manual:true,hint:'Choose a fresh output directory, clean LF checkout, tested dependencies and an explicit budget. Admission control is not a hard process-tree shutdown. Test local recovery before unattended work. A resume uses an explicit new time budget, checks completed receipts and stops at recorded failures.'},
    {tab:'strategy_pool',target:'strategy-cli',title:'Plan your morning review',manual:true,hint:'Retain the ledger, summary, native manifests, raw results and receipts. Unknown and failed outcomes are not passes. Holdouts are not available for optimisation.'}
   ],finish:'The guide does not launch native jobs. Use the reviewed native CLI only after local readiness checks.'
