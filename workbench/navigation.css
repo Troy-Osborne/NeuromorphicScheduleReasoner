@@ -86,3 +86,13 @@ button:disabled { cursor: default; }
   .brand b span { display: none; }
   .topbar-actions { gap: .4rem; }
 }
+
+.design-grid { display:grid; grid-template-columns:repeat(4,minmax(4rem,1fr)); max-height:none }
+.design-grid label { font-family:monospace }
+.guide-hidden { display:none!important }
+.impact-primary { --impact:#a3e7c4 }
+.impact-related { --impact:#e7c889 }
+.impact-destructive { --impact:#ffaca6 }
+button:is(.impact-primary,.impact-related,.impact-destructive) { border:2px solid var(--impact); margin-bottom:0 }
+.guide-impact-note { display:grid; gap:.15rem; border-left:3px solid var(--impact); padding:.25rem .65rem; margin:.15rem 0 .6rem; color:var(--ink); font-size:.88rem }
+.guide-impact-note strong { color:var(--impact) }

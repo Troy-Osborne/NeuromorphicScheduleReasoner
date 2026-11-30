@@ -171,3 +171,11 @@ Use **Save pack archive to exports** in Bulk experiment packs for a ZIP with the
 **Guided mode → Find out what actually ran** explains the queue, receipts and interrupted runs. In the pattern lab, use **Check and estimate** for repeat trees. Load a reduction to compile wiring or test a cut. Sampled reduction probes now include an input that exercises the selected root edge.
 
 To try a queue pack from a public repository, paste its raw.githubusercontent.com JSON URL pinned to a full commit SHA into Bulk experiment packs. Preferences can remember a pinned source in this browser and load it automatically into an empty pack editor. Loading only fills the editor. Validate and preview, then queue it. This first release supports declarative queue packs referencing supported NSR plans.
+
+### Object design
+
+Open **Guided mode → Develop an object from candidate paths**. Declare an object's required output for all sixteen combinations of A, B, N and E. The carry example ignores E. Name a route, enter its rationale, then wire registered components to external inputs or earlier stages. The final stage supplies the proposed output.
+
+Saving a route freezes its target, wiring and component tables. **Run the 16-row test** records the reference evaluator fingerprint, observed rows and physical obligations. Prolog compares recorded outputs to the declaration, retains counterexamples and flags an inconsistent mismatch list. Forking copies wiring into an editable draft. The saved parent and its evidence remain available alongside the child. With two tested alternatives, the desk selects the input separating the largest number of route pairs (domain order breaks ties). These worlds represent human-proposed alternatives; the implementation makes no general modal entailment or physical validity claim.
+
+Guided controls carry a title, priority, confidence basis and impact description. Priority measures relevance to the active task. Confidence refers to the documented UI effect. **Hide distracting panels** is reversible; relevant and destructive controls retain their captions.

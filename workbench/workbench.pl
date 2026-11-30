@@ -9,12 +9,14 @@
 :- use_module(library(lists)).
 :- use_module(library(error)).
 :- use_module(patterns).
+:- use_module(design_triage).
 :- use_module(research_goals).
 :- use_module(reduction_patterns).
 :- dynamic root_directory/1.
 :- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
 :- http_handler(root(.), home, [method(get)]).
 :- http_handler(root(api), api, [method(post)]).
+:- http_handler(root('design.js'), workbench_asset('design.js'), [method(get)]).
 :- http_handler(root('sprint.js'), workbench_asset('sprint.js'), [method(get)]).
 :- http_handler(root('property_lab.js'), workbench_asset('property_lab.js'), [method(get)]).
 :- http_handler(root('studio.js'), workbench_asset('studio.js'), [method(get)]).
@@ -26,6 +28,7 @@
 
 % Trusted local extensions may contribute more navigation facts/rules.
 :- multifile tab/2, available/3.
+tab(design, 'Object design').
 tab(preferences, 'Preferences').
 tab(sprint, 'Sprint autorun').
 tab(scripting, 'User scripting').
@@ -45,6 +48,11 @@ tab(patterns, 'Network pattern lab').
 tab(frontier, 'Research frontier').
 tab(insights, 'Insights').
 
+available(design, _, design_desk).
+available(design, _, design_declare).
+available(design, _, design_propose).
+available(design, _, design_inspect).
+available(design, _, design_check).
 available(preferences, _, storage_info).
 available(preferences, _, storage_save).
 available(preferences, _, storage_archive).
@@ -202,6 +210,11 @@ dispatch_request(Request) :-
             goals:Goals,
             studio_widgets:StudioWidgets
         })
+    ; A == design_inspect ->
+        bridge(A, D, Report),
+        (get_dict(error,Report,_) -> reply_json_dict(Report,[status(400)])
+        ; maplist(triage_route(Report.goal.table), Report.worlds, Worlds),
+          reply_json_dict(Report.put(worlds,Worlds)))
     ; A == pattern_preview ->
         design_summary(D.pattern, M),
         reply_json_dict(M)

@@ -11,6 +11,15 @@ const guidedWorkflows = {
     hint:'Use the displayed batches folder to find job receipts and results. Archive packs and sprint reports using their save controls.'}
   ],finish:'Record the run ID and the last job with a receipt when reporting an interruption.'
  },
+ design: {
+  title:'Develop an object from candidate paths',
+  steps:[
+   {tab:'design',target:'design-declare',title:'Declare the behaviour',hint:'Try the carry detector as supplied, or name a new object and tick its desired output rows.'},
+   {tab:'design',target:'design-save',title:'Propose a candidate path',hint:'Name the route and explain your prediction. Try full_adder_carry with A, B, N. Click Add component, then save.'},
+   {tab:'design',target:'design-check',title:'Test the proposed construction',hint:'Run the generated experiment. Inspect mismatching inputs and the physical tests still owed.'},
+   {tab:'design',target:'design-fork',title:'Compare an alternative',hint:'Choose a route as a starting point. For the carry example, replace the final stage with full_adder_sum, save separately and test. Inspect the input that separates the two.',manual:true}
+  ],finish:'Your object, competing routes and symbolic receipts are stored together in Object design.'
+ },
  quick: {
   title: 'Run a quick check',
   steps: [
@@ -96,7 +105,49 @@ function startGuide(key) {
  document.querySelector('#guide h2').focus();
 }
 
+let hideGuideDistractions = false;
+
+// Weights express interface priority. Confidence describes the stated effect,
+// not the probability that a scientific hypothesis is true.
+const impactRules = {
+ design:{
+  'design-add':['related','Build the draft','Medium','Known','Adds one wired component to the current proposal.'],
+  'design-undo':['destructive','Remove draft work','High','Known','Removes the last unsaved component from this route.'],
+  'design-fork':['related','Change starting point','Medium','Known','Loads saved wiring into the editor and replaces its draft.']
+ },
+ native:{
+  'cancel-run':['destructive','Cancel queued work','High','Known','Prevents this queued run from starting.'],
+  'retry-run':['related','Schedule another attempt','Medium','Known','Returns this run to the queue and can consume compute.']
+ },
+ packs:{
+  'pack_import':['related','Queue work','Medium','Known','Creates eligible runs that the worker can claim.']
+ },
+ patterns:{
+  'reduction-example':['related','Replace editor contents','Medium','Known','Loads the example over the current draft.']
+ }
+};
+function clearGuideMarks(){
+ for(const label of body.querySelectorAll('.guide-impact-note')){
+  const owner=label.previousElementSibling;
+  if(owner){
+   owner.classList.remove('impact-primary','impact-related','impact-destructive');
+   const ids=(owner.getAttribute('aria-describedby')||'').split(' ').filter(id=>id && id!==label.id);
+   if(ids.length)owner.setAttribute('aria-describedby',ids.join(' '));else owner.removeAttribute('aria-describedby');
+  }
+  label.remove();
+ }
+ for(const node of body.querySelectorAll('.guide-hidden'))node.classList.remove('guide-hidden');
+}
+function markImpact(control,rule,index){
+ const [kind,title,weight,confidence,reason]=rule;
+ control.classList.add('impact-'+kind);
+ const label=el('span');label.className='guide-impact-note impact-'+kind;label.id='guide-impact-'+index;
+ label.append(el('strong',title),el('small','Priority '+weight+' · confidence '+confidence),el('span',reason));
+ control.after(label);
+ control.setAttribute('aria-describedby',[control.getAttribute('aria-describedby'),label.id].filter(Boolean).join(' '));
+}
 function renderGuide() {
+ clearGuideMarks();
  const guide = document.querySelector('#guide');
  const toggle = document.querySelector('#guide-toggle');
  const focusId = guide.contains(document.activeElement) && document.activeElement.id;
@@ -135,16 +186,29 @@ function renderGuide() {
    title.className = 'guide-step';
    guide.append(progress, title, el('p', step.hint));
    if (active === step.tab) {
+    const markedControls=[...body.querySelectorAll('button[data-guide-target]')];
+    markedControls.forEach((control,i)=>{
+     const id=control.dataset.guideTarget;
+     const impact=control.dataset.replacesDraft==='yes'
+      ? ['destructive','Replace unsaved route','High','Known','Replaces current draft wiring and rationale. Saved worlds remain available.']
+      : impactRules[active]?.[id];
+     if(impact?.[0]==='destructive')markImpact(control,impact,i);
+     else if(id===step.target && (id!=='pack_report'||!guidePack||control.dataset.packId===guidePack))
+      markImpact(control,['primary','Current step','High','Guide rule',step.title+(impact?' · '+impact[4]:'')],i);
+     else if(impact)markImpact(control,impact,i);
+    });
     const target = [...body.querySelectorAll('[data-guide-target]')].find(control =>
      control.dataset.guideTarget === step.target &&
      (step.target !== 'pack_report' || !guidePack || control.dataset.packId === guidePack));
     const area = target?.closest('[data-guide-area]');
     if (area) {
      for (const section of body.querySelectorAll(':scope > section')) {
-      if (section !== area) section.classList.add('guide-quiet');
+      if(section!==area && !section.querySelector('.guide-impact-note')){
+        section.classList.add(hideGuideDistractions?'guide-hidden':'guide-quiet');
+      }
      }
      for (const control of area.querySelectorAll('button[data-guide-target]')) {
-      if (control !== target) control.classList.add('guide-quiet');
+      if(control!==target && !control.nextElementSibling?.classList.contains('guide-impact-note'))control.classList.add('guide-quiet');
      }
      target.classList.add('guide-current');
      actions.append(guideButton('Go to highlighted area', 'guide-focus', () => {
@@ -156,6 +220,10 @@ function renderGuide() {
    } else {
     actions.append(guideButton('Return to this step', 'guide-return', () => openTab(step.tab)));
    }
+   const focusMode=guideButton(hideGuideDistractions?'Show other panels':'Hide distracting panels','guide-focus-mode',()=>{
+    hideGuideDistractions=!hideGuideDistractions;renderGuide();
+   });
+   focusMode.setAttribute('aria-pressed',String(hideGuideDistractions));actions.append(focusMode);
    const next = guideButton('Continue', 'guide-next', () => moveGuide(1));
    next.className = 'primary';
    next.disabled = !step.manual && !guideActionsDone.has(step.target);

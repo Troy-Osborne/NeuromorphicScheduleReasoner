@@ -38,6 +38,15 @@ with tempfile.TemporaryDirectory() as tmp:
             with urllib.request.urlopen(req,timeout=30) as response:
                 return json.load(response)
         assert {"native","builder","patterns","frontier","packs","studio"} <= {t["key"] for t in post("state")["tabs"]}
+        obj=post("design_declare",name="Coincidence",table=[int(i>=12) for i in range(16)])["id"]
+        w=post("design_propose",object=obj,name="AND",why="Require both inputs",steps=[dict(part="and",inputs=["a","b"])])["id"]
+        assert post("design_inspect",object=obj)["worlds"][0]["triage"]["verdict"]=="awaiting_test"
+        post("design_check",world=w)
+        fork=post("design_propose",object=obj,parent=w,name="XOR",why="Test disagreement",steps=[dict(part="xor",inputs=["a","b"])])["id"]
+        post("design_check",world=fork)
+        review=post("design_inspect",object=obj)
+        assert [r["triage"]["verdict"] for r in review["worlds"]]==["meets_symbolic_target","counterexample"]
+        assert review["worlds"][1]["parent"]==w and review["discriminator"]["pairs"]==1
         catalog = post("property_catalog")
         scripts = [catalog["templates"][k] for k in ("quaternion", "octonion")]
         result = post("script_submit", scripts=scripts)

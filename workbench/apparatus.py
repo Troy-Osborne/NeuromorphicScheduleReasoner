@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from workbench import paths, sprint, operations, property_lab, typed_graph
+from workbench import design_worlds, paths, sprint, operations, property_lab, typed_graph
 from modal import encoded_worlds as W
 from workbench import symbolic_queue as Q
 
@@ -34,6 +34,7 @@ def open_db(path=None):
         CREATE TABLE IF NOT EXISTS probes(id INTEGER PRIMARY KEY, name TEXT UNIQUE, record TEXT NOT NULL);
     """)
     from workbench import catalog
+    design_worlds.initialize(db)
     sprint.initialize(db)
     property_lab.initialize(db)
     db.execute("CREATE TABLE IF NOT EXISTS wb_typed_graphs(id TEXT PRIMARY KEY, record TEXT NOT NULL)")
@@ -100,6 +101,11 @@ def apply(db, action, data):
     from workbench import catalog
     from workbench import native
     from workbench import queue_pack, studio_layout
+    if action == "design_desk": return design_worlds.desk(db)
+    if action == "design_declare": return design_worlds.declare(db,data["name"],data["table"])
+    if action == "design_propose": return design_worlds.propose(db,data["object"],data.get("parent"),data["name"],data["why"],data["steps"])
+    if action == "design_check": return design_worlds.check(db,data["world"])
+    if action == "design_inspect": return design_worlds.inspect(db,data["object"])
     if action == "storage_info": return paths.describe(db)
     if action == "storage_save": return paths.save(data["scope"], data["path"], data.get("category"))
     if action == "storage_archive": return paths.archive(db, data["category"], data["id"], data.get("destination"))
