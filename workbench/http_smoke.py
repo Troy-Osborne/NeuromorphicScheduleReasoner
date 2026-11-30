@@ -12,7 +12,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as tmp:
-    folder=Path(tmp)/"workbench"
+    folder=Path(tmp).resolve()/"workbench"
     folder.mkdir()
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
@@ -50,7 +50,8 @@ with tempfile.TemporaryDirectory() as tmp:
         assert post("property_run", id=parent)["rows"][0]["equal"] is False
         graph = post("graph_save", nodes=[dict(op="x",inputs=[])], operands=scripts[0]["operands"][0], algebra="quaternion")
         assert graph["type"] == "vector"
-        assert Path(post("storage_info")["data"]) == folder
+        storage=post("storage_info")
+        assert Path(storage["data"]) == folder, (storage, str(folder))
         repeat = dict(kind="repeat",mode="chain",count=2,child=dict(kind="leaf",name="relay",neurons=2,input="spike",output="spike"))
         try:
             post("reduction_probe",pattern=repeat)

@@ -101,8 +101,8 @@ def apply(db, action, data):
     from workbench import native
     from workbench import queue_pack, studio_layout
     if action == "storage_info": return paths.describe(db)
-    if action == "storage_save": return paths.save(data["scope"], data["path"])
-    if action == "storage_archive": return paths.archive(db, data["category"], data["id"])
+    if action == "storage_save": return paths.save(data["scope"], data["path"], data.get("category"))
+    if action == "storage_archive": return paths.archive(db, data["category"], data["id"], data.get("destination"))
     if action == "sprint_desk": return sprint.desk(db)
     if action == "sprint_start": return sprint.start(db)
     if action == "sprint_report": return sprint.report(db, data["id"], data.get("evidence") is True)

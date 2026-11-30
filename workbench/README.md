@@ -166,7 +166,7 @@ Open **Preferences** to see the active SQLite file, batch directory and export d
 
 Restart the launcher after changing settings. New workspaces start empty. To preserve an existing workspace, stop the launcher and any native child first, then copy the entire .nsr and batches folders together into the new workspace; include exports if present. Verify the selected database and a saved run before archiving the old checkout. Start separate workers with separate workspaces if you want unrelated queues.
 
-Use **Save pack archive to exports** in Bulk experiment packs for a ZIP with the terminal stages, and **Save to sprint exports** in Sprint autorun for reviewed or finished sprint evidence. These actions use exports/packs and exports/sprints under the active workspace. Browser downloads still use browser settings.
+Use **Save pack archive to exports** in Bulk experiment packs for a ZIP with the terminal stages, and **Save to sprint exports** in Sprint autorun for reviewed or finished sprint evidence. Preferences accepts multiple pack and sprint export folders (one per line) for all versions or this release. Select a destination at save time. Defaults are exports/packs and exports/sprints under the active workspace. Browser downloads still use browser settings.
 
 **Guided mode → Find out what actually ran** explains the queue, receipts and interrupted runs. In the pattern lab, use **Check and estimate** for repeat trees. Load a reduction to compile wiring or test a cut. Sampled reduction probes now include an input that exercises the selected root edge.
 

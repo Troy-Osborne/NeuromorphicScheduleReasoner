@@ -70,7 +70,7 @@ function packLab(s){
  submit.disabled=!packCheck;display();
  for(const k of s.packs){const q=panel(k.name);q.dataset.guideArea='pack-report';q.append(el('small',k.pack_id),el('p',k.jobs+' jobs · ordered stages; failure blocks successors'));
   studioTable(q,[{key:'stage',label:'Stage'},{key:'jobs',label:'Jobs'},{key:'status',label:'Run state'},{key:'blocked_by_predecessor',label:'Blocked'},{key:'attempt',label:'Attempt'}],k.stages);
-  labButton(q,'Save pack archive to exports',async()=>{const saved=await api('storage_archive',{category:'pack',id:k.pack_id});note.textContent='Saved '+saved.path;});
+  labButton(q,'Save pack archive to exports',async()=>{await chooseArchive(q,'pack',k.pack_id);});
   const b=el('button','Download current queue report');b.dataset.guideTarget='pack_report';b.dataset.packId=k.pack_id;q.append(b);b.onclick=async()=>{try{saveJSON('nsr-'+k.pack_id.slice(0,12)+'-report.json',await api('pack_report',{pack_id:k.pack_id}));guideCompleted('pack_report',k.pack_id);note.textContent='Queue report downloaded; raw artifacts remain local'}catch(err){note.textContent=err.message}};
   const cmd=el('pre','python -m workbench.queue_pack export '+k.pack_id+' nsr-'+k.pack_id.slice(0,12)+'.zip');q.append(el('small','For raw evidence, run from the repository root (terminal stages only):'),cmd);
   const go=el('button','Open native queue');q.append(go);go.onclick=()=>openTab('native');

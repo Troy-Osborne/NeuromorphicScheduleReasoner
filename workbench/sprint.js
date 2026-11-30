@@ -1,3 +1,12 @@
+async function chooseArchive(parent,category,id){
+ const info=await api('storage_info');
+ if(!parent.isConnected)return;
+ const select=labSelect(parent,'Archive destination',info.destinations[category].effective);
+ labButton(parent,'Write '+category+' archive',async()=>{
+  const saved=await api('storage_archive',{category,id,destination:select.value});
+  note.textContent='Saved '+saved.path;
+ });
+}
 async function preferencesDesk(){
  const panelEl=panel('Storage paths');
  panelEl.dataset.guideArea='storage';panelEl.dataset.guideTarget='storage-active';panelEl.tabIndex=-1;
@@ -11,6 +20,18 @@ async function preferencesDesk(){
    const line=el('label',label),input=el('input');input.value=value||'';input.placeholder='Inherit default';
    line.append(input);panelEl.append(line);
    labButton(panelEl,'Save '+label,async()=>{await api('storage_save',{scope,path:input.value.trim()});note.textContent='Preference saved. Restart the launcher to use it.'});
+  }
+  for(const [category,prefs] of Object.entries(info.destinations)){
+   const block=panel(category==='pack'?'Pack export folders':'Sprint export folders');
+   block.append(el('p','One absolute folder per line. The first is the default. Clear the list to inherit.'));
+   for(const scope of ['all','version']){
+    const label=el('label',scope==='all'?'All versions':'This version'), input=el('textarea');
+    input.value=prefs[scope].join('\n');label.append(input);block.append(label);
+    labButton(block,'Save '+label.firstChild.textContent,async()=>{
+     const folders=input.value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+     await api('storage_save',{scope,path:folders,category});note.textContent='Export folders saved';
+    });
+   }
   }
  }catch(err){note.textContent=err.message}
 }
@@ -62,7 +83,7 @@ async function sprintDesk() {
     input.value=report.review || ''; label.append(input); results.append(label);
     labButton(results,'Save review',async()=>{await api('sprint_review',{id,note:input.value});note.textContent='Review saved';});
     labButton(results,'Save to sprint exports',async()=>{
-     const saved=await api('storage_archive',{category:'sprint',id});note.textContent='Saved '+saved.path;
+     await chooseArchive(results,'sprint',id);
     });
     labButton(results,'Download evidence JSON',async()=>{
      const full=await api('sprint_report',{id,evidence:true});
