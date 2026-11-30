@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory() as tmp:
         port=sock.getsockname()[1]
     host=f"http://127.0.0.1:{port}"
     proc=subprocess.Popen(["swipl","-q","-s","workbench/workbench.pl","-g",f"workbench:serve({port}),thread_get_message(_)"],
-                          cwd=ROOT,env=dict(os.environ,NSR_PYTHON=sys.executable,NSR_WORKBENCH_DB=str(folder/"test.sqlite")))
+                          cwd=ROOT,env=dict(os.environ,NSR_DATA_ROOT=str(folder),NSR_PYTHON=sys.executable,NSR_WORKBENCH_DB=str(folder/"test.sqlite")))
     try:
         for _ in range(100):
             if proc.poll() is not None:
@@ -50,6 +50,17 @@ with tempfile.TemporaryDirectory() as tmp:
         assert post("property_run", id=parent)["rows"][0]["equal"] is False
         graph = post("graph_save", nodes=[dict(op="x",inputs=[])], operands=scripts[0]["operands"][0], algebra="quaternion")
         assert graph["type"] == "vector"
+        assert Path(post("storage_info")["data"]) == folder
+        repeat = dict(kind="repeat",mode="chain",count=2,child=dict(kind="leaf",name="relay",neurons=2,input="spike",output="spike"))
+        try:
+            post("reduction_probe",pattern=repeat)
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 400 and "Check and estimate" in json.load(exc)["error"]
+        else:
+            raise AssertionError("Repeat tree reached reduction probe")
+        levels=[dict(op="or",fanin=2),dict(op="and",fanin=2),dict(op="majority",fanin=3)]
+        probe=post("reduction_probe",pattern=dict(kind="reduction",levels=levels))
+        assert probe["verified"] and probe["cut_sensitive_inputs"] >= 1
         goals=post("state")["goals"]
         assert [g["id"] for g in goals]==["G"+str(i) for i in range(8)]
         assert all(g["question"] and g["acceptance"] and g["next"] for g in goals)
@@ -69,6 +80,8 @@ with tempfile.TemporaryDirectory() as tmp:
         pack=post("pack_import",text=quick)
         assert not pack["already_imported"] and post("pack_import",text=quick)["already_imported"]
         assert post("pack_report",pack_id=pack["pack_id"])["stages"][0]["status"]=="queued"
+        archive=Path(post("storage_archive",category="pack",id=pack["pack_id"])["path"])
+        assert archive.is_file() and archive.parent == folder/"exports"/"packs"
         layout=dict(name="smoke_lab",title="Smoke laboratory",widgets=["packs","worker"],enabled=True,author="human",expected_revision=0)
         assert post("layout_save",**layout)["revision"]==1
         tab=next(t for t in post("state")["tabs"] if t["key"]=="layout:smoke_lab")

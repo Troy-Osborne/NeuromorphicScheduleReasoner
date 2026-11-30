@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 from contextlib import nullcontext
 import hashlib
+from workbench.paths import data_root
 import json
 from pathlib import Path
 import re
@@ -158,7 +159,7 @@ def consistent_report(db,key):
 def export(db,root,key,target):
     """Export observed terminal stages only. Lock native batch folders during copy."""
     from experiments import experiment_batch as B
-    root=Path(root).resolve(); target=Path(target).resolve()
+    root=data_root(root); target=Path(target).resolve()
     require(not any((root/x)==target or (root/x) in target.parents for x in ('batches','.nsr')), 'export outside execution directories')
     r=consistent_report(db,key); files=[]; skipped=[]
     stream=target.open('xb')

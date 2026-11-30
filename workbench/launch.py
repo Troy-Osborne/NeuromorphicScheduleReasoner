@@ -40,7 +40,7 @@ def main(argv=None, *, database=None):
             if not 1 <= args.port <= 65535:
                 parser.error("invalid port")
             server = subprocess.Popen(["swipl","-q","-s","workbench/workbench.pl","-g",
-                f"workbench:serve({args.port}),thread_get_message(_)"],env=dict(os.environ,NSR_PYTHON=sys.executable,NSR_WORKBENCH_DB=str(database)))
+                f"workbench:serve({args.port}),thread_get_message(_)"],env=dict(os.environ,NSR_DATA_ROOT=str(A.paths.ACTIVE),NSR_PYTHON=sys.executable,NSR_WORKBENCH_DB=str(database)))
             print(f"Local desk: http://127.0.0.1:{args.port}/",flush=True)
         while server is None or server.poll() is None:
             if stop_file and stop_file.exists():

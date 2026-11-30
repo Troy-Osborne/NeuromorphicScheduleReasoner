@@ -1,5 +1,6 @@
 """Durable native NSR batch queue; the existing runner remains authoritative."""
 import hashlib
+from workbench.paths import data_root
 import json
 from pathlib import Path
 import sqlite3
@@ -127,8 +128,8 @@ class Worker:
         self.attempt=attempt
         try:
             body=self.db.execute('SELECT body FROM wb_plans WHERE id=?',(plan,)).fetchone()[0]
-            folder=self.root/'batches'/('workbench-'+key)
-            control=self.root/'.nsr'/'runs'/key
+            folder=data_root(self.root)/'batches'/('workbench-'+key)
+            control=data_root(self.root)/'.nsr'/'runs'/key
             for path in (folder,control):
                 if path.resolve()!=path: raise ValueError('Symlinked execution directory')
             control.mkdir(parents=True,exist_ok=True)
@@ -186,7 +187,7 @@ def snapshot(db,root):
     runs=[dict(zip(cols,r)) for r in db.execute('SELECT '+','.join(cols)+' FROM wb_runs ORDER BY created DESC')]
     for r in runs:
         r['events']=[dict(status=s,detail=d,created=t) for s,d,t in db.execute('SELECT status,detail,created FROM wb_run_events WHERE run_id=? ORDER BY id',(r['id'],))]
-        path=root/'.nsr'/'runs'/r['id']/f"attempt-{r['attempt']:04}.log"
+        path=data_root(root)/'.nsr'/'runs'/r['id']/f"attempt-{r['attempt']:04}.log"
         r['log_tail']=''
         if path.is_file() and path.resolve()==path:
             with path.open('rb') as f:

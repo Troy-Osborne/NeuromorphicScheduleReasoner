@@ -51,7 +51,7 @@ const navigation = [
  ['Run', ['desk','sprint','experiments','packs','native','test']],
  ['Review', ['repository','insights','frontier']],
  ['Build', ['patterns','composites','scripting','graph_editor','studio','builder']],
- ['Reference', ['interfaces','plugins']]
+ ['Reference', ['preferences','interfaces','plugins']]
 ];
 function openTab(key) {
  active = key;
@@ -87,7 +87,7 @@ renderNavigation();
 body.replaceChildren();
 const title=el('h1',tab.title);title.tabIndex=-1;body.append(title);
 if(active==='experiments'){body.append(el('p',s.completed+' completed · '+s.pending+' queued'));const p=panel('Recent observations');if(!s.recent.length)p.append(el('p','Run a case to record the first observation.'));for(const r of s.recent)raw(p,'#'+r.id+' · '+r.selector+' · '+r.operation,r)}
-if(active==='sprint')sprintDesk();else if(active==='scripting'||active==='graph_editor')openPropertyLab(active);else if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(active==='packs')packLab(s);else if(active==='studio')studioLab(s);else if(tab.layout)renderStudioTab(s,tab);else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)if(Object.hasOwn(labels,a))actionForm(a,s);
+if(active==='preferences')preferencesDesk();else if(active==='sprint')sprintDesk();else if(active==='scripting'||active==='graph_editor')openPropertyLab(active);else if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(active==='packs')packLab(s);else if(active==='studio')studioLab(s);else if(tab.layout)renderStudioTab(s,tab);else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)if(Object.hasOwn(labels,a))actionForm(a,s);
 if(active==='test'&&testRun)panel('Last test run').append(el('pre',testRun.log));
 if(active==='composites'){booleanLibrary();const p=panel('Registered definitions');for(const [name,criteria] of Object.entries(s.classes))p.append(el('p',name+' requires '+criteria.join(' and ')));for(const n of s.structures)p.append(el('p',n+(s.unprobed.includes(n)?' · ready to probe':' · measured')));if(!s.structures.length&&!Object.keys(s.classes).length)p.append(el('p','Save a structure or define a class above.'))}
 for(const x of tab.items)panel(x.name).append(el('p',x.detail));
@@ -252,8 +252,9 @@ function nativeLab(s,actions){
   if(planPreview)raw(p,'Latest compiler / save response',planPreview);
  }
  if(has('native_queue')){const p=panel('Queue a saved plan');for(const plan of n.plans){const r=el('div');r.className='queue-row';r.append(el('strong',plan.name+' · '+plan.id.slice(0,12)));const f=el('form');field(f,'priority','Priority (−100 to 100)',null,0);const b=el('button','Queue new run');f.append(b);r.append(f);p.append(r);f.onsubmit=async e=>{e.preventDefault();try{await api('native_queue',{plan_id:plan.id,priority:Number(new FormData(f).get('priority'))});await refresh()}catch(err){note.textContent=err.message}}}if(!n.plans.length)p.append(el('p','Save a plan first.'));}
- if(has('native_list')||has('native_change')||has('native_recover')){const p=panel('Persistent run queue');p.append(el('p','Pause at the Research desk to prevent new runs. A running native batch is not cancelled by pause. Completed means the native runner returned success, not that a hypothesis was confirmed.'));
- for(const r of n.runs){const card=el('div');card.className='queue-row';card.append(el('strong',r.status.toUpperCase()+' · '+(n.plans.find(p=>p.id===r.plan_id)?.name||r.plan_id.slice(0,12))),el('p','Priority '+r.priority+' · attempt '+r.attempt+' · batches/workbench-'+r.id));if(r.message)card.append(el('p',r.message));if(r.log_tail){const d=el('details');d.append(el('summary','Latest log'),el('pre',r.log_tail));card.append(d)}raw(card,'Run event history',r.events);p.append(card);
+ if(has('native_list')||has('native_change')||has('native_recover')){const p=panel('Persistent run queue');p.dataset.guideArea='native-queue';p.dataset.guideTarget='run-history';p.append(el('p','Pause at the Research desk to prevent new runs. A running native batch is not cancelled by pause. Completed means the native runner returned success, not that a hypothesis was confirmed.'));
+ for(const r of n.runs){const card=el('div');card.className='queue-row';card.append(el('strong',r.status.toUpperCase()+' · '+(n.plans.find(p=>p.id===r.plan_id)?.name||r.plan_id.slice(0,12))),el('p','Priority '+r.priority+' · attempt '+r.attempt+' · batches/workbench-'+r.id));if(r.status==='running')card.append(el('p','Last recorded state: running. After a power outage, inspect receipts and confirm the old process stopped before using recovery.'));
+ if(r.message)card.append(el('p',r.message));if(r.log_tail){const d=el('details');d.append(el('summary','Latest log'),el('pre',r.log_tail));card.append(d)}raw(card,'Run event history',r.events);p.append(card);
  if(has('native_change')){if(r.status==='queued'){command(card,'Cancel queued run','native_change',{run_id:r.id,transition:'cancel'});const f=el('form');field(f,'priority','New priority',null,r.priority);const b=el('button','Set priority');f.append(b);card.append(f);f.onsubmit=async e=>{e.preventDefault();try{await api('native_change',{run_id:r.id,transition:'priority',priority:Number(new FormData(f).get('priority'))});await refresh()}catch(err){note.textContent=err.message}}}if(['failed','interrupted','cancelled'].includes(r.status))command(card,'Retry / resume same run','native_change',{run_id:r.id,transition:'retry'})}
  if(r.status==='running'&&has('native_recover')){const b=el('button','Recover stopped runner');b.onclick=async()=>{if(!confirm('Confirm the original native runner and its child processes have stopped. Never recover an active runner.'))return;try{await api('native_recover',{run_id:r.id,confirmed:true});await refresh()}catch(err){note.textContent=err.message}};card.append(b)}
  }if(!n.runs.length)p.append(el('p','No native runs queued.'));}
@@ -280,7 +281,14 @@ function patternLab(s){
  const e=el('textarea');
  e.setAttribute('aria-label','Network pattern JSON');
  e.value=patternDraft||JSON.stringify(sample,null,2);
+ const reason=el('p');
+ function syncActions(){
+  let kind;try{kind=JSON.parse(e.value)?.kind}catch{}
+  for(const control of p.querySelectorAll('[data-guide-target^="reduction_"]')) control.disabled=kind!=='reduction';
+  reason.textContent=kind==='reduction'?'':'Wiring and cut screens require a reduction. Use Check and estimate for this design, or load the reduction example.';
+ }
  e.oninput=()=>{
+  syncActions();
   patternDraft=e.value;
   patternPreview=null;
   p.querySelector('[data-guide-target="reduction-results"]')?.remove();
@@ -304,11 +312,13 @@ function patternLab(s){
    finally{b.disabled=false}
   };
  }
+ p.append(reason);syncActions();
  if(patternPreview){
   const result=el('div');
   result.dataset.guideTarget='reduction-results';
   const m=patternPreview.summary||patternPreview;
   result.append(el('p',m.nodes.toLocaleString()+' neurons · '+m.instances.toLocaleString()+' leaf instances · '+m.links.toLocaleString()+' inter-module links · physical: '+m.physical));
+  if('cut_sensitive_inputs' in patternPreview)result.append(el('p',patternPreview.cut_sensitive_inputs+' tested input(s) changed the expected output under the cut · '+(patternPreview.verified?'verified symbolic comparison':'inconclusive or mismatched')));
   raw(result,'Pattern analysis',patternPreview);
   const download=el('button','Download analysis JSON');
   download.onclick=()=>saveJSON('nsr-pattern-analysis.json',patternPreview);
