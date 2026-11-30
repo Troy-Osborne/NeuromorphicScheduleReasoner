@@ -1,5 +1,5 @@
 /* Strategy learning laboratory: bounded, synthetic, no native queue actions. */
-let strategyDraft='', strategyReport=null;
+let strategyDraft='', strategyReport=null, strategyChecked=null;
 function strategyLab(){
  const intro=panel('Design an overnight strategy pool');
  intro.dataset.guideArea='strategy-intro';
@@ -16,8 +16,9 @@ function strategyLab(){
  const validate=el('button','Validate frozen pool');validate.dataset.guideTarget='strategy-validate';editor.append(validate);
  const download=el('button','Download pool');download.dataset.guideTarget='strategy-download';download.disabled=true;editor.append(download);
  const run=el('button','Run bounded development comparison');run.dataset.guideTarget='strategy-run';run.disabled=true;editor.append(run);
- let checked=null;
- function reset(){strategyDraft=e.value;checked=null;strategyReport=null;download.disabled=true;run.disabled=true;outcome.replaceChildren();guideInvalidated('strategy-validate','strategy-download','strategy-run');}
+ let checked=strategyChecked;
+ if(checked){download.disabled=false;run.disabled=false;outcome.append(el('p','Frozen pool '+checked.id.slice(0,12)+' · at most '+checked.trials+' matched trials'));}
+ function reset(){strategyDraft=e.value;checked=null;strategyChecked=null;strategyReport=null;download.disabled=true;run.disabled=true;outcome.replaceChildren();show();guideInvalidated('strategy-validate','strategy-download','strategy-run');}
  function editFields(){
   fields.replaceChildren();
   let pool;try{pool=JSON.parse(e.value);if(!Array.isArray(pool.candidates)||!pool.objective||!pool.search||!Array.isArray(pool.benchmarks)||!Array.isArray(pool.dev_seeds))return}catch{return}
@@ -60,7 +61,7 @@ function strategyLab(){
  }
  e.oninput=()=>{reset();editFields()};
  example.onclick=async()=>{if(e.value&&!confirm('Replace the unsaved strategy draft?'))return;try{const p=await api('strategy_pool_example');if(!e.isConnected)return;e.value=JSON.stringify(p,null,2);reset();editFields();guideCompleted('strategy-example')}catch(err){note.textContent=err.message}};
- validate.onclick=async()=>{const source=e.value;try{const p=JSON.parse(source);const v=await api('strategy_pool_validate',{pool:p});if(!e.isConnected||e.value!==source)return;checked=v;download.disabled=false;run.disabled=false;outcome.replaceChildren(el('p','Frozen pool '+v.id.slice(0,12)+' · at most '+v.trials+' matched trials'));guideCompleted('strategy-validate')}catch(err){note.textContent=err.message}};
+ validate.onclick=async()=>{const source=e.value;try{const p=JSON.parse(source);const v=await api('strategy_pool_validate',{pool:p});if(!e.isConnected||e.value!==source)return;checked=v;strategyChecked=v;download.disabled=false;run.disabled=false;outcome.replaceChildren(el('p','Frozen pool '+v.id.slice(0,12)+' · at most '+v.trials+' matched trials'));guideCompleted('strategy-validate')}catch(err){note.textContent=err.message}};
  download.onclick=()=>{if(checked){saveJSON('strategy-pool.json',checked.pool);guideCompleted('strategy-download')}};
  const metrics=panel('2 · Interpret metrics and search');metrics.dataset.guideArea='strategy-metrics';
  metrics.append(el('p','Gain = synthetic discoveries / 24 tasks; coverage = visited groups / 4; efficiency = discoveries / spent units; budget_used = spent / allowed (lower is better). Weights define the scalar objective; the Pareto front retains trade-offs. Compare paired deltas against your baseline for each benchmark, not only aggregate ranking.'));
@@ -73,7 +74,7 @@ function strategyLab(){
   raw(report,'Paired differences by benchmark',v.paired);raw(report,'Search lineage',v.lineage);raw(report,'Equivalent weight ratios (negative controls)',v.equivalent_policies);
   const save=el('button','Download full result and traces');save.onclick=()=>saveJSON('strategy-pool-result.json',v);report.append(save);
  }
- run.onclick=async()=>{if(!checked)return;const source=e.value;run.disabled=true;try{const v=await api('strategy_pool_run',{pool:checked.pool,id:checked.id});if(!e.isConnected||e.value!==source)return;strategyReport=v;show();guideCompleted('strategy-run')}catch(err){note.textContent=err.message}finally{run.disabled=!checked}};
+ run.onclick=async()=>{if(!checked)return;const source=e.value;run.disabled=true;try{const v=await api('strategy_pool_run',{pool:checked.pool,id:checked.id});if(!e.isConnected||e.value!==source||!checked||checked.id!==v.pool_sha256)return;strategyReport=v;show();guideCompleted('strategy-run')}catch(err){note.textContent=err.message}finally{run.disabled=!checked}};
  const cli=panel('4 · Longer research process');cli.dataset.guideArea='strategy-cli';cli.dataset.guideTarget='strategy-cli';
  cli.append(el('p','For a durable pre-execution ledger, save the pool and run this separate CLI with a fresh output directory. The current finite synthetic suite is deliberately cheap, not an all-night native campaign.'),el('pre','python -m workbench.strategy_pool strategy-pool.json ../strategy-pool-01'),el('p','After comparing development strategies, freeze a new independent validation campaign. Do not optimise on it or treat synthetic winners as validated native policies.'));
  show();editFields();
