@@ -1,5 +1,25 @@
 /* Guided mode highlights existing controls and never submits actions on its own. */
 const guidedWorkflows = {
+ strategy_pool: {
+  title:'Advanced · Design a strategy pool',
+  steps:[
+   {tab:'strategy_pool',target:'strategy-example',title:'Declare competing policies',hint:'Load the example. Importance, uncertainty and cheapness are three policy weights; name the baseline and change a single factor at first.'},
+   {tab:'strategy_pool',target:'strategy-validate',title:'Preregister a fair comparison',hint:'Choose two or three task families, shared development seeds, fixed budget and metric weights. Validate the exact pool.'},
+   {tab:'strategy_pool',target:'strategy-download',title:'Freeze the declaration',hint:'Download your validated pool before running it. Keep a copy of the objective and search budget.'},
+   {tab:'strategy_pool',target:'strategy-run',title:'Run a matched development A/B comparison',hint:'Each candidate sees identical task instances and budget. This is synthetic development evidence only.'},
+   {tab:'strategy_pool',target:'strategy-results',title:'Interpret trade-offs',manual:true,hint:'Compare within-seed differences by benchmark, and inspect the Pareto front rather than assuming the scalar winner is universally best.'},
+   {tab:'strategy_pool',target:'strategy-cli',title:'Plan a durable run',manual:true,hint:'Use the CLI to journal intents and outcomes to disk. Freeze independent validation before testing a selected strategy.'}
+  ],finish:'You have designed a reproducible strategy experiment. Do not deploy a winner to native research without independent validation.'
+ },
+ strategy_search: {
+  title:'Advanced · Improve strategies with search',
+  steps:[
+   {tab:'strategy_pool',target:'strategy-example',title:'Start with human candidates',hint:'Load the teaching pool. Preserve the baseline; use distinct policies to make meaningful comparisons.'},
+   {tab:'strategy_pool',target:'strategy-validate',title:'Choose a search encoding',hint:'Set search.method to grid or genetic, limit to a fixed candidate budget, and seed the optimiser. Grid explores discrete ratios; genetic crosses and mutates leading candidates. PSO, gradients and ACO are future adapters.'},
+   {tab:'strategy_pool',target:'strategy-run',title:'Search within the development suite',hint:'Compare generated candidates using the same paired benchmark grid. No native experiments or held-out data are touched.'},
+   {tab:'strategy_pool',target:'strategy-results',title:'Review lineage and selection bias',manual:true,hint:'Inspect parents, metrics and Pareto trade-offs. Compare equal-budget optimisers using fresh search seeds in a future study; a selected winner needs an independent validation suite.'}
+  ],finish:'Export results and seed new candidate pools, retaining baseline and provenance.'
+ },
  history: {
   title:'Find out what actually ran',
   steps:[
@@ -110,6 +130,11 @@ let hideGuideDistractions = false;
 // Weights express interface priority. Confidence describes the stated effect,
 // not the probability that a scientific hypothesis is true.
 const impactRules = {
+ strategy_pool:{
+  'strategy-example':['destructive','Replace unsaved pool','High','Known','Loads the teaching example over the current draft.'],
+  'strategy-run':['related','Consume bounded compute','High','Known','Runs synthetic development comparisons only; does not queue native work.'],
+  'strategy-download':['related','Preserve declaration','High','Known','Exports the validated pool without modifying it.']
+ },
  design:{
   'design-add':['related','Build the draft','Medium','Known','Adds one wired component to the current proposal.'],
   'design-undo':['destructive','Remove draft work','High','Known','Removes the last unsaved component from this route.'],

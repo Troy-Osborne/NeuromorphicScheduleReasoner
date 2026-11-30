@@ -181,3 +181,7 @@ Saving a route freezes its target, wiring and component tables. **Run the 16-row
 Guided controls carry a title, priority, confidence basis and impact description. Priority measures relevance to the active task. Confidence refers to the documented UI effect. **Hide distracting panels** is reversible; relevant and destructive controls retain their captions.
 
 After a reproducible symbolic pass, download the generated physical test proposal with per-binding cut predictions and explicit execution prerequisites. See [Design follow-up V1](DESIGN_FOLLOWUP_V1.md).
+
+## Strategy laboratory
+
+Guided mode now includes **Design a strategy pool** and **Improve strategies with search**. See [Strategy pool V1](STRATEGY_POOL_V1.md). These matched synthetic development comparisons are separate from the native overnight campaign.

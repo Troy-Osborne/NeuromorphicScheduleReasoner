@@ -38,6 +38,13 @@ with tempfile.TemporaryDirectory() as tmp:
             with urllib.request.urlopen(req,timeout=30) as response:
                 return json.load(response)
         assert {"native","builder","patterns","frontier","packs","studio"} <= {t["key"] for t in post("state")["tabs"]}
+        assert "strategy_pool" in {t["key"] for t in post("state")["tabs"]}
+        pool=post("strategy_pool_example")
+        pool["search"]["limit"]=2
+        frozen=post("strategy_pool_validate",pool=pool)
+        report=post("strategy_pool_run",pool=pool,id=frozen["id"])
+        assert report["scope"]=="synthetic_development_only" and report["pool_sha256"]==frozen["id"]
+        assert len(report["paired"])>=2
         obj=post("design_declare",name="Coincidence",table=[int(i>=12) for i in range(16)])["id"]
         w=post("design_propose",object=obj,name="AND",why="Require both inputs",steps=[dict(part="and",inputs=["a","b"])])["id"]
         assert post("design_inspect",object=obj)["worlds"][0]["triage"]["verdict"]=="awaiting_test"

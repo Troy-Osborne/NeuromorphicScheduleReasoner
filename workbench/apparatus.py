@@ -101,6 +101,20 @@ def apply(db, action, data):
     from workbench import catalog
     from workbench import native
     from workbench import queue_pack, studio_layout
+    if action in ("strategy_pool_example","strategy_pool_validate","strategy_pool_run"):
+        from workbench import strategy_pool as P
+        if action == "strategy_pool_example":
+            return P.example()
+        pool=P.validate(data["pool"])
+        ident=P.digest(pool)
+        if action == "strategy_pool_validate":
+            return dict(id=ident,pool=pool,trials=(len(pool["candidates"])+pool["search"]["limit"])*len(pool["benchmarks"])*len(pool["dev_seeds"]))
+        if data.get("id")!=ident:
+            raise ValueError("Pool changed; validate again")
+        # Browser requests are more tightly bounded than CLI; response includes traces.
+        if (len(pool["candidates"])+pool["search"]["limit"])*len(pool["benchmarks"])*len(pool["dev_seeds"])>256:
+            raise ValueError("Use the CLI for more than 256 synthetic trials")
+        return P.experiment(pool)
     if action == "design_desk": return design_worlds.desk(db)
     if action == "design_declare": return design_worlds.declare(db,data["name"],data["table"])
     if action == "design_propose": return design_worlds.propose(db,data["object"],data.get("parent"),data["name"],data["why"],data["steps"])

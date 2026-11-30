@@ -1,0 +1,50 @@
+# Guided strategy laboratory V1
+
+The overnight native runner (PR #62) and the strategy laboratory are distinct.
+A research strategy is a policy, not an experiment result. The first policy
+encoding is three bounded integer weights: importance, uncertainty, cheapness.
+The synthetic benchmark supplies 24 tasks with visible features, cost and a
+hidden Bernoulli reward. Three benchmark families change reward correlations.
+This is an executable teaching apparatus, not a model of NSR physical utility.
+
+## Guided lessons
+
+1. Declare multiple policies with a named baseline and rationale; start with
+   importance-only, uncertainty-only and balanced candidates. Change one factor
+   at a time to learn the effect of a policy.
+2. Freeze benchmark families, development seeds, budget and objective before
+   evaluation. Match tasks and budget for every candidate. Report within-seed
+   differences per benchmark; don't interpret repeated synthetic observations
+   as independent physical measurements.
+3. Interpret gain, group coverage, efficiency and spending. The scalar objective
+   rewards the first three and penalises budget use. Inspect the Pareto front
+   when objectives disagree. Avoid choosing weights after inspecting results
+   and then claiming independent validation.
+4. Enable bounded grid or genetic search, inspect the parent lineage and compare
+   candidate vectors. Search uses the same development suite, so its best score
+   is subject to selection bias. No holdout is accessed.
+5. Export the pool and results. For preregistration on disk use the CLI:
+   `python -m workbench.strategy_pool strategy-pool.json ../strategy-pool-01`.
+   It writes a frozen pool event and intent before each evaluation, then full
+   trial traces and a result. The browser evaluates only bounded development
+   tasks and can export its report; it does not persist a preregistration ledger.
+6. Design a new independent validation suite before claiming improvement.
+   Freeze candidate(s), measurement semantics, seeds and review criteria;
+   separate tuning and evaluation. This V1 does not execute independent holdouts.
+
+## Next iterations
+
+Typed policy grammar: rule priorities, confidence thresholds, action choice,
+cost estimates, dependencies and possible-world branching. Extend adapters to
+record native apparatus outcomes, counterexamples and evidence quality under
+matched budgets. Optimisers must propose only legal policy parameters, never
+modify experiment acceptance gates. PSO for continuous weights; gradient
+methods only on differentiable objectives or justified surrogates; ACO for
+discrete paths; combinatorial search for rule ordering; genetic search for
+mixed encodings. Compare optimisers against random/grid baselines using equal
+evaluation budgets, multiple search seeds, held-out tasks and wall-clock cost.
+Add independent validation, atomic checkpoint/resume, actual overnight mode
+selection, and calibrated resource bounds before native adaptive scheduling.
+
+No real research work is queued by this module. No existing native source pins,
+historical artifacts, holdouts or simulator behavior are modified.

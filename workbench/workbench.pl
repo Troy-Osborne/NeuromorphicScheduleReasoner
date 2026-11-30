@@ -20,6 +20,7 @@
 :- http_handler(root('sprint.js'), workbench_asset('sprint.js'), [method(get)]).
 :- http_handler(root('property_lab.js'), workbench_asset('property_lab.js'), [method(get)]).
 :- http_handler(root('studio.js'), workbench_asset('studio.js'), [method(get)]).
+:- http_handler(root('strategy_pool.js'), workbench_asset('strategy_pool.js'), [method(get)]).
 :- http_handler(root('guide.js'), workbench_asset('guide.js'), [method(get)]).
 :- http_handler(root('navigation.css'), workbench_asset('navigation.css'), [method(get)]).
 :- http_handler(root('quick-check.json'), workbench_asset('queue_packs/quick_check_v1.json'), [method(get)]).
@@ -28,6 +29,7 @@
 
 % Trusted local extensions may contribute more navigation facts/rules.
 :- multifile tab/2, available/3.
+tab(strategy_pool, 'Strategy laboratory').
 tab(design, 'Object design').
 tab(preferences, 'Preferences').
 tab(sprint, 'Sprint autorun').
@@ -48,6 +50,9 @@ tab(patterns, 'Network pattern lab').
 tab(frontier, 'Research frontier').
 tab(insights, 'Insights').
 
+available(strategy_pool, _, strategy_pool_example).
+available(strategy_pool, _, strategy_pool_validate).
+available(strategy_pool, _, strategy_pool_run).
 available(design, _, design_desk).
 available(design, _, design_declare).
 available(design, _, design_propose).
