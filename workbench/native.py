@@ -149,6 +149,39 @@ class Worker:
             finish(self.db,self.run,self.process.returncode,'Native runner exited',attempt=self.attempt)
 
 
+def inspect_attempts(db, root, key):
+    """Summarize durable files for the most recent attempt of each native job."""
+    import re
+    if not isinstance(key, str) or not re.fullmatch("[a-f0-9]{32}",key):
+        raise ValueError("Invalid run ID")
+    if not db.execute("SELECT 1 FROM wb_runs WHERE id=?", (key,)).fetchone():
+        raise ValueError("Unknown native run")
+    folder=data_root(root)/"batches"/("workbench-"+key)
+    if folder.resolve()!=folder:
+        raise ValueError("Batch folder path changed")
+    rows=[]
+    for job in sorted(folder.glob("*")):
+        if job.resolve()!=job or not job.is_dir():
+            continue
+        attempts=sorted(p for p in job.glob("attempt-*") if p.is_dir() and p.resolve()==p and
+                        re.fullmatch(r"attempt-[0-9]+",p.name))
+        if not attempts:
+            continue
+        latest=max(attempts,key=lambda p:int(p.name.split("-")[1]))
+        receipt=latest/"receipt.json"
+        state="No completion receipt"
+        if receipt.is_file() and receipt.resolve()==receipt:
+            try:
+                with receipt.open("rb") as handle:
+                    raw=handle.read(65537)
+                record=json.loads(raw) if len(raw)<=65536 else {}
+                state="Receipt: "+str(record["status"]) if record["job_id"]==job.name else "Receipt job ID mismatch"
+            except (OSError, ValueError, TypeError, KeyError):
+                state="Receipt unreadable"
+        rows.append(dict(job=job.name, attempt=latest.name, state=state))
+    return dict(folder=str(folder),jobs=rows)
+
+
 def recover(db,key,confirmed):
     if confirmed is not True: raise ValueError('Confirm the original native runner has exited')
     with Q.transaction(db):

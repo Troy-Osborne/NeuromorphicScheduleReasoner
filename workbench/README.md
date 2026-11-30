@@ -170,4 +170,4 @@ Use **Save pack archive to exports** in Bulk experiment packs for a ZIP with the
 
 **Guided mode → Find out what actually ran** explains the queue, receipts and interrupted runs. In the pattern lab, use **Check and estimate** for repeat trees. Load a reduction to compile wiring or test a cut. Sampled reduction probes now include an input that exercises the selected root edge.
 
-To try a queue pack from a public repository, paste its raw.githubusercontent.com JSON URL pinned to a full commit SHA into Bulk experiment packs. Load, validate and preview, then queue it. This first release supports declarative queue packs referencing supported NSR plans.
+To try a queue pack from a public repository, paste its raw.githubusercontent.com JSON URL pinned to a full commit SHA into Bulk experiment packs. Preferences can remember a pinned source in this browser and load it automatically into an empty pack editor. Loading only fills the editor. Validate and preview, then queue it. This first release supports declarative queue packs referencing supported NSR plans.

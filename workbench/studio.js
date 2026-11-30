@@ -10,6 +10,15 @@ function studioTable(parent,columns,rows){
  for(const r of rows){const tr=el('tr');for(const c of columns)tr.append(el('td',cellText(r[c.key])));t.append(tr)}
  parent.append(t);if(!rows.length)parent.append(el('small','No records'));
 }
+function publicPackURL(value){
+  const url=new URL(value);
+  if(url.origin!=='https://raw.githubusercontent.com'||url.username||url.password||url.search||url.hash||
+     !/^\/[\w.-]+\/[\w.-]+\/[0-9a-f]{40}\/.+\.json$/i.test(url.pathname))throw Error('Choose a raw GitHub JSON URL pinned to a full commit SHA.');
+ return url;
+}
+function savedPackSource(){
+ try{return JSON.parse(localStorage.getItem('nsr-public-pack-v1')) || {};}catch{return {};}
+}
 function packLab(s){
  const p=panel('Bulk experiment packs');p.dataset.guideArea='pack-editor';p.append(el('p','Drop an NSR queue pack JSON here, or choose a file. Preview checks the actual plan blobs, source pins and cumulative job timeout budget. Import is atomic and idempotent.'));
  const example=el('button','Load quick-check pack');
@@ -46,10 +55,9 @@ function packLab(s){
  };
  const remoteLabel=el('label','Public queue-pack URL (raw GitHub file at a full commit SHA)');
  const remote=el('input');remote.type='url';remoteLabel.append(remote);p.append(remoteLabel);
- labButton(p,'Load pack from URL',async()=>{
-  const url=new URL(remote.value);
-  if(url.origin!=='https://raw.githubusercontent.com'||url.username||url.password||url.search||url.hash||
-     !/^\/[\w.-]+\/[\w.-]+\/[0-9a-f]{40}\/.+\.json$/i.test(url.pathname))throw Error('Choose a raw GitHub JSON URL pinned to a full commit SHA.');
+ const savedSource=savedPackSource();remote.value=savedSource.url||'';
+ async function loadRemote(){
+  const url=publicPackURL(remote.value);
   const previous=e.value;
   const response=await fetch(url,{credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'});
   if(!response.ok)throw Error('GitHub returned '+response.status);
@@ -62,7 +70,9 @@ function packLab(s){
   if(!e.isConnected||e.value!==previous)return;
   const pack=JSON.parse(text);if(pack?.schema!=='nsr.queue_pack/1')throw Error('Expected nsr.queue_pack/1');
   e.value=text;reset();note.textContent='Public pack loaded. Preview its plans before queuing.';
- });
+ }
+ labButton(p,'Load pack from URL',loadRemote);
+ if(savedSource.auto && !e.value)loadRemote().catch(err=>{if(e.isConnected)note.textContent=err.message;});
  file.onchange=()=>{if(file.files.length)load(file.files[0]);file.value=''};drop.ondragover=ev=>{ev.preventDefault();drop.classList.add('over')};drop.ondragleave=()=>drop.classList.remove('over');drop.ondrop=ev=>{ev.preventDefault();drop.classList.remove('over');if(ev.dataTransfer.files.length!==1){note.textContent='Drop one pack file at a time';return}load(ev.dataTransfer.files[0])};
  drop.onclick=()=>file.click();
  preview.onclick=async()=>{preview.disabled=true;const text=e.value;try{const r=await api('pack_preview',{text});if(!e.isConnected||e.value!==text)return;packCheck=r;packDraft=text;display();submit.disabled=false;guideCompleted('pack_preview');note.textContent='Preflight passed'}catch(err){if(e.isConnected&&e.value===text){reset();note.textContent=err.message}}finally{preview.disabled=false}};

@@ -75,6 +75,7 @@ available(native, _, native_queue).
 available(native, _, native_change).
 available(native, _, native_recover).
 available(native, _, native_list).
+available(native, _, native_attempts).
 available(builder, _, save_view).
 available(packs, _, pack_preview).
 available(packs, _, pack_import).

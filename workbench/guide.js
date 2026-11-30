@@ -4,7 +4,7 @@ const guidedWorkflows = {
   title:'Find out what actually ran',
   steps:[
    {tab:'native',target:'run-history',title:'Read the last recorded state',manual:true,
-    hint:'Queued means waiting. Running means the worker claimed the run. After a power outage this label can persist. Expand Latest log and Run event history.'},
+    hint:'Queued means waiting. Running means the worker claimed the run. After a power outage this label can persist. Choose Inspect job receipts to see which jobs finished. Expand Latest log and Run event history for context.'},
    {tab:'native',target:'run-history',title:'Distinguish completion from an observation',manual:true,
     hint:'Look for a completion receipt for each job. An intent records a start. An unstable measurement can still have a complete receipt. A missing receipt leaves the outcome unknown.'},
    {tab:'preferences',target:'storage-active',title:'Locate the evidence',manual:true,

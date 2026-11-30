@@ -137,6 +137,7 @@ def apply(db, action, data):
     if action == "native_queue": return native.enqueue(db,data["plan_id"],data.get("priority",0))
     if action == "native_change": return native.change(db,data["run_id"],data["transition"],data.get("priority",0))
     if action == "native_recover": return native.recover(db,data["run_id"],data.get("confirmed"))
+    if action == "native_attempts": return native.inspect_attempts(db, ROOT, data["run_id"])
     if action == "native_list": return native.snapshot(db,ROOT)
     if action == "pattern_save": return native.save_pattern(db,data)
     if action == "save_view": return native.save_view(db,data)

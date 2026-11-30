@@ -81,6 +81,13 @@ with tempfile.TemporaryDirectory() as tmp:
         pack=post("pack_import",text=quick)
         assert not pack["already_imported"] and post("pack_import",text=quick)["already_imported"]
         assert post("pack_report",pack_id=pack["pack_id"])["stages"][0]["status"]=="queued"
+        pending=post("pack_report",pack_id=pack["pack_id"])["stages"][0]["run_id"]
+        jobdir=folder/"batches"/("workbench-"+pending)/"fixture-job"/"attempt-0001"
+        jobdir.mkdir(parents=True)
+        (jobdir/"intent.json").write_text("{}")
+        assert post("native_attempts",run_id=pending)["jobs"][0]["state"]=="No completion receipt"
+        (jobdir/"receipt.json").write_text(json.dumps(dict(job_id="fixture-job",status="complete")))
+        assert post("native_attempts",run_id=pending)["jobs"][0]["state"]=="Receipt: complete"
         archive=Path(post("storage_archive",category="pack",id=pack["pack_id"])["path"])
         assert archive.is_file() and archive.parent == folder/"exports"/"packs"
         layout=dict(name="smoke_lab",title="Smoke laboratory",widgets=["packs","worker"],enabled=True,author="human",expected_revision=0)

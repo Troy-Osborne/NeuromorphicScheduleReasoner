@@ -14,6 +14,13 @@ async function preferencesDesk(){
   const info=await api('storage_info');
   if(!panelEl.isConnected)return;
   for(const key of ['database','batches','exports'])panelEl.append(el('p',key+' · '+info[key]));
+  const source=panel('Public queue-pack source'), saved=savedPackSource();
+  const label=el('label','Raw GitHub JSON URL at a full commit SHA'),url=el('input');url.type='url';url.value=saved.url||'';label.append(url);source.append(label);
+  const toggle=el('label','Load into an empty pack editor when it opens'),check=el('input');check.type='checkbox';check.checked=!!saved.auto;toggle.append(check);source.append(toggle);
+  labButton(source,'Save source in this browser',()=>{
+   const value=url.value.trim();if(value)publicPackURL(value);
+   localStorage.setItem('nsr-public-pack-v1',JSON.stringify({url:value,auto:!!value&&check.checked}));note.textContent='Public pack source saved';
+  });
   if(!info.windows){panelEl.append(el('p','Set NSR_DATA_ROOT before launching to choose a persistent workspace.'));return;}
   panelEl.append(el('p','Choose a folder outside the checkout to keep future results across upgrades. Changes apply on the next launch. Existing files stay in their original folders.'));
   for(const [scope,label,value] of [['all','Default for all Workbench versions',info.all],['version','Override for Workbench '+info.version,info.version_path]]){
