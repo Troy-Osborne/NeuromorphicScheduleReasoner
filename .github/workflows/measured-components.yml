@@ -1,0 +1,22 @@
+name: Measured component matching
+on:
+  pull_request:
+    paths:
+      - 'workbench/measured_components.py'
+      - 'workbench/test_measured_components.py'
+      - 'modal/discovery_registry.py'
+      - 'modal/composite_contract.py'
+      - '.github/workflows/measured-components.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  matching:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest workbench.test_measured_components -v
