@@ -4,8 +4,8 @@ function strategyLab(){
  const intro=panel('Design an overnight strategy pool');
  intro.dataset.guideArea='strategy-intro';
  intro.append(el('p','Two different modes: the reviewed G0/G1 overnight runner performs native research. This laboratory compares scheduling policies on synthetic development tasks. Optimisation here cannot validate physical results or change evidence gates.'));
- const native=el('pre','python -m workbench.overnight_research ../nsr-night-01 --hours 8');
- intro.append(el('p','Native overnight command (requires reviewed governance PR #62, local tests and a clean checkout):'),native);
+ const native=el('pre','python -m workbench.overnight_session start ../nsr-night-01 --hours 8');
+ intro.append(el('p','Native overnight command (requires local tests and a clean checkout):'),native,el('pre','python -m workbench.overnight_session status ../nsr-night-01\npython -m workbench.overnight_session resume ../nsr-night-01 --hours 4\npython -m workbench.overnight_session verify ../nsr-night-01\npython -m workbench.overnight_session export ../nsr-night-01 ../nsr-night-01.zip'),el('p','Resume verifies completed receipts and never retries recorded failures. An incomplete intent requires explicit confirmation after the old process stops.'));
  const editor=panel('1 · Declare candidates and a fair test');editor.dataset.guideArea='strategy-editor';
  const desc=el('p','Each strategy has integer weights (0–4) for importance, uncertainty and cheapness. Choose a baseline, at least two benchmark families and shared development seeds. Every policy gets the same budget and tasks.');
  editor.append(desc);
@@ -111,6 +111,6 @@ function tournamentLab(getPool){
  check.onclick=async()=>{const source=e.value;try{const v=await api('strategy_tournament_validate',{study:JSON.parse(source)});if(!e.isConnected||e.value!==source)return;tournamentCheck=v;show();guideCompleted('tournament-validate')}catch(err){note.textContent=err.message}};
  save.onclick=()=>{if(tournamentCheck){saveJSON('strategy-tournament.json',tournamentCheck.study);guideCompleted('tournament-save')}};
  run.onclick=async()=>{const frozen=tournamentCheck;if(!frozen)return;run.disabled=true;try{const v=await api('strategy_tournament_run',{study:frozen.study,id:frozen.id});if(!e.isConnected||tournamentCheck!==frozen||v.study_sha256!==frozen.id)return;tournamentReport=v;show();guideCompleted('tournament-run')}catch(err){note.textContent=err.message}finally{run.disabled=!tournamentCheck}};
- p.append(el('p','For durable candidate intents and outcomes:'),el('pre','python -m workbench.strategy_tournament strategy-tournament.json ../strategy-study-01'));
+ p.append(el('p','For durable candidate intents and outcomes:'),el('pre','python -m workbench.tournament_session start strategy-tournament.json ../strategy-study-01\npython -m workbench.tournament_session resume ../strategy-study-01\npython -m workbench.tournament_session verify ../strategy-study-01'));
  show();
 }

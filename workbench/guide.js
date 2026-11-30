@@ -5,7 +5,7 @@ const guidedWorkflows = {
   steps:[
    {tab:'strategy_pool',target:'tournament-example',title:'Build a matched optimiser tournament',hint:'Use a validated pool or the teaching default. All optimisers start from identical human policies and get the same number of additional evaluations.'},
    {tab:'strategy_pool',target:'tournament-validate',title:'Separate search from evaluation',hint:'Set search_seeds, evaluations and disjoint evaluation_seeds. The search selects every winner before evaluation starts. Reused evaluation seeds are not proven fresh.'},
-   {tab:'strategy_pool',target:'tournament-save',title:'Freeze the design',hint:'Download the study. For persistent intents and outcomes, use the tournament CLI rather than the browser.'},
+   {tab:'strategy_pool',target:'tournament-save',title:'Freeze the design',hint:'Download the study. For persistent intents and outcomes, use the tournament session CLI rather than the browser. Resume reuses completed evaluations, and Verify independently recomputes them.'},
    {tab:'strategy_pool',target:'tournament-run',title:'Compare algorithms under equal budgets',hint:'Random is the baseline. Combinatorial traverses legal ratios; genetic crosses and mutates; quantised PSO tracks particle and global best. Duplicate proposals fall back to distinct random and are counted.'},
    {tab:'strategy_pool',target:'tournament-results',title:'Compare development and evaluation',manual:true,hint:'Inspect seed-specific paired differences, fallback counts and the gap between development and evaluation. The evaluation tasks are shared, not independent across search replicates.'}
   ],finish:'Retain the study, selected policies and traces. Do not deploy synthetic winners to native scheduling.'
@@ -22,8 +22,8 @@ const guidedWorkflows = {
  strategy_overnight: {
   title:'Advanced · Prepare a native overnight session',
   steps:[
-   {tab:'strategy_pool',target:'strategy-cli',title:'Separate the native run from policy learning',manual:true,hint:'The strategy pool CLI performs cheap synthetic experiments. The G0/G1 overnight runner from PR #62 runs the physical development agenda only after preflight. Do not run both against a competing native worker.'},
-   {tab:'strategy_pool',target:'strategy-cli',title:'Review the compute envelope',manual:true,hint:'Choose a fresh output directory, clean LF checkout, tested dependencies and an explicit budget. Admission control is not a hard process-tree shutdown. Test local recovery before unattended work.'},
+   {tab:'strategy_pool',target:'strategy-cli',title:'Separate the native run from policy learning',manual:true,hint:'The strategy pool CLI performs cheap synthetic experiments. The resumable G0/G1 overnight session runs the physical development agenda only after preflight. Do not run both against a competing native worker.'},
+   {tab:'strategy_pool',target:'strategy-cli',title:'Review the compute envelope',manual:true,hint:'Choose a fresh output directory, clean LF checkout, tested dependencies and an explicit budget. Admission control is not a hard process-tree shutdown. Test local recovery before unattended work. A resume uses an explicit new time budget, checks completed receipts and stops at recorded failures.'},
    {tab:'strategy_pool',target:'strategy-cli',title:'Plan your morning review',manual:true,hint:'Retain the ledger, summary, native manifests, raw results and receipts. Unknown and failed outcomes are not passes. Holdouts are not available for optimisation.'}
   ],finish:'The guide does not launch native jobs. Use the reviewed native CLI only after local readiness checks.'
  },

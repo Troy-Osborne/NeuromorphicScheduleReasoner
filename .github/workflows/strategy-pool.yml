@@ -16,6 +16,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m unittest workbench.test_strategy_pool workbench.test_strategy_tournament -v
+      - run: python -m unittest workbench.test_strategy_pool workbench.test_strategy_tournament workbench.test_tournament_session -v
       - run: node --check workbench/strategy_pool.js
       - run: node --check workbench/guide.js

@@ -25,7 +25,7 @@ jobs:
           $bin = Join-Path $env:ProgramFiles 'swipl/bin'
           if (!(Test-Path "$bin/swipl.exe")) { throw "SWI-Prolog executable missing" }
           $bin >> $env:GITHUB_PATH
-      - run: python -m unittest workbench.test_strategy_runner workbench.test_overnight_research workbench.test_design_worlds workbench.test_design_followup workbench.test_measured_components -v
+      - run: python -m unittest workbench.test_strategy_runner workbench.test_overnight_research workbench.test_design_worlds workbench.test_design_followup workbench.test_measured_components workbench.test_durable_campaign -v
       - run: swipl -q -s workbench/test_research_strategy.pl -g run_tests -t halt
       - run: swipl -q -s workbench/test_reduction_patterns.pl -g run_tests -t halt
       - run: python -m workbench.strategy_runner preview

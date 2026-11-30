@@ -101,14 +101,15 @@ def best(records):
     return min(records,key=lambda x:(-x["objective"],tuple(x["weights"])))
 
 
-def search(p,method,seed,count,emit):
+def search(p,method,seed,count,emit,evaluate_fn=None):
+    evaluate_fn=evaluate_fn or evaluate
     # p contains development seeds only. The evaluation seed list is not
     # passed to this function or to candidate generation.
     rng=random.Random(seed)
     records=[];seen=set();space=domain();history=[]
     def run(w,origin):
         emit(dict(event="candidate_intent",weights=list(w),origin=origin))
-        result=evaluate(w,p,p["dev_seeds"])
+        result=evaluate_fn(w,p,p["dev_seeds"])
         records.append(result);seen.add(key(w))
         history.append(dict(weights=list(w),objective=result["objective"],
                             best_so_far=best(records)["objective"],origin=origin))
@@ -169,7 +170,8 @@ def contrast(p,a,b):
     return by
 
 
-def experiment(study,journal=lambda e:None):
+def experiment(study,journal=lambda e:None,evaluate_fn=None):
+    evaluate_fn=evaluate_fn or evaluate
     s=validate(copy.deepcopy(study));p=s["pool"]
     ident=P.digest(s)
     journal(dict(event="freeze",study=s,study_sha256=ident,
@@ -179,7 +181,7 @@ def experiment(study,journal=lambda e:None):
     for method in s["methods"]:
         for seed in s["search_seeds"]:
             def emit(e):journal(dict(e,optimiser=method,search_seed=seed,study_sha256=ident))
-            outcome=search(p,method,seed,s["evaluations"],emit)
+            outcome=search(p,method,seed,s["evaluations"],emit,evaluate_fn)
             arms.append(dict(method=method,search_seed=seed,**outcome))
     # Selection for EVERY optimiser completes before evaluation starts.
     frozen=[dict(method=a["method"],search_seed=a["search_seed"],weights=a["winner"]["weights"])
@@ -189,12 +191,12 @@ def experiment(study,journal=lambda e:None):
     baseline=next(c for c in p["candidates"] if c["name"]==p["baseline"])
     baseline_weights=baseline["weights"]+[0,0]
     journal(dict(event="evaluation_intent",study_sha256=ident,role="baseline",weights=baseline_weights))
-    reference=evaluate(baseline_weights,p,s["evaluation_seeds"])
+    reference=evaluate_fn(baseline_weights,p,s["evaluation_seeds"])
     journal(dict(event="evaluation_outcome",study_sha256=ident,role="baseline",result=reference))
     for a in arms:
         role=dict(method=a["method"],search_seed=a["search_seed"])
         journal(dict(event="evaluation_intent",study_sha256=ident,role=role,weights=a["winner"]["weights"]))
-        e=evaluate(a["winner"]["weights"],p,s["evaluation_seeds"])
+        e=evaluate_fn(a["winner"]["weights"],p,s["evaluation_seeds"])
         journal(dict(event="evaluation_outcome",study_sha256=ident,role=role,result=e))
         a["evaluation"]=e
         a["paired"]=contrast(p,reference,e)

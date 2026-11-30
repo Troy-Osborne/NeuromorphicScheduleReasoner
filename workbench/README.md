@@ -188,3 +188,7 @@ Guided mode now includes **Design a strategy pool** and **Improve strategies wit
 ## Research strategy
 
 See [Research strategy V1](RESEARCH_STRATEGY_V1.md) for the opt-in diagnostic runner and [Overnight context V1](OVERNIGHT_CONTEXT_V1.md) for the bounded G0/G1 campaign. Neither consumes holdouts or promotes physical evidence.
+
+## Resumable overnight sessions
+
+See [Overnight session V2](OVERNIGHT_SESSION_V2.md) for the contained, checkpointed G0/G1 CLI and recovery procedures. The old runner remains available; verify locally before unattended use.
