@@ -45,6 +45,11 @@ with tempfile.TemporaryDirectory() as tmp:
         report=post("strategy_pool_run",pool=pool,id=frozen["id"])
         assert report["scope"]=="synthetic_development_only" and report["pool_sha256"]==frozen["id"]
         assert len(report["paired"])>=2
+        study=post("strategy_tournament_example",pool=pool)
+        study["methods"]=["random","pso"];study["evaluations"]=1
+        checked=post("strategy_tournament_validate",study=study)
+        tournament=post("strategy_tournament_run",study=study,id=checked["id"])
+        assert tournament["study_sha256"]==checked["id"] and len(tournament["arms"])==4
         obj=post("design_declare",name="Coincidence",table=[int(i>=12) for i in range(16)])["id"]
         w=post("design_propose",object=obj,name="AND",why="Require both inputs",steps=[dict(part="and",inputs=["a","b"])])["id"]
         assert post("design_inspect",object=obj)["worlds"][0]["triage"]["verdict"]=="awaiting_test"

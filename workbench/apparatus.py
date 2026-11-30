@@ -101,6 +101,20 @@ def apply(db, action, data):
     from workbench import catalog
     from workbench import native
     from workbench import queue_pack, studio_layout
+    if action in ("strategy_tournament_example","strategy_tournament_validate","strategy_tournament_run"):
+        from workbench import strategy_tournament as T
+        from workbench import strategy_pool as P
+        if action == "strategy_tournament_example":
+            return T.example(P.validate(data["pool"]) if "pool" in data else None)
+        study=T.validate(data["study"])
+        ident=P.digest(study)
+        if action == "strategy_tournament_validate":
+            return dict(id=ident,study=study,trials=T.trial_budget(study))
+        if data.get("id")!=ident:
+            raise ValueError("Study changed; validate again")
+        if T.trial_budget(study)>1024:
+            raise ValueError("Use the CLI for more than 1024 synthetic trials")
+        return T.experiment(study)
     if action in ("strategy_pool_example","strategy_pool_validate","strategy_pool_run"):
         from workbench import strategy_pool as P
         if action == "strategy_pool_example":

@@ -50,6 +50,9 @@ tab(patterns, 'Network pattern lab').
 tab(frontier, 'Research frontier').
 tab(insights, 'Insights').
 
+available(strategy_pool, _, strategy_tournament_example).
+available(strategy_pool, _, strategy_tournament_validate).
+available(strategy_pool, _, strategy_tournament_run).
 available(strategy_pool, _, strategy_pool_example).
 available(strategy_pool, _, strategy_pool_validate).
 available(strategy_pool, _, strategy_pool_run).

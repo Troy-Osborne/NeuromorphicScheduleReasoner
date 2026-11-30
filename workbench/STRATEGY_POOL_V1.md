@@ -50,3 +50,7 @@ No real research work is queued by this module. No existing native source pins,
 historical artifacts, holdouts or simulator behavior are modified.
 
 The visual editor can add/remove candidates, edit weights, select the baseline, choose benchmarks, set seeds and metric weights, and configure search without editing raw JSON. Every edit invalidates the prior validation and comparison. Additional guided lessons cover objective design and native overnight preparation. Equivalent weight ratios are explicitly reported (useful negative controls, not independent strategies).
+
+## V2: optimiser tournament and conditional policy
+
+Open the advanced **Compare and validate optimisers** guide. Random, deterministic combinatorial, genetic and quantised PSO use identical starting policies, task budgets and development evaluation counts, with two extra typed rules (unvisited group bonus, late-budget cheapness bonus). Each search seed produces a winner. All winners freeze before the disjoint evaluation seeds are evaluated. The evaluation is synthetic and not proven fresh; repeated searches share task seeds, so search replicates are not independent evaluation data. Compare fallback counts and paired per-family metrics. The CLI writes complete candidate and evaluation receipts: `python -m workbench.strategy_tournament strategy-tournament.json ../strategy-study-01`. No native strategy promotion. ACO, gradient-based methods, native benchmark adapters and resumable execution remain future work.

@@ -78,4 +78,39 @@ function strategyLab(){
  const cli=panel('4 · Longer research process');cli.dataset.guideArea='strategy-cli';cli.dataset.guideTarget='strategy-cli';
  cli.append(el('p','For a durable pre-execution ledger, save the pool and run this separate CLI with a fresh output directory. The current finite synthetic suite is deliberately cheap, not an all-night native campaign.'),el('pre','python -m workbench.strategy_pool strategy-pool.json ../strategy-pool-01'),el('p','After comparing development strategies, freeze a new independent validation campaign. Do not optimise on it or treat synthetic winners as validated native policies.'));
  show();editFields();
+ tournamentLab(()=>strategyChecked?.pool);
+}
+
+
+let tournamentDraft='',tournamentCheck=null,tournamentReport=null;
+function tournamentLab(getPool){
+ const p=panel('5 · Compare optimisers');p.dataset.guideArea='tournament';
+ p.append(el('p','Test random, combinatorial, genetic and quantised particle swarm search under equal evaluation budgets. The conditional policy can reward unvisited groups and prioritise cheaper tasks late in the budget. Search cannot see separate evaluation seed outcomes.'));
+ const sample=el('button','Build tournament from current pool');sample.dataset.guideTarget='tournament-example';p.append(sample);
+ const e=el('textarea');e.rows=15;e.value=tournamentDraft;e.setAttribute('aria-label','Tournament declaration JSON');p.append(e);
+ const status=el('div');p.append(status);
+ const check=el('button','Validate and freeze study');check.dataset.guideTarget='tournament-validate';p.append(check);
+ const save=el('button','Download frozen study');save.dataset.guideTarget='tournament-save';p.append(save);
+ const run=el('button','Compare optimisers and evaluate selected policies');run.dataset.guideTarget='tournament-run';p.append(run);
+ const output=panel('6 · Optimiser comparison');output.dataset.guideArea='tournament-results';output.dataset.guideTarget='tournament-results';
+ function show(){
+  save.disabled=!tournamentCheck;run.disabled=!tournamentCheck;
+  status.replaceChildren(el('p',tournamentCheck?'Study '+tournamentCheck.id.slice(0,12)+' · '+tournamentCheck.trials+' synthetic trials':'Unvalidated draft'));
+  output.replaceChildren(el('h2','6 · Optimiser comparison'));
+  if(!tournamentReport){output.append(el('p','No current tournament result.'));return}
+  const v=tournamentReport;output.append(el('p',v.warning));
+  const table=el('table'),head=el('tr');
+  for(const x of ['Optimiser','Development','Evaluation','Δ vs baseline','Evaluations / search','Fallbacks'])head.append(el('th',x));table.append(head);
+  for(const a of v.summary){const row=el('tr');for(const x of [a.method,a.mean_development.toFixed(3),a.mean_evaluation.toFixed(3),a.mean_evaluation_delta.toFixed(3),a.evaluations_per_search,a.total_fallbacks])row.append(el('td',String(x)));table.append(row)}output.append(table);
+  for(const a of v.arms){raw(output,a.method+' · search seed '+a.search_seed,{winner:a.winner.weights,search:a.history,paired:a.paired})}
+  const b=el('button','Download tournament report');b.onclick=()=>saveJSON('strategy-tournament-result.json',v);output.append(b);
+ }
+ function reset(){tournamentDraft=e.value;tournamentCheck=null;tournamentReport=null;show();guideInvalidated('tournament-validate','tournament-save','tournament-run')}
+ e.oninput=reset;
+ sample.onclick=async()=>{if(e.value&&!confirm('Replace the unsaved tournament?'))return;try{const pool=getPool();const v=await api('strategy_tournament_example',pool?{pool}:{});if(!e.isConnected)return;e.value=JSON.stringify(v,null,2);reset();guideCompleted('tournament-example')}catch(err){note.textContent=err.message}};
+ check.onclick=async()=>{const source=e.value;try{const v=await api('strategy_tournament_validate',{study:JSON.parse(source)});if(!e.isConnected||e.value!==source)return;tournamentCheck=v;show();guideCompleted('tournament-validate')}catch(err){note.textContent=err.message}};
+ save.onclick=()=>{if(tournamentCheck){saveJSON('strategy-tournament.json',tournamentCheck.study);guideCompleted('tournament-save')}};
+ run.onclick=async()=>{const frozen=tournamentCheck;if(!frozen)return;run.disabled=true;try{const v=await api('strategy_tournament_run',{study:frozen.study,id:frozen.id});if(!e.isConnected||tournamentCheck!==frozen||v.study_sha256!==frozen.id)return;tournamentReport=v;show();guideCompleted('tournament-run')}catch(err){note.textContent=err.message}finally{run.disabled=!tournamentCheck}};
+ p.append(el('p','For durable candidate intents and outcomes:'),el('pre','python -m workbench.strategy_tournament strategy-tournament.json ../strategy-study-01'));
+ show();
 }

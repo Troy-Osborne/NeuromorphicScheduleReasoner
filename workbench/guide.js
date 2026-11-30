@@ -1,5 +1,15 @@
 /* Guided mode highlights existing controls and never submits actions on its own. */
 const guidedWorkflows = {
+ optimiser_tournament: {
+  title:'Advanced · Compare and validate optimisers',
+  steps:[
+   {tab:'strategy_pool',target:'tournament-example',title:'Build a matched optimiser tournament',hint:'Use a validated pool or the teaching default. All optimisers start from identical human policies and get the same number of additional evaluations.'},
+   {tab:'strategy_pool',target:'tournament-validate',title:'Separate search from evaluation',hint:'Set search_seeds, evaluations and disjoint evaluation_seeds. The search selects every winner before evaluation starts. Reused evaluation seeds are not proven fresh.'},
+   {tab:'strategy_pool',target:'tournament-save',title:'Freeze the design',hint:'Download the study. For persistent intents and outcomes, use the tournament CLI rather than the browser.'},
+   {tab:'strategy_pool',target:'tournament-run',title:'Compare algorithms under equal budgets',hint:'Random is the baseline. Combinatorial traverses legal ratios; genetic crosses and mutates; quantised PSO tracks particle and global best. Duplicate proposals fall back to distinct random and are counted.'},
+   {tab:'strategy_pool',target:'tournament-results',title:'Compare development and evaluation',manual:true,hint:'Inspect seed-specific paired differences, fallback counts and the gap between development and evaluation. The evaluation tasks are shared, not independent across search replicates.'}
+  ],finish:'Retain the study, selected policies and traces. Do not deploy synthetic winners to native scheduling.'
+ },
  strategy_metrics: {
   title:'Advanced · Design objectives and metrics',
   steps:[
@@ -148,6 +158,8 @@ let hideGuideDistractions = false;
 // not the probability that a scientific hypothesis is true.
 const impactRules = {
  strategy_pool:{
+  'tournament-example':['destructive','Replace unsaved study','High','Known','Replaces the current tournament draft, not the saved pool.'],
+  'tournament-run':['related','Consume bounded compute','High','Known','Runs synthetic comparisons, not native experiments.'],
   'strategy-remove':['destructive','Remove candidate','High','Known','Removes an unsaved non-baseline candidate; exported pools are unaffected.'],
   'strategy-add':['related','Extend pool','Medium','Known','Adds a candidate to the unsaved declaration.'],
   'strategy-example':['destructive','Replace unsaved pool','High','Known','Loads the teaching example over the current draft.'],
