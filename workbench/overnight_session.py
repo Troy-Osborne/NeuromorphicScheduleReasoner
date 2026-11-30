@@ -1,12 +1,13 @@
 """Resumable, contained native development campaign. No holdouts or auto-retry."""
 from __future__ import annotations
 import argparse
-import hashlib
+from importlib import metadata
 import json
 import os
 from pathlib import Path
 import sys
 import time
+import zipfile
 from collections import Counter
 
 from experiments import experiment_batch as B
@@ -23,6 +24,7 @@ def require(ok,why):
 
 def fingerprint(plans):
     return dict(schema=SCHEMA,revision=S.checkout(),environment=B.environment(),
+                packages=sorted([d.metadata.get('Name') or '',d.version or ''] for d in metadata.distributions()),
                 source_sha256=B.sources(),plans={k:J.digest(v[0]) for k,v in plans.items()},
                 policy_sha256=B.sha(S.ROOT/"workbench/research_strategy.pl"),
                 session_sha256=B.sha(Path(__file__)),
@@ -67,6 +69,8 @@ def receipt_state(root,u,plans):
         complete=B.completed(folder,job,manifest)
         attempts=list((folder/job["id"]).glob("attempt-*"))
         if complete:
+            require(all(not (p/'receipt.json').exists() or B.read(p/'receipt.json')['status'] in ('complete','interrupted') for p in attempts),
+                    'A recorded failure precedes a complete receipt; review manually')
             rows=[p for p in attempts if (p/"receipt.json").is_file() and
                   B.read(p/"receipt.json")["status"]=="complete"]
             require(len(rows)==1,"Expected one complete native receipt")
@@ -246,6 +250,34 @@ def inspect(root):
                     scope="journal_status_only",last_event=journal.events()[-1])
 
 
+def export(root,target):
+    """Archive evidence, including incomplete attempts; never imply verification."""
+    root=safe_root(root);target=Path(target).resolve()
+    require(target!=root and root not in target.parents,"Export outside campaign")
+    with B.lock(root):
+        journal=J.Journal(root)
+        require(journal.records and journal.events()[0]["event"]=="freeze","Missing campaign freeze")
+        journal.export()
+        paths=[]
+        for name in ("events","logs","smoke","discovery"):
+            folder=root/name
+            if folder.exists():
+                require(not folder.is_symlink(),"Unsafe archive folder")
+                for path in folder.rglob("*"):
+                    require(not path.is_symlink(),"Unsafe archive path")
+                    if path.is_file() and path.name!="batch.lock" and not path.name.startswith(".pending-"):
+                        paths.append(path)
+        paths += [root/n for n in ("ledger.jsonl","summary.json") if (root/n).is_file()]
+        require(all(not p.is_symlink() and p.resolve()==p for p in paths),"Unsafe archive path")
+        manifest=dict(schema="nsr.overnight_export/1",scope="recorded_evidence_not_certification",
+                      files={p.relative_to(root).as_posix():B.sha(p) for p in sorted(paths)},
+                      last_event_sha256=journal.records[-1]["sha256"])
+        with zipfile.ZipFile(target,"x",compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr("export-manifest.json",J.canonical(manifest))
+            for p in sorted(paths):z.write(p,p.relative_to(root).as_posix())
+    return manifest
+
+
 def main(argv=None):
     p=argparse.ArgumentParser(description=__doc__)
     sub=p.add_subparsers(dest="action",required=True)
@@ -255,9 +287,12 @@ def main(argv=None):
         if name=="resume":q.add_argument("--confirm-interrupted",action="store_true")
     for name in ("status","verify"):
         q=sub.add_parser(name);q.add_argument("directory",type=Path)
+    q=sub.add_parser("export");q.add_argument("directory",type=Path);q.add_argument("target",type=Path)
     q=sub.add_parser("_native");q.add_argument("directory",type=Path);q.add_argument("kind",choices=["smoke","discovery"]);q.add_argument("job")
     a=p.parse_args(argv)
     if a.action=="_native":return native_child(a.directory,a.kind,a.job)
+    if a.action=="export":
+        print(json.dumps(export(a.directory,a.target),indent=2));return 0
     if a.action=="status":
         print(json.dumps(inspect(a.directory),indent=2));return 0
     if a.action=="verify":

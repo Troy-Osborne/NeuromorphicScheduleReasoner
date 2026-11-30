@@ -5,6 +5,7 @@ import sys
 import tempfile
 import time
 import unittest
+import zipfile
 from unittest.mock import patch
 from experiments import experiment_batch as B
 from workbench import campaign_journal as J, campaign_process as C, overnight_session as N
@@ -71,6 +72,34 @@ class RecoveryTests(unittest.TestCase):
             with patch.object(N.C,"run",side_effect=command):
                 result=N.execute(root,1,resume=True,confirm_interrupted=True)
             self.assertEqual(result["completed"],1)
+
+    def test_recover_verified_native_outcome_without_rerun(self):
+        unit=dict(id="discovery-c00",kind="discovery",job={"id":"x"},candidate="c00",timeout=1)
+        details=dict(artifact="discovery/x/result.json",sha256="abc",classification="constant")
+        with tempfile.TemporaryDirectory() as tmp,patch.object(N.O,"load_plans",return_value={}), \
+             patch.object(N,"units",return_value=[unit]),patch.object(N,"fingerprint",return_value={"revision":"abc"}), \
+             patch.object(N.S,"checkout",return_value="abc"),patch.object(N.O,"admit",return_value=True):
+            root=Path(tmp)/"night";root.mkdir()
+            j=J.Journal(root);j.add(dict(event="freeze",fingerprint={"revision":"abc"},units=[unit]))
+            j.add(dict(event="intent",unit=unit["id"],id="interrupted"))
+            with patch.object(N,"receipt_state",return_value=("complete",details)),patch.object(N.C,"run") as cmd:
+                a=N.execute(root,1,resume=True);cmd.assert_not_called()
+                self.assertEqual(a["completed"],1)
+                self.assertEqual(a["classification_counts"],{"constant":1})
+                with patch.object(N,"receipt_state",return_value=("complete",dict(details,sha256="changed"))):
+                    with self.assertRaises(ValueError):N.execute(root,1,resume=True)
+
+    def test_export_preserves_partial_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)/"night";root.mkdir()
+            j=J.Journal(root);j.add(dict(event="freeze",units=[]))
+            target=Path(tmp)/"night.zip";manifest=N.export(root,target)
+            with zipfile.ZipFile(target) as z:
+                self.assertEqual(set(z.namelist()),set(manifest["files"])|{"export-manifest.json"})
+                for name,h in manifest["files"].items():
+                    import hashlib
+                    self.assertEqual(hashlib.sha256(z.read(name)).hexdigest(),h)
+            with self.assertRaises(FileExistsError):N.export(root,target)
 
     def test_failed_stops_resume(self):
         unit=dict(id="a",kind="preflight",argv=["a"],timeout=1)

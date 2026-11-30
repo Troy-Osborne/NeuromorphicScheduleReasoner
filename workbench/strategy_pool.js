@@ -5,7 +5,7 @@ function strategyLab(){
  intro.dataset.guideArea='strategy-intro';
  intro.append(el('p','Two different modes: the reviewed G0/G1 overnight runner performs native research. This laboratory compares scheduling policies on synthetic development tasks. Optimisation here cannot validate physical results or change evidence gates.'));
  const native=el('pre','python -m workbench.overnight_session start ../nsr-night-01 --hours 8');
- intro.append(el('p','Native overnight command (requires local tests and a clean checkout):'),native,el('pre','python -m workbench.overnight_session status ../nsr-night-01\npython -m workbench.overnight_session resume ../nsr-night-01 --hours 4'),el('p','Resume verifies completed receipts and never retries recorded failures. An incomplete intent requires explicit confirmation after the old process stops.'));
+ intro.append(el('p','Native overnight command (requires local tests and a clean checkout):'),native,el('pre','python -m workbench.overnight_session status ../nsr-night-01\npython -m workbench.overnight_session resume ../nsr-night-01 --hours 4\npython -m workbench.overnight_session verify ../nsr-night-01\npython -m workbench.overnight_session export ../nsr-night-01 ../nsr-night-01.zip'),el('p','Resume verifies completed receipts and never retries recorded failures. An incomplete intent requires explicit confirmation after the old process stops.'));
  const editor=panel('1 · Declare candidates and a fair test');editor.dataset.guideArea='strategy-editor';
  const desc=el('p','Each strategy has integer weights (0–4) for importance, uncertainty and cheapness. Choose a baseline, at least two benchmark families and shared development seeds. Every policy gets the same budget and tasks.');
  editor.append(desc);

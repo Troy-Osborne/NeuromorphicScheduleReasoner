@@ -53,3 +53,5 @@ host; next iteration adds real evidence-driven candidate selection and
 integrated local test instructions. Do not run it unattended until that trial.
 
 `python -m workbench.overnight_session verify ../night-02` independently rechecks completed receipts without starting work. It returns nonzero for a dangling intent or recorded failure. See the strategy pool guide for separate deterministic tournament recovery and full replay verification.
+
+Export a partial or completed evidence bundle using `python -m workbench.overnight_session export ../night-02 ../night-02.zip`. Includes event files, derived views, logs and native evidence (including incomplete attempts), plus a SHA-256 manifest; excludes the isolated Workbench data directory and lock files. Export does not certify scientific results. Package inventory is part of the frozen resume environment; reinstalling or changing dependencies requires a fresh campaign.
