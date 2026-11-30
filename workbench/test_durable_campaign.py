@@ -96,12 +96,12 @@ class ProcessTests(unittest.TestCase):
     def test_timeout_kills_descendant(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);marker=root/"late"
-            child="import time; from pathlib import Path; time.sleep(3); Path("+repr(str(marker))+").write_text('escaped')"
+            child="import time; from pathlib import Path; time.sleep(6); Path("+repr(str(marker))+").write_text('escaped')"
             parent="import subprocess,sys,time; subprocess.Popen([sys.executable,'-c',"+repr(child)+"]); print('spawned',flush=True); time.sleep(30)"
-            result=C.run([sys.executable,"-c",parent],N.S.ROOT,root/"log",1.5)
+            result=C.run([sys.executable,"-c",parent],N.S.ROOT,root/"log",3)
             self.assertEqual(result["status"],"timeout")
             self.assertIn("spawned",(root/"log").read_text())
-            time.sleep(3)
+            time.sleep(6)
             self.assertFalse(marker.exists())
 
 

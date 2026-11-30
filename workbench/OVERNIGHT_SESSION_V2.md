@@ -51,3 +51,5 @@ The old overnight_research CLI remains available for compatibility. This
 new runner has not been certified for unattended use on the owner's Windows
 host; next iteration adds real evidence-driven candidate selection and
 integrated local test instructions. Do not run it unattended until that trial.
+
+`python -m workbench.overnight_session verify ../night-02` independently rechecks completed receipts without starting work. It returns nonzero for a dangling intent or recorded failure. See the strategy pool guide for separate deterministic tournament recovery and full replay verification.

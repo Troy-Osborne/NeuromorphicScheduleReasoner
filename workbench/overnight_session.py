@@ -253,12 +253,21 @@ def main(argv=None):
         q=sub.add_parser(name);q.add_argument("directory",type=Path)
         q.add_argument("--hours",type=float,required=True)
         if name=="resume":q.add_argument("--confirm-interrupted",action="store_true")
-    q=sub.add_parser("status");q.add_argument("directory",type=Path)
+    for name in ("status","verify"):
+        q=sub.add_parser(name);q.add_argument("directory",type=Path)
     q=sub.add_parser("_native");q.add_argument("directory",type=Path);q.add_argument("kind",choices=["smoke","discovery"]);q.add_argument("job")
     a=p.parse_args(argv)
     if a.action=="_native":return native_child(a.directory,a.kind,a.job)
     if a.action=="status":
         print(json.dumps(inspect(a.directory),indent=2));return 0
+    if a.action=="verify":
+        root=safe_root(a.directory);plans=O.load_plans();planned=units(plans)
+        with B.lock(root):
+            journal=J.Journal(root)
+            require(journal.records and journal.events()[0]==dict(event="freeze",fingerprint=fingerprint(plans),units=planned),"Campaign changed")
+            done,pending,failed=replay(journal,planned);verify_done(root,planned,done,plans)
+            print(json.dumps(dict(verified_completed=len(done),total=len(planned),pending=pending,failed=failed,physical_status="unknown"),indent=2))
+        return 0 if not pending and not failed else 1
     result=execute(a.directory,a.hours,a.action=="resume",getattr(a,"confirm_interrupted",False))
     print(json.dumps(result,indent=2))
     return 0 if result["reason"] in ("budget_stop","review_discovery") else 1

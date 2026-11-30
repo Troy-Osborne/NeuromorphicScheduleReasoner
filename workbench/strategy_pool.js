@@ -111,6 +111,6 @@ function tournamentLab(getPool){
  check.onclick=async()=>{const source=e.value;try{const v=await api('strategy_tournament_validate',{study:JSON.parse(source)});if(!e.isConnected||e.value!==source)return;tournamentCheck=v;show();guideCompleted('tournament-validate')}catch(err){note.textContent=err.message}};
  save.onclick=()=>{if(tournamentCheck){saveJSON('strategy-tournament.json',tournamentCheck.study);guideCompleted('tournament-save')}};
  run.onclick=async()=>{const frozen=tournamentCheck;if(!frozen)return;run.disabled=true;try{const v=await api('strategy_tournament_run',{study:frozen.study,id:frozen.id});if(!e.isConnected||tournamentCheck!==frozen||v.study_sha256!==frozen.id)return;tournamentReport=v;show();guideCompleted('tournament-run')}catch(err){note.textContent=err.message}finally{run.disabled=!tournamentCheck}};
- p.append(el('p','For durable candidate intents and outcomes:'),el('pre','python -m workbench.strategy_tournament strategy-tournament.json ../strategy-study-01'));
+ p.append(el('p','For durable candidate intents and outcomes:'),el('pre','python -m workbench.tournament_session start strategy-tournament.json ../strategy-study-01\npython -m workbench.tournament_session resume ../strategy-study-01\npython -m workbench.tournament_session verify ../strategy-study-01'));
  show();
 }
