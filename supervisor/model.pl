@@ -69,19 +69,26 @@ first([X|_],X).
 % to already supported premises; cycles cannot invent support. All original
 % observations stay in the model even when one witness is chosen.
 seed(M,Proofs) :-
-    findall(proof(L,_{kind:"reviewed_fact",id:F.id,review:F.review,
-                      evidence:F.evidence,reason:F.reason}),
-            (member(F,M.facts),literal(M,F.literal,L)),Proofs).
+    get_dict(facts,M,Facts),
+    findall(proof(L,W),
+            (member(F,Facts),get_dict(literal,F,FL),literal(M,FL,L),
+             get_dict(id,F,I),get_dict(review,F,Review),
+             get_dict(evidence,F,E),get_dict(reason,F,R),
+             W=_{kind:"reviewed_fact",id:I,review:Review,evidence:E,reason:R}),
+            Proofs).
 supported(P,L) :- memberchk(proof(L,_),P).
 derive(M,P,L,Why) :-
-    member(R,M.rules),literal(M,R.head,L), \+ supported(P,L),
-    maplist(literal(M),R.body,Body),
+    get_dict(rules,M,Rules),member(R,Rules),
+    get_dict(head,R,Head),literal(M,Head,L), \+ supported(P,L),
+    get_dict(body,R,Bodies),maplist(literal(M),Bodies,Body),
     maplist(supported(P),Body),
     maplist(witness(P),Body,Premises),
-    Why=_{kind:"reviewed_rule",id:R.id,review:R.review,
-          evidence:R.evidence,reason:R.reason,premises:Premises}.
+    get_dict(id,R,I),get_dict(review,R,Review),
+    get_dict(evidence,R,E),get_dict(reason,R,Reason),
+    Why=_{kind:"reviewed_rule",id:I,review:Review,
+          evidence:E,reason:Reason,premises:Premises}.
 % Proof references rather than recursively copied proof trees.
-witness(P,L,W) :- memberchk(proof(L,D),P),lit_json(L,J),W=_{literal:J,source:D.id}.
+witness(P,L,W) :- memberchk(proof(L,D),P),lit_json(L,J),get_dict(id,D,I),W=_{literal:J,source:I}.
 close(M,P,Final) :-
     ( once(derive(M,P,L,W)) -> close(M,[proof(L,W)|P],Final);Final=P ).
 lit_json(lit(S,P,A),_{sign:S,predicate:P,args:A}).
@@ -100,7 +107,8 @@ answer(M,Q,Result) :-
     seed(M,P),close(M,P,Final),
     present(Final,L,A),present(Final,Opp,B),truth(A,B,Truth),
     findall(_{literal:J,reason:D},(member(proof(X,D),Final),lit_json(X,J)),Graph),
-    findall(H,(member(H,M.hypotheses),literal(M,H.literal,lit(_,Pred,Args))),Hyp),
+    get_dict(hypotheses,M,Hs),
+    findall(H,(member(H,Hs),get_dict(literal,H,HL),literal(M,HL,lit(_,Pred,Args))),Hyp),
     Result=_{truth:Truth,query:Q,hypotheses:Hyp,support_graph:Graph,
              scope:M.context,physical_status:"unknown",
              semantics:"signed_ground_horn_support_not_execution_authority"}.

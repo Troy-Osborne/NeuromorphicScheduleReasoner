@@ -52,7 +52,8 @@ A grammar descriptor declares token prefixes and query vocabulary. A fixed DCG
 interpreter parses ask/describe/signal/proposal intents. Alternate vocabularies
 can be selected by a host session, without changing the interpreter. This is
 not yet arbitrary user-defined DCGs. The count-window reference codec turns a
-bounded sequence of synthetic channel counts into tokens, refusing weak or
+bounded sequence of synthetic channel counts into tokens, checking all session bindings
+and the exact canonical codebook digest, refusing weak or
 ambiguous winners. No claim that a real organism can currently emit such
 frames, or that confidence margins are calibrated probabilities.
 

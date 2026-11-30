@@ -25,6 +25,8 @@ class BridgeTests(unittest.TestCase):
             self.assertEqual(N.decode(self.s,self.c,f)["status"],"abstain")
         f=copy.deepcopy(self.f);f["manifest_sha256"]="c"*64
         with self.assertRaises(ValueError):N.decode(self.s,self.c,f)
+        with self.assertRaises(ValueError):N.decode(dict(self.s,revision="next"),self.c,self.f)
+        with self.assertRaises(ValueError):N.decode(self.s,dict(self.c,min_gap=3),self.f)
 
     def test_review_projection_exact_context(self):
         a={"amplitudes":[.4,.85],"seeds":[0,1],"candidates":[{"id":"c03","weights":[1,1],"trials":[
@@ -65,7 +67,9 @@ class ProtocolTests(unittest.TestCase):
             s.write_text(json.dumps(session or self.s),encoding="utf-8")
             result=subprocess.run([SWI,"-q","-s",str(HERE/"protocol.pl"),"--",str(m),str(s)],
                                   input=json.dumps(req),capture_output=True,text=True,timeout=15,check=True)
-            return json.loads(result.stdout)
+            reply=json.loads(result.stdout)
+            if result.stderr:reply["_test_stderr"]=result.stderr
+            return reply
 
     def test_four_values_and_unseeded_cycle(self):
         for tok,truth in [
@@ -73,7 +77,7 @@ class ProtocolTests(unittest.TestCase):
             (["ask","blocked","alpha"],"both"),(["ask","supports","beta"],"unknown"),
             (["ask","cycle_a"],"unknown")]:
             with self.subTest(tokens=tok):
-                r=self.run_request(tok);self.assertEqual(r["status"],"ok")
+                r=self.run_request(tok);self.assertEqual(r["status"],"ok",r)
                 self.assertEqual(r["result"]["truth"],truth)
         r=self.run_request(["ask","supports","beta"])
         self.assertEqual(r["result"]["hypotheses"][0]["id"],"h1")
@@ -102,6 +106,7 @@ class ProtocolTests(unittest.TestCase):
     def test_declarative_alternate_grammar(self):
         s=dict(self.s,grammar="alternate_v1")
         r=self.run_request(["inspect","supports","alpha"],{"grammar":"alternate_v1"},session=s)
+        self.assertEqual(r["status"],"ok",r)
         self.assertEqual(r["result"]["truth"],"supported")
         self.assertEqual(self.run_request(["ask","supports","alpha"],{"grammar":"alternate_v1"},session=s)["status"],"rejected")
 

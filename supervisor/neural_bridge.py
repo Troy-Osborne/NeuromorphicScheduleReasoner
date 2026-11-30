@@ -5,6 +5,7 @@ session, manifest and codebook. Low counts or ambiguous winners abstain.
 This is a proposed reference wire format, not a live substrate adapter.
 """
 import argparse
+import hashlib
 import json
 from pathlib import Path
 
@@ -45,6 +46,10 @@ def read(path):
     return x
 
 
+def codebook_digest(codebook):
+    return hashlib.sha256(json.dumps(codebook,sort_keys=True,separators=(",",":"),allow_nan=False).encode("utf-8")).hexdigest()
+
+
 def decode(session,codebook,frame):
     require(keys(session,SESSION_KEYS) and session["schema"]=="nsr.supervisor_session/1"
             and all(text(session[k]) for k in BINDINGS)
@@ -57,10 +62,11 @@ def decode(session,codebook,frame):
             and all(text(t,512) for t in channels) and len(set(channels))==len(channels)
             and integer(codebook["min_count"],1,100000)
             and integer(codebook["min_gap"],1,100000),"Invalid channels/thresholds")
-    require(keys(frame,{"schema","request_id","organism","manifest_sha256","grammar","codebook","windows"})
+    require(keys(frame,{"schema","request_id","codebook","codebook_sha256","windows"}|BINDINGS)
             and frame["schema"]=="nsr.neural_frame/1"
             and text(frame["request_id"]) and frame["codebook"]==codebook["id"]
-            and all(frame[k]==session[k] for k in ("organism","manifest_sha256","grammar")),
+            and frame["codebook_sha256"]==codebook_digest(codebook)
+            and all(frame[k]==session[k] for k in BINDINGS),
             "Frame binding mismatch")
     windows=frame["windows"]
     require(type(windows) is list and 1<=len(windows)<=16,"Invalid window count")

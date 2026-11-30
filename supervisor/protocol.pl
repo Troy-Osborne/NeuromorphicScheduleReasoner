@@ -75,7 +75,7 @@ read_file(Path,D) :-
 main :-
     current_prolog_flag(argv,[Model,Session]),
     catch((read_file(Model,M),read_file(Session,S),read_bounded(current_input,16384,R),
-           call_with_time_limit(5,dispatch(M,S,R,Reply))),_,fail),
+           call_with_time_limit(5,dispatch(M,S,R,Reply))),E,(print_message(error,E),fail)),
     !,json_write_dict(current_output,Reply),nl.
 main :- json_write_dict(current_output,_{schema:"nsr.supervisor_reply/1",
             status:"rejected",reason:"invalid input or bounded evaluation failed"}),nl.
