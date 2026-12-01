@@ -117,7 +117,7 @@ def screen(q, cut, modes, split):
                 cut=list(cut),slots=slots,edges=edges,split=split,modes=modes,
                 settle=SETTLE,measure=MEASURE,min_spikes=MIN_SPIKES,trials=rows,replays=replays,
                 torch=str(torch.__version__),python=platform.python_version(),
-                source_sha256={str(p.relative_to(ROOT)):hashlib.sha256(p.read_bytes()).hexdigest()
+                source_sha256={p.relative_to(ROOT).as_posix():hashlib.sha256(p.read_bytes()).hexdigest()
                     for p in (Path(__file__).resolve(),ROOT/'symplectic_rf.py',ROOT/'research/shadow_state.py',Path(C.__file__).resolve())})
 
 
