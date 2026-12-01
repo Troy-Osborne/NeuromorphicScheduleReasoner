@@ -1,0 +1,26 @@
+name: Collective reference handover
+on:
+  pull_request:
+    paths:
+      - 'compiler/**'
+      - 'supervisor/**'
+      - '.github/workflows/collective-reference.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
+      - run: swipl --version
+      - run: python -B -m unittest compiler.collective.test_collective compiler.collective.test_leases compiler.test_temporal supervisor.test_supervisor -v
+      - run: python -B -m compiler.collective plan ../handover.json
+      - run: python -B -m compiler.collective verify ../handover.json
+      - run: python -B -m compiler.collective.lease_verify ../lease-receipt.json
+      - run: swipl -q -s compiler/collective/lease_planner.pl -- --receipt ../lease-receipt.json

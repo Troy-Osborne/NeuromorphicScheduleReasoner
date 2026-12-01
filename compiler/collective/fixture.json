@@ -1,0 +1,20 @@
+{
+  "schema": "nsr.collective_fixture/1",
+  "scope": "synthetic_exact_boolean_reference_only",
+  "collective": "collective-01",
+  "session": {"schema":"nsr.supervisor_session/1","organism":"organism-01","manifest_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","domain":"assembly","model":"handover","revision":"v1","grammar":"assembly_v1"},
+  "request": {"schema":"nsr.supervisor_request/1","request_id":"request-01","organism":"organism-01","manifest_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","domain":"assembly","model":"handover","revision":"v1","grammar":"assembly_v1","tokens":["propose","organism_change","collective-01","predictive_member_failure"]},
+  "components": {"anchor":{"input_type":"bit","output_type":"bit","table":[1,0],"output_capacity":2},"old":{"input_type":"bit_pair","output_type":"bit","table":[0,0,0,1],"port_capacity":1},"spare":{"input_type":"bit_pair","output_type":"bit","table":[0,0,0,1],"port_capacity":1}},
+  "expected_table": [0,1,0,0],
+  "horizon": 5,
+  "construction_ticks": 1,
+  "old_available_until": 4,
+  "compute_capacity": 3,
+  "worlds": [
+    {"id":"permitted","permission":"granted","spare_owner":null},
+    {"id":"committed","permission":"granted","spare_owner":"other-collective"},
+    {"id":"unknown","permission":"unknown","spare_owner":null},
+    {"id":"denied","permission":"denied","spare_owner":null}
+  ],
+  "predictions": {"permitted":"candidate_schedule","committed":"resource_conflict","unknown":"authority_obligation","denied":"authority_denied"}
+}

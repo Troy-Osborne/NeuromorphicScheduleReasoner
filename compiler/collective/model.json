@@ -1,0 +1,30 @@
+{
+  "schema": "nsr.supervisor_model/1",
+  "domain": "assembly",
+  "model": "handover",
+  "revision": "v1",
+  "context": "Synthetic teaching fixture, no measured neural activity or actual permissions.",
+  "sorts": [],
+  "predicates": [],
+  "facts": [],
+  "rules": [],
+  "hypotheses": [],
+  "grammars": [
+    {
+      "id": "assembly_v1",
+      "query_prefix": [
+        "ask"
+      ],
+      "describe_prefix": [
+        "describe"
+      ],
+      "signal_prefix": [
+        "signal"
+      ],
+      "proposal_prefix": [
+        "propose"
+      ],
+      "queryable": []
+    }
+  ]
+}
