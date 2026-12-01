@@ -5,6 +5,8 @@ on:
       - 'workbench/measured_components.py'
       - 'workbench/test_measured_components.py'
       - 'modal/discovery_registry.py'
+      - 'modal/discovery_registry.pl'
+      - 'modal/test_modal.pl'
       - 'modal/composite_contract.py'
       - '.github/workflows/measured-components.yml'
   workflow_dispatch:
@@ -20,3 +22,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m unittest workbench.test_measured_components -v
+  prolog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
+      - run: swipl -q -g run_tests -t halt modal/test_modal.pl
