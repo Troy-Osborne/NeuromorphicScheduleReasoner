@@ -1,0 +1,87 @@
+{
+  "schema": "nsr.temporal_request/1",
+  "world": "parity4/recursive-library-reference",
+  "capacity": 2,
+  "storage_capacity": 4,
+  "deadline": 32,
+  "timing": {
+    "slots": 2,
+    "construct": 1,
+    "execute": 1,
+    "transfer": 1,
+    "ttl": 32
+  },
+  "route": {
+    "schema": "nsr.composite_contract/1",
+    "id": "recursive_parity4",
+    "registry": [
+      {
+        "key": "parity4",
+        "arity": 4,
+        "table": [
+          0,
+          1,
+          1,
+          0,
+          1,
+          0,
+          0,
+          1,
+          1,
+          0,
+          0,
+          1,
+          0,
+          1,
+          1,
+          0
+        ]
+      }
+    ],
+    "nodes": [
+      {
+        "id": "root",
+        "key": "parity4",
+        "args": [
+          {
+            "input": "a"
+          },
+          {
+            "input": "b"
+          },
+          {
+            "input": "n"
+          },
+          {
+            "input": "e"
+          }
+        ]
+      }
+    ],
+    "output": {
+      "out": "root"
+    },
+    "expected_table": [
+      0,
+      1,
+      1,
+      0,
+      1,
+      0,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      1,
+      1,
+      0
+    ],
+    "context": "symbolic_reference",
+    "physical_obligations": [
+      "Physical implementation and communication remain unmeasured."
+    ]
+  }
+}
