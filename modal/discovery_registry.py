@@ -78,7 +78,7 @@ def project(artifact, observations, digest, sources):
                 provenance='declared_pins_and_internal_consistency_not_execution_attestation')
 
 
-def import_artifact(path):
+def import_artifact(path, *, include_trials=False):
     from experiments import functional_discovery_evidence as verifier
     raw = path.read_bytes()
     artifact = decode(raw)
@@ -89,15 +89,25 @@ def import_artifact(path):
     pins = decode(REVIEWED_PLANS[artifact['artifact_version']].read_bytes())['required_sources']
     sources = check_sources(artifact, pins)
     observations = verifier.validated_observations(artifact, require_replay=True)
-    return project(artifact, observations, hashlib.sha256(raw).hexdigest(), sources)
+    digest = hashlib.sha256(raw).hexdigest()
+    report = project(artifact, observations, digest, sources)
+    if include_trials:
+        # Keep the original registry payload small for existing callers.
+        report['schema'] = 'nsr.discovery_trials/1'
+        report['decoder'] = dict(output_index=verifier.OUT, comparison='greater_or_equal',
+                                 threshold=artifact['threshold'], measure_ticks=artifact['measure_ticks'])
+        report['trials'] = [dict(candidate=c['id'], weights=c['weights'], trial=t)
+                            for c in artifact['candidates'] for t in c['trials']]
+    return report
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--trials', action='store_true', help='include verified per-trial witnesses')
     parser.add_argument('artifact', type=Path)
     args = parser.parse_args()
     try:
-        report = import_artifact(args.artifact)
+        report = import_artifact(args.artifact, include_trials=args.trials)
         json.dump(report, sys.stdout, allow_nan=False)
     except (OSError, KeyError, TypeError, ValueError, OverflowError) as exc:
         print(f'Discovery registry rejected: {exc}', file=sys.stderr)
