@@ -1,0 +1,23 @@
+name: Context switch evidence
+on:
+  pull_request:
+    paths:
+      - 'research/context_switch*'
+      - 'research/test_context_switch_evidence.py'
+      - '.github/workflows/context-switch.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verifier:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -B -m unittest research.test_context_switch_evidence -v
