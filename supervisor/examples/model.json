@@ -1,0 +1,231 @@
+{
+  "schema": "nsr.supervisor_model/1",
+  "domain": "teaching",
+  "model": "finite_support",
+  "revision": "demo1",
+  "context": "synthetic_reference_only",
+  "sorts": [
+    {
+      "name": "component",
+      "values": [
+        "alpha",
+        "beta"
+      ]
+    }
+  ],
+  "predicates": [
+    {
+      "name": "ready",
+      "types": [
+        "component"
+      ]
+    },
+    {
+      "name": "supports",
+      "types": [
+        "component"
+      ]
+    },
+    {
+      "name": "blocked",
+      "types": [
+        "component"
+      ]
+    },
+    {
+      "name": "cycle_a",
+      "types": []
+    },
+    {
+      "name": "cycle_b",
+      "types": []
+    }
+  ],
+  "facts": [
+    {
+      "id": "f1",
+      "literal": {
+        "sign": "pos",
+        "predicate": "ready",
+        "args": [
+          "alpha"
+        ]
+      },
+      "evidence": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "review": "synthetic_fixture_review",
+      "reason": "Synthetic teaching fixture; no physical evidence."
+    },
+    {
+      "id": "f2",
+      "literal": {
+        "sign": "neg",
+        "predicate": "ready",
+        "args": [
+          "beta"
+        ]
+      },
+      "evidence": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "review": "synthetic_fixture_review",
+      "reason": "Synthetic teaching fixture; no physical evidence."
+    },
+    {
+      "id": "f3",
+      "literal": {
+        "sign": "pos",
+        "predicate": "blocked",
+        "args": [
+          "alpha"
+        ]
+      },
+      "evidence": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "review": "synthetic_fixture_review",
+      "reason": "Synthetic teaching fixture; no physical evidence."
+    },
+    {
+      "id": "f4",
+      "literal": {
+        "sign": "neg",
+        "predicate": "blocked",
+        "args": [
+          "alpha"
+        ]
+      },
+      "evidence": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "review": "synthetic_fixture_review",
+      "reason": "Synthetic teaching fixture; no physical evidence."
+    }
+  ],
+  "rules": [
+    {
+      "id": "r1",
+      "head": {
+        "sign": "pos",
+        "predicate": "supports",
+        "args": [
+          "alpha"
+        ]
+      },
+      "body": [
+        {
+          "sign": "pos",
+          "predicate": "ready",
+          "args": [
+            "alpha"
+          ]
+        }
+      ],
+      "evidence": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "review": "synthetic_fixture_review",
+      "reason": "Finite illustrative Horn implication."
+    },
+    {
+      "id": "r2",
+      "head": {
+        "sign": "pos",
+        "predicate": "cycle_a",
+        "args": []
+      },
+      "body": [
+        {
+          "sign": "pos",
+          "predicate": "cycle_b",
+          "args": []
+        }
+      ],
+      "evidence": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "review": "synthetic_fixture_review",
+      "reason": "Finite illustrative Horn implication."
+    },
+    {
+      "id": "r3",
+      "head": {
+        "sign": "pos",
+        "predicate": "cycle_b",
+        "args": []
+      },
+      "body": [
+        {
+          "sign": "pos",
+          "predicate": "cycle_a",
+          "args": []
+        }
+      ],
+      "evidence": [
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "review": "synthetic_fixture_review",
+      "reason": "Finite illustrative Horn implication."
+    }
+  ],
+  "hypotheses": [
+    {
+      "id": "h1",
+      "literal": {
+        "sign": "pos",
+        "predicate": "supports",
+        "args": [
+          "beta"
+        ]
+      },
+      "reason": "Candidate not yet supported."
+    }
+  ],
+  "grammars": [
+    {
+      "id": "demo_v1",
+      "query_prefix": [
+        "ask"
+      ],
+      "describe_prefix": [
+        "describe"
+      ],
+      "signal_prefix": [
+        "signal"
+      ],
+      "proposal_prefix": [
+        "propose"
+      ],
+      "queryable": [
+        "ready",
+        "supports",
+        "blocked",
+        "cycle_a",
+        "cycle_b"
+      ]
+    },
+    {
+      "id": "alternate_v1",
+      "query_prefix": [
+        "inspect"
+      ],
+      "describe_prefix": [
+        "about"
+      ],
+      "signal_prefix": [
+        "report"
+      ],
+      "proposal_prefix": [
+        "suggest"
+      ],
+      "queryable": [
+        "ready",
+        "supports",
+        "blocked",
+        "cycle_a",
+        "cycle_b"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "schema": "nsr.token_codebook/1",
+  "id": "demo-codebook-v1",
+  "grammar": "demo_v1",
+  "channels": [
+    "ask",
+    "supports",
+    "alpha",
+    "describe",
+    "signal",
+    "propose"
+  ],
+  "min_count": 8,
+  "min_gap": 4
+}
