@@ -50,3 +50,29 @@ test(derived_frame_not_asserted) :- base(W,Id),world_key(W,K),truth_table(W,y,T)
     evaluate(M,K,executable_box(A,atom(exists(Id))),true),
     evaluate(M,K,executable_box(C,top),false).
 :- end_tests(nsr_modal).
+
+:- begin_tests(discovery_trial_lookup).
+:- use_module(discovery_registry).
+
+trial_report(Report) :-
+    T = trial{seed:0, amplitude:0.4, arm:live, a:0, b:1, y:0},
+    U = T.put(_{seed:1, y:1}),
+    Report = report{schema:'nsr.discovery_trials/1', artifact_sha256:fixture,
+                    sources:_{}, context:_{protocol:fixture}, decoder:_{threshold:0.02},
+                    trials:[row{candidate:c03, weights:[1,1], trial:T},
+                            row{candidate:c03, weights:[1,1], trial:U}]}.
+
+test(enumerate_distinct_seeds) :-
+    trial_report(R),
+    findall(Seed-Bit, discovery_trial(R, trial(c03,Seed,0.4,live,0,1), Bit, _),
+            [0-0,1-1]).
+
+test(missing_context, [fail]) :-
+    trial_report(R), discovery_trial(R, trial(c03,0,0.85,live,0,1), _, _).
+
+test(trace_selected_trial) :-
+    trial_report(R),
+    once(discovery_trial(R, trial(c03,1,0.4,live,0,1), 1, W)),
+    W.artifact_sha256 == fixture, W.trial.seed == 1, W.decoder.threshold =:= 0.02.
+
+:- end_tests(discovery_trial_lookup).
