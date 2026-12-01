@@ -1,0 +1,14 @@
+{
+  "schema": "nsr.queue_pack/1",
+  "name": "repertoire-discovery-v1",
+  "purpose": "Exploratory six-seed, three-amplitude specialist robustness; review before promotion.",
+  "max_jobs": 14,
+  "max_timeout_seconds": 151200,
+  "stages": [
+    {
+      "id": "discovery",
+      "plan": "discovery_repertoire_v1.json",
+      "git_blob": "d7fbea3441829acf4bdee0a2c94f44853d595c01"
+    }
+  ]
+}
