@@ -34,9 +34,7 @@ This is display-feature composition, not physical neural composite
 compilation; reuse the existing Workbench composite lab for that.
 
 ## Targets
-Square, triangular and offset hexagonal tessellations. V1 scalar routing
-modulates a procedural pattern; direct arbitrary per-cell addressing is
-future work. Byte target maps signed clipped scalar to 0–255 and appends
+Square, triangular and offset hexagonal tessellations. Field mode modulates a procedural pattern; addressed writes map a separate signed scalar to one of 144 persistent cells, with a signed intensity route. Clear cells explicitly in write mode. The same indices and centroids are sampled by the projector. Byte target maps signed clipped scalar to 0–255 and appends
 to a bounded rolling 256-byte buffer; displays hex and UTF-8.
 Harmonic synthesis excites a four-partial decaying bank; the mass-spring
 mode uses three coupled damped masses (unit masses, fixed restoring
@@ -48,9 +46,7 @@ grid vertices, not analytically intersected. Ray origin lies above page;
 rays traverse points on a virtual projector grid. Two-sided
 Möller–Trumbore triangle tests select nearest positive intersection,
 otherwise the z=0 page plane; parallel/upward rays may miss. The page is
-mathematically unbounded though its drawn patch is finite. The ray color
-is driven by the projector scalar; the lattice and ray grid share signal
-routing but not exact cell texture lookup in V1. Isometric canvas preview,
+mathematically unbounded though its drawn patch is finite. The ray color uses the sampled lattice cell intensity multiplied by the signed clipped projector scalar. The virtual projector grid is normalized from the actual cell centroids. Isometric canvas preview,
 not a depth-buffered 3D renderer. Arbitrary embedded triangulated surfaces
 within limits (2,500 vertices / 4,800 faces) accepted; manifoldness is not
 certified. Custom coordinates bounded ±100. Nonlinear analytic surfaces,
@@ -59,7 +55,7 @@ structures are future work. Default grid 12x12, 25 sampled rays, 288 faces;
 custom meshes can cost more. Pause if your low-resource machine struggles.
 
 ## Observation
-Opt-in in-browser capture of up to 2,000 processed frames, graph, routes,
+Opt-in in-browser capture of up to 2,000 processed frames or four million serialized JSON characters, whichever comes first, graph, routes,
 display settings and relative wall time. No global input logging, no
 automatic evidence promotion. Export JSON before closing. Not a complete
 deterministic session replay protocol: audio clicks, skipped playback,
@@ -76,5 +72,5 @@ Core checks cover graph routing/state, malformed inputs, grids, mesh
 nearest hit/background/miss, audio bounds and bytes. Browser and real
 substrate smoke should be exercised locally; no changes to existing
 scientific source pins. Next: typed vector/coordinate and event ports,
-per-cell drawing, recorded session replay, bounded localhost IPC, shared
+vector/coordinate drawing, recorded session replay, bounded localhost IPC, shared
 composite descriptors, read-only integration with supervisor.

@@ -48,6 +48,8 @@ const NSRInstrument = (function instrumentCore(){
     const h=Math.sqrt(3)*size/2,x=i*size/2,y=j*h;
     return (i+j)%2===0?[[x,y+h],[x+size/2,y],[x+size,y+h]]:[[x,y],[x+size,y],[x+size/2,y+h]];
   }
+  function address(x,n){if(!finite(x)||!integer(n,1,4096))fail("Invalid grid address");return Math.min(n-1,Math.floor((clamp(x)+1)*n/2));}
+  function centroid(points){return points[0].map((_,k)=>points.reduce((s,p)=>s+p[k],0)/points.length);}
   const sub=(a,b)=>a.map((x,i)=>x-b[i]),add=(a,b)=>a.map((x,i)=>x+b[i]),mul=(a,t)=>a.map(x=>x*t),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   function mesh(vertices,faces){
     if(!Array.isArray(vertices)||!integer(vertices.length,3,2500)||!vertices.every(v=>vector(v,3)&&v.every(x=>Math.abs(x)<=100))||!Array.isArray(faces)||!integer(faces.length,1,4800)||!faces.every(f=>Array.isArray(f)&&f.length===3&&new Set(f).size===3&&f.every(i=>integer(i,0,vertices.length-1))))fail("Invalid bounded triangle mesh");
@@ -96,6 +98,6 @@ const NSRInstrument = (function instrumentCore(){
     }return out;
   }
   function byte(x){if(!finite(x))fail("Invalid byte source");return Math.round(clamp(x,0,1)*255);}
-  return {compile,evaluate,validateStream,cell,mesh,surface,project,sound,byte,clamp};
+  return {compile,evaluate,validateStream,cell,address,centroid,mesh,surface,project,sound,byte,clamp};
 })();
 if(typeof module!=='undefined')module.exports=NSRInstrument;

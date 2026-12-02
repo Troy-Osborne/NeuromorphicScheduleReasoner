@@ -97,6 +97,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert post("pack_preview",text=response.read().decode("utf-8"))["jobs"]==jobs
         with urllib.request.urlopen(host+"/studio.js",timeout=5) as response:
             assert b"function studioLab" in response.read()
+        for asset, marker in (("instrument",b"Signal instrument / output laboratory"),
+                              ("instrument_core.js",b"NSRInstrument"),
+                              ("instrument_ui.js",b"instrumentUI"),
+                              ("instrument-guide.md",b"NSR signal instrument V1")):
+            with urllib.request.urlopen(host+"/"+asset,timeout=5) as response:
+                assert marker in response.read(), asset
         for asset in ("guide.js", "navigation.css", "property_lab.js"):
             with urllib.request.urlopen(host+"/"+asset,timeout=5) as response:
                 assert response.read()

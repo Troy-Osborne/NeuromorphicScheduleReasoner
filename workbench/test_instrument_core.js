@@ -11,5 +11,7 @@ const check=(x,m)=>{if(!x)throw Error(m)};
  for(const kind of ["polynomial","wave","torus","wall"])check(C.surface(kind,8).faces.length===128,"surface");
  for(const mode of ["harmonic","spring"]){const samples=C.sound(mode,.8);check(samples.length===12000&&samples.every(x=>Number.isFinite(x)&&Math.abs(x)<=.5)&&samples.some(x=>Math.abs(x)>.001),"audio");}
  check(C.byte(1)===255&&C.byte(-1)===0,"byte");
+ check(C.address(-1,144)===0&&C.address(1,144)===143&&C.address(0,144)===72,"address endpoints");
+ check(C.centroid(C.cell("square",0,0)).every(x=>x===.5),"cell centroid");
 })(C,check);
 console.log('Instrument core checks passed');
