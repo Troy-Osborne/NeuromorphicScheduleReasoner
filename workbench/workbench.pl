@@ -16,6 +16,10 @@
 :- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
 :- http_handler(root(.), home, [method(get)]).
 :- http_handler(root(api), api, [method(post)]).
+:- http_handler(root('instrument'), workbench_asset('instrument.html'), [method(get)]).
+:- http_handler(root('instrument_core.js'), workbench_asset('instrument_core.js'), [method(get)]).
+:- http_handler(root('instrument_ui.js'), workbench_asset('instrument_ui.js'), [method(get)]).
+:- http_handler(root('instrument-guide.md'), workbench_asset('INSTRUMENT_V1.md'), [method(get)]).
 :- http_handler(root('design.js'), workbench_asset('design.js'), [method(get)]).
 :- http_handler(root('sprint.js'), workbench_asset('sprint.js'), [method(get)]).
 :- http_handler(root('property_lab.js'), workbench_asset('property_lab.js'), [method(get)]).
