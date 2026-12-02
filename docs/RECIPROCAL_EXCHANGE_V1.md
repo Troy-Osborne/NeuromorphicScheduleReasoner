@@ -69,3 +69,23 @@ review, and replay, then measured channel bindings from compiled substrate
 states. The reference result must not be used as a physical communication
 contract. In-bench integration should share the existing supervisor and show
 the whole trace, not create another independent inference engine.
+
+## Grammar extension and Workbench inspection
+
+    python -B -m unittest supervisor.test_extension_review -v
+    python -m supervisor.extension_review --output grammar-demo.json
+
+The new proposal API permits only an appended declarative grammar descriptor
+with a fresh ID and model revision. It preserves the entire prior model and
+all previous grammars; it cannot introduce executable Prolog. Existing query
+predicates may be selected, not invented. Both original and candidate snapshots
+are submitted to the actual Prolog validator through describe requests. Review
+revalidates the proposal and records a human attribution and decision; even a
+retain decision is not activation, permission or a reviewed scientific fact.
+The supplied demo leaves review null. Domain/model definitions, arbitrary DCG
+constructs, durable registry and signed reviews remain future work.
+
+Open Workbench → Interfaces → Reciprocal exchange inspector to import either
+JSON report. The browser displays records locally, with no POST, scheduler or
+database side effect. This inspector is not an independent verifier. Use the
+CLI tests for reference validation. All sample data are synthetic.

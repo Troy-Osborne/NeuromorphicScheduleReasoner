@@ -16,12 +16,15 @@ jobs:
         with:
           python-version: '3.12'
       - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
-      - run: python -B -m unittest supervisor.test_reciprocal_exchange -v
+      - run: python -B -m unittest supervisor.test_reciprocal_exchange supervisor.test_extension_review -v
       - run: python -m supervisor.reciprocal_exchange --output reciprocal-demo.json
+      - run: python -m supervisor.extension_review --output grammar-demo.json
       - uses: actions/upload-artifact@v4
         with:
           name: reciprocal-reference
-          path: reciprocal-demo.json
+          path: |
+            reciprocal-demo.json
+            grammar-demo.json
   windows-reference:
     runs-on: windows-latest
     steps:
@@ -29,4 +32,4 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -B -m unittest supervisor.test_reciprocal_exchange -v
+      - run: python -B -m unittest supervisor.test_reciprocal_exchange supervisor.test_extension_review -v
