@@ -6,6 +6,10 @@ NSR studies how locally acting organisms and a changing environment can produce 
 
 The organism is a rigid designator across worlds. In reciprocal metacircularity by proxy, its activity can influence the environment that compiled it, and the environment mediates what comes back. The researcher can specify an abstract object by behaviour, suggest possible construction paths and ask what evidence or apparatus each requires. Over time, organisms may communicate, use the compiler as an extension through a protocol, and contribute their own transparent intent, plan and assembly processes. The environment controls developmental planning and any context-specific increase in freedom. Preserve enough history for the owner’s later volition model to reinterpret those processes.
 
+## December reconciliation
+
+See [current status and priorities](RESEARCH_STATUS_2026-12-03.md). The original DAG below is intentionally retained; reference completion is not physical or autonomy completion. Proxy and Authority now have a bounded reciprocal reference exchange; Extensions has a declarative grammar proposal/review reference. Assembly has exact temporal and leased collective references, but measured heterogeneous assembly, colony coordination, consolidation and native communication remain open. Preserve the distinction between the stable organism, its context-specific capability, its instantiated architecture and its observed behavior. The operational instrument and [PrismPulse](PRISMPULSE_INTERFACE_STATUS.md) are optional external observation tracks, not prerequisites. Biomedical interoperability is exploratory and subordinate. No change to the dependency graph or authority semantics is implied.
+
 ## Development DAG in English
 
 Read each row as requiring completion of **all** the named prerequisites. Parallel branches can be developed independently. The finish is an evaluable research capability. A negative biological or autonomy result still completes the experiment.

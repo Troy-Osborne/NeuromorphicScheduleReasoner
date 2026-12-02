@@ -357,8 +357,13 @@ function patternLab(s){
  const saved=panel('Saved abstract patterns');for(const v of s.native.patterns){const b=el('button','Load '+v.id.slice(0,12));b.onclick=()=>{patternDraft=JSON.stringify(v.pattern,null,2);patternPreview=null;render()};saved.append(b);raw(saved,v.id,v.pattern)}
 }
 function frontier(){
- const intro=panel('Research agenda · reviewed 29 November 2026');
- intro.append(el('p','Discover physical functions, predict unseen compositions, and revise contracts using measured counterexamples. Run G0 first. Priorities are advisory; this page does not certify local results or automatically start jobs.'));
+ const intro=panel('Research agenda · December reconciliation');
+ intro.append(el('p','Discover physical functions, predict unseen compositions, and revise contracts using measured counterexamples. Run G0 first for a new checkout. Inspect previous receipts before repeating campaigns. Priorities are advisory; this page does not certify local results or automatically start jobs.'));
+ const direction=panel('Current priorities and independent tracks');
+ direction.append(el('p','Core: review context switching, establish port margins, predict heterogeneous composition, then investigate wake–sleep consolidation, reconstruction and temporary collective assembly. Reference supervisor exchange and grammar proposals are available under Interfaces; physical neural communication is still open.'));
+ direction.append(el('pre','python -m research.context_switch_v1 run runs/context-dev-01\npython -m research.context_switch_v1 pack runs/context-dev-01 --zip context-dev-01.zip'));
+ direction.append(el('p','Use fresh output folders or resume the identical run with unchanged sources. Do not update a running experiment checkout. The Signal instrument is optional; the PrismPulse adapter is an offline patch, not installed by this repository. Biomedical investigation is exploratory and subordinate.'));
+ const docsLink=el('a','Repository status and research priorities');docsLink.href='https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/blob/main/docs/RESEARCH_STATUS_2026-12-03.md';direction.append(docsLink);
  for(const g of model.goals||[]){
   const p=panel(g.id+' · '+g.title);
   p.append(el('strong',g.priority),el('p',g.question));
