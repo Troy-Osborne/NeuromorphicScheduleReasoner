@@ -90,6 +90,22 @@ body.replaceChildren();
 const title=el('h1',tab.title);title.tabIndex=-1;body.append(title);
 if(active==='experiments'){body.append(el('p',s.completed+' completed · '+s.pending+' queued'));const p=panel('Recent observations');if(!s.recent.length)p.append(el('p','Run a case to record the first observation.'));for(const r of s.recent)raw(p,'#'+r.id+' · '+r.selector+' · '+r.operation,r)}
 if(active==='strategy_pool')strategyLab();else if(active==='design')designStudio();else if(active==='preferences')preferencesDesk();else if(active==='sprint')sprintDesk();else if(active==='scripting'||active==='graph_editor')openPropertyLab(active);else if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(active==='packs')packLab(s);else if(active==='studio')studioLab(s);else if(tab.layout)renderStudioTab(s,tab);else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)if(Object.hasOwn(labels,a))actionForm(a,s);
+if(active==='interfaces'){
+ const p=panel('Reciprocal exchange inspector');
+ p.append(el('p','Reference count windows → contextual authority → Prolog answer → returned reference count frame. No execution authority. Imported reports are displayed, not independently verified here.'));
+ p.append(el('pre','python -m supervisor.reciprocal_exchange --output reciprocal-demo.json\npython -m supervisor.extension_review --output grammar-demo.json'));
+ const f=el('input');f.type='file';f.accept='.json';f.setAttribute('aria-label','Import reciprocal exchange or grammar proposal report');p.append(f);
+ const result=el('div');p.append(result);
+ f.onchange=async()=>{result.replaceChildren();try{
+ const file=f.files[0];if(!file||file.size>2*1024*1024)throw Error('Choose a JSON report up to 2 MiB');
+ const d=JSON.parse(await file.text());
+ if(d.schema==='nsr.exchange_demo/1'&&Array.isArray(d.records)&&d.records.length<=128){
+ for(const r of d.records){const item=el('section');item.append(el('h2',String(r.context)+' · '+String(r.received_code)));item.append(el('p','Reference only • physical status '+String(r.physical_status)+' • '+String(r.execution_status)));raw(item,'Raw signal, interpretation, authority, reply and return frame',r);result.append(item)}
+ raw(result,'Alternative interpretation links',d.reinterpretations);
+ }else if(d.schema==='nsr.extension_demo/1'){result.append(el('p','Candidate descriptor revision; not activated.'));raw(result,'Proposal',d.proposal);raw(result,'Validation',d.validation);raw(result,'Review',d.review)}
+ else throw Error('Unsupported report schema');
+ }catch(e){result.append(el('p',e.message))}};
+}
 if(active==='test'&&testRun)panel('Last test run').append(el('pre',testRun.log));
 if(active==='composites'){booleanLibrary();const p=panel('Registered definitions');for(const [name,criteria] of Object.entries(s.classes))p.append(el('p',name+' requires '+criteria.join(' and ')));for(const n of s.structures)p.append(el('p',n+(s.unprobed.includes(n)?' · ready to probe':' · measured')));if(!s.structures.length&&!Object.keys(s.classes).length)p.append(el('p','Save a structure or define a class above.'))}
 for(const x of tab.items)panel(x.name).append(el('p',x.detail));
