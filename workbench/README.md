@@ -198,3 +198,7 @@ See [Overnight session V2](OVERNIGHT_SESSION_V2.md) for the contained, checkpoin
 ## Adaptive G1 and local readiness
 
 See [Overnight readiness](OVERNIGHT_READINESS.md) for the attended smoke-stage gate, adaptive native scheduling, verification, retrospective policy replay and morning handoff.
+
+
+## Signal instrument (optional)
+Open **Signal instrument** in the Workbench header. See [Instrument V1](INSTRUMENT_V1.md) for the frame format, composite routing, display targets, observation export and limitations.

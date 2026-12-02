@@ -1,0 +1,28 @@
+name: Instrument core
+on:
+  pull_request:
+    paths:
+      - 'workbench/instrument*'
+      - 'workbench/test_instrument_core.js'
+      - 'workbench/workbench.pl'
+      - 'workbench/index.html'
+      - '.github/workflows/instrument.yml'
+permissions:
+  contents: read
+jobs:
+  core:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --check workbench/instrument_ui.js
+      - run: node workbench/test_instrument_core.js
+      - run: python -m py_compile workbench/instrument_source.py
