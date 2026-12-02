@@ -1,0 +1,32 @@
+name: Reciprocal exchange
+on:
+  pull_request:
+    paths:
+      - 'supervisor/**'
+      - '.github/workflows/reciprocal-exchange.yml'
+permissions:
+  contents: read
+jobs:
+  exchange:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
+      - run: python -B -m unittest supervisor.test_reciprocal_exchange -v
+      - run: python -m supervisor.reciprocal_exchange --output reciprocal-demo.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reciprocal-reference
+          path: reciprocal-demo.json
+  windows-reference:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -B -m unittest supervisor.test_reciprocal_exchange -v
