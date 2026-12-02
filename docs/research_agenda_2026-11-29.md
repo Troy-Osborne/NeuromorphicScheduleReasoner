@@ -2,6 +2,8 @@
 
 Reviewed against main `98bda8bbbbda07c988988d9998a45d9ec574ace0`. This is an advisory agenda, not a certification of local tests or a new experimental result. The central objective is to predict and revise the behavior of new physical composites using independently measured scoped contracts.
 
+**Status note (3 December 2026):** This document preserves the original agenda and acceptance gates. See the [current reconciliation](RESEARCH_STATUS_2026-12-03.md) for subsequent exploratory discovery, relay, OR4 and context-switch evidence and next actions. The Workbench goal text has been refreshed; original pack bindings and G0–G7 IDs are unchanged.
+
 ## G0 — Local execution and evidence integrity (Run first)
 
 **Question:** Does this checkout execute and export trustworthy receipts?

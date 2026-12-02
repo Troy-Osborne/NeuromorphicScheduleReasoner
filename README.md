@@ -4,9 +4,17 @@
 
 Read the [Founding Vision and Long-Term Architectural Direction](docs/FOUNDING_VISION.md) before selecting a research direction. It is the architectural compass for development, not a claim of current capabilities. The [temporal compilation research track](docs/temporal_compilation_research_track.md) proposes a parallel deterministic reference programme.
 
+NSR is independent, curiosity-driven computational research, not a commercial AI product. Its emphasis is reproducibility, compositionality, resource economy and explicit uncertainty.
+
 The present work investigates whether a machine can discover what a small computational circuit does, predict what will happen when it is connected to another circuit, and use an experiment to revise that prediction. A library of scoped component contracts, construction rules and counterexamples is an enabling milestone, not the final objective.
 
 The repository pairs a Python/PyTorch resonate-and-fire simulator with a SWI-Prolog reasoner. An exact Boolean evaluator provides a reference for graph rewrites. A component that preserves a truth table in the reference model can still change a downstream circuit’s response in the simulator. That gap is one of the project’s main experimental questions.
+
+## What exists today
+
+The repository contains an executable neural simulator, scoped discovery and evidence verification, exact symbolic composition and temporal scheduling references, a Prolog supervisor with reference reciprocal communication, and a local Workbench. The optional Signal instrument renders neural traces through lattices, geometry, audio and bytes. The separate PrismPulse adapter has been tested offline but is not included in this checkout. None of these establishes general autonomous neural assembly or learned control.
+
+Read the [current status and priorities](docs/RESEARCH_STATUS_2026-12-03.md) for the evidence, implemented boundaries and ordered next work. The [original development DAG](docs/NSR_Development_Plan.md) remains the long-term dependency model.
 
 ## Run a first experiment
 
@@ -44,7 +52,7 @@ python -m workbench issues run batches/rapid-issue-check-01
 
 Distinguish the architectural scheduler (constructs and schedules computational structures) from the research scheduler (chooses experiments). The latter supports the former. The physical evidence track and the proposed temporal reference track can advance in parallel; physical promotion remains gated by evidence.
 
-Start with [the reviewed research agenda](docs/research_agenda_2026-11-29.md) and the workbench **Research frontier**. After local verification, run focused discovery and relay replication packs separately; execution success does not certify a scientific claim.
+Start with the [current reconciliation](docs/RESEARCH_STATUS_2026-12-03.md) and Workbench **Research frontier**. The [November agenda](docs/research_agenda_2026-11-29.md) is the historical G0–G7 baseline. After local verification, inspect existing discovery, relay and OR records before repeating them. The immediate new discriminator is the [context-switch campaign](docs/CONTEXT_SWITCH_V1.md); preserve source pins and output folders. Execution success does not certify a scientific claim.
 
 The [long-term research roadmap](docs/research_roadmap_v1.md) sequences 29 proposed experiments through evidence-based release gates. Its [design catalogue](docs/research_roadmap_v1.json) is planning data, not a runnable queue.
 
@@ -54,6 +62,9 @@ The [long-term research roadmap](docs/research_roadmap_v1.md) sequences 29 propo
 | --- | --- |
 | What is possible or necessary after a graph rewrite? | [Modal worlds](modal/README.md) covers rigid identity, labelled accessibility relations, incomplete knowledge and finite graph experiments. |
 | Which Boolean function explains a component’s observations? | [Conditional microcircuits](docs/conditional_microcircuits_v0.md) and [functional discovery](docs/functional_discovery_v0.md) describe finite hypothesis search and controlled substrate trials. |
+| Can an existing circuit change function without rebuilding? | [Context-switch protocol](docs/CONTEXT_SWITCH_V1.md): continuous state, matched fresh controls, explicit counterexamples. |
+| Can an organism consult the symbolic environment? | [Reciprocal exchange](docs/RECIPROCAL_EXCHANGE_V1.md): reference encoding, scoped authority, alternate interpretations and grammar proposals. |
+| Can neural activity be observed in another environment? | [Signal instrument](workbench/INSTRUMENT_V1.md) and [PrismPulse interface status](docs/PRISMPULSE_INTERFACE_STATUS.md); optional, subordinate research tools. |
 | Can a simulator result be reproduced? | The [batch runner](experiments/experiment_batch.py) expands [pinned plans](experiments/plans/) and checks receipts. Preview a plan with `python experiments/experiment_batch.py preview experiments/plans/smoke_v2.json`. |
 | Do maze results cover every planned trial? | The [maze analyzer](experiments/analyze_maze.py) accepts `--manifest` with arms, layout IDs and seeds. An independently declared grid can reveal trials missing from every arm. |
 | Can the onset detector be evaluated on sensor data? | [Termux capture and offline replay](mobile/README.md) describes Android capture, timing semantics and the synthetic replay checks. Device validation is a separate experiment. |
