@@ -87,17 +87,41 @@ def inspect(db, obj):
                     if status == 'verified' and evidence['result']['prediction_matches'] else None)
         worlds.append(dict(id=key,parent=parent,**body,evidence=evidence,
                            evidence_status=status,followup=followup))
-    # Pick an input with maximal disagreement across measured routes; ties use domain order.
-    measured = [w for w in worlds if w["evidence_status"] == "verified"]
-    separating = []
-    for i,row in enumerate(contract.DOMAIN):
-        sides = [[],[]]
-        for w in measured:
-            sides[w["evidence"]["result"]["observed_table"][i]].append(w["id"])
-        if all(sides):
-            separating.append(dict(inputs=row,expected=goal["table"][i],outputs=sides,pairs=len(sides[0])*len(sides[1])))
-    best = max(separating,key=lambda r:r["pairs"],default=None)
-    return dict(goal=goal,worlds=worlds,discriminator=best)
+    panel = comparison_panel(obj, goal["table"], worlds)
+    first = panel["steps"][0] if panel["steps"] else None
+    return dict(goal=goal, worlds=worlds, discriminator=first, comparison_panel=panel)
+
+
+def comparison_panel(obj, target, worlds):
+    """Greedily separate still-tied route pairs. Domain order breaks ties."""
+    verified = [w for w in worlds if w["evidence_status"] == "verified"]
+    tables = {w["id"]: w["evidence"]["result"]["observed_table"] for w in verified}
+    groups = [list(tables)] if tables else []
+    steps = []
+    remaining = list(range(len(contract.DOMAIN)))
+    while remaining:
+        best_gain = 0
+        for i in remaining:
+            gain = 0
+            for group in groups:
+                ones = sum(tables[key][i] for key in group)
+                gain += ones * (len(group) - ones)
+            if gain > best_gain:
+                choice, best_gain = i, gain
+        if not best_gain:
+            break
+        sides = [[key for key, table in tables.items() if table[choice] == bit] for bit in (0, 1)]
+        groups = [part for group in groups for bit in (0, 1)
+                  if (part := [key for key in group if tables[key][choice] == bit])]
+        steps.append(dict(inputs=contract.DOMAIN[choice], expected=target[choice],
+                          outputs=sides, pairs=best_gain))
+        remaining.remove(choice)
+    return dict(schema="nsr.route_comparison/1", object=obj, scope=SCOPE,
+                selection="largest_remaining_pair_split_then_domain_order",
+                input_ports=contract.PORTS, steps=steps, groups=groups,
+                routes=[dict(id=w["id"], name=w["name"], receipt=w["evidence"]["id"]) for w in verified],
+                excluded=[dict(id=w["id"], name=w["name"], reason=w["evidence_status"])
+                          for w in worlds if w["evidence_status"] != "verified"])
 
 
 def desk(db):

@@ -119,9 +119,26 @@ async function designStudio() {
     parent.value=w.id;parent.onchange();title.focus();
    });
   }
-  const d=report.discriminator;
-  if(d)lab.append(el('p','Best input to distinguish tested routes: '+d.inputs.join('')+
-   '. Target '+d.expected+'. '+d.outputs.map((ids,i)=>i+' from '+ids.map(id=>report.worlds.find(w=>w.id===id).name).join(', ')).join(' · ')));
+  const comparison=report.comparison_panel;
+  if(report.worlds.length){
+   const area=panel('Which tests distinguish the routes?');
+   const names=new Map(comparison.routes.map(r=>[r.id,r.name+' · '+r.id.slice(0,6)]));
+   if(comparison.excluded.length)area.append(el('p','Outside this comparison: '+
+    comparison.excluded.map(r=>r.name+' ('+r.reason.replaceAll('_',' ')+')').join(', ')));
+   if(comparison.routes.length<2)area.append(el('p','Test at least two routes to compare their outputs.'));
+   else{
+    if(comparison.steps.length)area.append(el('p','Apply these inputs in order. Each step separates the largest number of route pairs that still agree on the earlier inputs.'));
+    else area.append(el('p','All tested routes agree on every declared input.'));
+    comparison.steps.forEach((step,i)=>{
+     area.append(el('h3','Test '+(i+1)+' · A B N E = '+step.inputs.join(' ')),
+      el('p','Target '+step.expected+' · '+step.pairs+' newly distinguished '+(step.pairs===1?'pair':'pairs')));
+     step.outputs.forEach((ids,value)=>area.append(el('p','Predict '+value+' — '+ids.map(id=>names.get(id)).join(', '))));
+    });
+    for(const group of comparison.groups.filter(g=>g.length>1))
+     area.append(el('p','Same outputs on all 16 rows: '+group.map(id=>names.get(id)).join(', ')+'. Internal wiring can still differ.'));
+    action(area,'design-export','Download comparison plan',()=>saveJSON('nsr-route-comparison-'+obj.slice(0,12)+'.json',comparison));
+   }
+  }
   if(!report.worlds.length)lab.append(el('p','Save a candidate path above to generate its first test.'));
   renderGuide();
  }catch(err){note.textContent=err.message;}
