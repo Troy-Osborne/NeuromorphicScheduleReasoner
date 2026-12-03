@@ -32,3 +32,20 @@ class DesignWorlds(unittest.TestCase):
     def test_future_reference_rejected(self):
         with self.assertRaises(ValueError):
             D.propose(self.db,self.goal,None,"cycle","bad",[dict(part="not",inputs=["s1"])])
+
+    def test_multiple_inputs_equivalent_routes_and_unchecked_route(self):
+        keys={}
+        for part in ("and","xor","half_adder_sum","equal","nand"):
+            key=D.propose(self.db,self.goal,None,part,"Compare alternatives",
+                          [dict(part=part,inputs=["a","b"])])["id"]
+            keys[part]=key
+            if part!="nand":
+                D.check(self.db,key)
+        result=D.inspect(self.db,self.goal)
+        panel=result["comparison_panel"]
+        self.assertEqual(result["discriminator"],panel["steps"][0])
+        self.assertGreater(len(panel["steps"]),1)
+        self.assertEqual(sum(s["pairs"] for s in panel["steps"]),5)
+        self.assertIn([keys["xor"],keys["half_adder_sum"]],panel["groups"])
+        self.assertEqual(panel["excluded"][0]["reason"],"awaiting_test")
+        self.assertEqual(panel,D.inspect(self.db,self.goal)["comparison_panel"])
