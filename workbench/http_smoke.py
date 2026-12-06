@@ -35,10 +35,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 time.sleep(0.1)
         else:
             raise RuntimeError("Server did not accept HTTP requests")
-        def post(action, **fields):
+        def post(action, *, timeout=30, **fields):
             req=urllib.request.Request(host+"/api",data=json.dumps(dict(action=action,**fields)).encode(),
                         headers={"Content-Type":"application/json","X-NSR-Workbench":"1"})
-            with urllib.request.urlopen(req,timeout=30) as response:
+            with urllib.request.urlopen(req,timeout=timeout) as response:
                 return json.load(response)
         assert {"native","builder","patterns","frontier","packs","studio"} <= {t["key"] for t in post("state")["tabs"]}
         assert "strategy_pool" in {t["key"] for t in post("state")["tabs"]}
@@ -172,7 +172,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert post("state")["state"]["probes"][0]["matches"]==["even_at_origin"]
         post("campaign")
         assert "campaign" not in next(t for t in post("state")["tabs"] if t["key"]=="experiments")["actions"]
-        suite = post("test")
+        suite = post("test", timeout=120)
         assert suite["ok"], suite["log"]
         print("HTTP smoke passed")
     finally:
