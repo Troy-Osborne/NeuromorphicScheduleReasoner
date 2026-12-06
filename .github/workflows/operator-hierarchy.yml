@@ -24,8 +24,16 @@ jobs:
       - run: python -B -m research.operator_run ../operator-ci --profile smoke --hours 0.25
       - run: python -B -m research.operator_run ../operator-ci --profile smoke --hours 0.25
       - run: python -B -m research.operator_run ../operator-ci/return.zip --verify
+      - name: Stage return ZIP for upload
+        if: always()
+        shell: pwsh
+        run: |
+          if (Test-Path ../operator-ci/return.zip) {
+            Copy-Item ../operator-ci/return.zip operator-return.zip
+          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: operator-smoke
-          path: ../operator-ci/return.zip
+          path: operator-return.zip
+          if-no-files-found: error
