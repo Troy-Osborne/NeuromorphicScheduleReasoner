@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from workbench import design_worlds, paths, sprint, operations, property_lab, typed_graph
+from workbench import auto_work, design_worlds, paths, sprint, operations, property_lab, typed_graph
 from modal import encoded_worlds as W
 from workbench import symbolic_queue as Q
 
@@ -137,6 +137,10 @@ def apply(db, action, data):
     if action == "storage_info": return paths.describe(db)
     if action == "storage_save": return paths.save(data["scope"], data["path"], data.get("category"))
     if action == "storage_archive": return paths.archive(db, data["category"], data["id"], data.get("destination"))
+    if action == "auto_work_status": return auto_work.snapshot(db)
+    if action == "auto_work_start": return auto_work.start(db, data["selection"], data["profile"])
+    if action == "auto_work_retry": return auto_work.retry(db, data["id"])
+    if action == "auto_work_download": return auto_work.download(db, data["id"])
     if action == "sprint_desk": return sprint.desk(db)
     if action == "sprint_start": return sprint.start(db)
     if action == "sprint_report": return sprint.report(db, data["id"], data.get("evidence") is True)
@@ -236,7 +240,7 @@ def apply(db, action, data):
     elif action == "test":
         import unittest
         import io
-        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog", "workbench.test_queue_pack", "workbench.test_studio_layout", "workbench.test_property_lab", "workbench.test_sprint", "workbench.test_storage"])
+        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog", "workbench.test_queue_pack", "workbench.test_studio_layout", "workbench.test_property_lab", "workbench.test_sprint", "workbench.test_storage", "workbench.test_auto_work"])
         output = io.StringIO()
         result = unittest.TextTestRunner(stream=output).run(suite)
         return dict(ok=result.wasSuccessful(), tests=result.testsRun, log=output.getvalue())
