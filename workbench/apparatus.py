@@ -6,7 +6,7 @@ from pathlib import Path
 import sqlite3
 import sys
 
-from workbench import auto_work, design_worlds, paths, sprint, operations, property_lab, typed_graph
+from workbench import auto_work, checks, design_worlds, paths, sprint, operations, operator_advice, property_lab, typed_graph
 from modal import encoded_worlds as W
 from workbench import symbolic_queue as Q
 
@@ -86,10 +86,12 @@ def state(db):
     digest = hashlib.sha256(json.dumps(demo, sort_keys=True, separators=(",",":")).encode()).hexdigest()
     from workbench import native
     from workbench import queue_pack, studio_layout
-    return dict(packs=queue_pack.snapshot(db), layouts=studio_layout.snapshot(db), native=native.snapshot(db, ROOT), catalog=catalog_state(db), desk=operations.dashboard(db), campaign_available=digest not in published, selectors=W.SELECTORS, operations=list(OPS), properties=PROPERTIES, structures=structures,
+    snapshot = dict(packs=queue_pack.snapshot(db), layouts=studio_layout.snapshot(db), native=native.snapshot(db, ROOT), catalog=catalog_state(db), desk=operations.dashboard(db), campaign_available=digest not in published, selectors=W.SELECTORS, operations=list(OPS), properties=PROPERTIES, structures=structures,
                 classes=classes, probes=probes, unprobed=[s for s in structures if s not in {p["name"] for p in probes}],
                 completed=db.execute("SELECT COUNT(*) FROM results").fetchone()[0],
                 pending=db.execute("SELECT COUNT(*) FROM pending").fetchone()[0], recent=recent)
+    snapshot["operator_advice"] = operator_advice.from_state(db, snapshot)
+    return snapshot
 
 
 def catalog_state(db):
@@ -238,12 +240,8 @@ def apply(db, action, data):
                 raise ValueError("Unknown structure")
             db.execute("INSERT INTO probes(name,record) VALUES(?,?)", (name,json.dumps(analyze(json.loads(row[0])))))
     elif action == "test":
-        import unittest
-        import io
-        suite = unittest.defaultTestLoader.loadTestsFromNames(["workbench.test_symbolic_queue", "workbench.test_native", "workbench.test_apparatus", "workbench.test_passive", "workbench.test_catalog", "workbench.test_queue_pack", "workbench.test_studio_layout", "workbench.test_property_lab", "workbench.test_sprint", "workbench.test_storage", "workbench.test_auto_work"])
-        output = io.StringIO()
-        result = unittest.TextTestRunner(stream=output).run(suite)
-        return dict(ok=result.wasSuccessful(), tests=result.testsRun, log=output.getvalue())
+        # Stable HTTP action/response, isolated implementation; no arbitrary profile via HTTP.
+        return checks.run("quick")
     else:
         raise ValueError("Unknown action")
     return {"ok": True}

@@ -104,6 +104,8 @@ python -m workbench issues run batches/rapid-issue-check-01
 
 [Workbench guide and verification commands](workbench/README.md)
 
+For the incremental maintenance sequence, see [refactor roadmap](docs/REFACTOR_AND_OPERATOR_ROADMAP.md).
+
 ## Current research goals
 
 Distinguish the architectural scheduler (constructs and schedules computational structures) from the research scheduler (chooses experiments). The latter supports the former. The physical evidence track and the proposed temporal reference track can advance in parallel; physical promotion remains gated by evidence.

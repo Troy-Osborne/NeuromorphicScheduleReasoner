@@ -220,3 +220,18 @@ Download the run's **evidence ZIP** once it ends, including when it reports a fa
 Runs use separate folders under `.nsr/auto-work/` in the selected data root. Browser reloads keep the same run. If the machine stops during a run, relaunch using the same data root, SQLite database, checkout and dependencies to resume its checkpoints. If the runner exits with an error, use **Retry in the same folder** after addressing it. Keep the original run when changing the source or environment.
 
 The **Design the next experiment** panel links the route discriminator, reference exchange and trace tools. Use it to specify the measurements and controls for a new protocol. Auto-work executes the two frozen development protocols. Their results are exploratory CPU simulation evidence.
+
+
+## Operator guidance and isolated checks
+
+The Research desk now includes a read-only next-action recommendation using
+recorded worker health, queue state, outstanding reviews and index errors.
+It does not start work, recover processes, promote evidence or certify readiness.
+The historical G0–G7 research agenda and all specialist controls remain available.
+
+The Auto-test action now runs the quick suite in a separate Python process with
+temporary data paths and a bounded timeout. Existing clients retain the ok,
+tests and log fields; new status, scope and truncation fields clarify results.
+For the complete Workbench Python unittest discovery suite use
+`python -m workbench.checks --profile all`. Both are software checks, not
+the physical campaign or the full cross-language regression programme.
