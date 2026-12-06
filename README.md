@@ -34,6 +34,49 @@ python run_all_tests.py --require-prolog
 ```
 
 
+## Run the offline black-box experiment overnight
+
+Prepare a fresh Git checkout with LF line endings, install the Python requirements and SWI-Prolog
+9.x, and confirm that `swipl --version` works before disconnecting. Use a checkout with Git history
+because some existing regression suites inspect Git. On Windows, double-click
+`Run_Black_Box_Overnight.cmd`. It uses the checkout's .venv if present, otherwise Python on PATH.
+From a terminal the equivalent command is:
+
+```sh
+python -B -m research.box_ladder ../NSR-box-ladder-v1
+```
+
+The runner executes the combined suite with Prolog and golden checks, additional test families,
+and the HTTP/lifecycle smoke tests, then measures one circuit at a time. It stops when the frozen
+grid finishes. Runtime depends on the machine. Restart with the same command after a power loss.
+Completed test groups and measured grids are checked on resume. Keep the checkout and dependencies
+fixed. Return **NSR-box-ladder-v1/return.zip** from beside the checkout, including on failures.
+The ZIP is refreshed after each context and on normal exit or a handled exception. After abrupt
+power loss, resume before collecting it. For a short physical trial use a separate folder and
+`--profile smoke` (one context, regression suite skipped).
+
+To recheck a returned ZIP on another machine, use
+`python -m research.box_ladder --verify path/to/return.zip`. This checks file hashes and
+recomputes the recorded decisions from the observed counts with Python's standard library.
+
+The experiment measures all four binary input rows of an isolated two-input spiking candidate,
+including a matched one-wire cut. It freezes a response prediction for a three-input composite
+using the isolated count table. A passing composite supplies the upstream table for a four-input
+composite. Each link carries simulator spikes. Every active input combination is exercised under
+each admitted topology, with fresh initial state, fixed frequency and phase, and one amplitude per
+context. The overnight grid crosses three seeds, three amplitudes and two internal coupling modes.
+The isolated component is identical across modes for a given seed/amplitude, so those repetitions
+are controls. If seed zero produces a counterexample, the runner freezes a revised output-count
+and recovery/clamping prediction for that row before running seeds one and two. Each later seed
+reports a match, a counterexample, or that an earlier gate prevented the test. These revision
+files test recurrence on this development grid and remain separate from component promotion.
+Observed counts, recovery, clamp ticks and state receipts accompany each decoded bit.
+A counterexample stops growth in that context and leaves the other contexts runnable. The
+exploratory gate requires the expected binary output, quiet decoded recovery, zero clamp ticks,
+an unchanged upstream count, and a final count within two spikes of the isolated prediction
+(the last two apply to composites). These are finite, reset-state simulation claims. Review
+`summary.json` for counterexamples and `test-status.json` for software failures.
+
 ## Open the research workbench
 
 Run `python -m workbench launch` and open `http://127.0.0.1:8080/`. Use **Guided mode**
