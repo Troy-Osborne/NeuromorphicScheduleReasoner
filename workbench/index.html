@@ -12,7 +12,7 @@ progress{display:block;width:100%;height:.55rem;accent-color:var(--mint);margin:
 <a class="skip-link" href="#body">Skip to workspace</a>
 <header class="topbar">
   <div class="brand"><span class="brand-mark" aria-hidden="true">N</span><b>NSR <span>Experiment workbench</span></b></div>
-  <div class="topbar-actions"><a href="/instrument" style="color:var(--mint);padding:.45rem">Signal instrument</a><button id="refresh" type="button">Refresh</button><button id="guide-toggle" type="button" aria-controls="guide" aria-expanded="false">Guided mode</button></div>
+  <div class="topbar-actions"><a href="/instrument" style="color:var(--mint);padding:.45rem">Signal instrument</a><button class="primary" id="auto-work-open" type="button">Auto-work</button><button id="refresh" type="button">Refresh</button><button id="guide-toggle" type="button" aria-controls="guide" aria-expanded="false">Guided mode</button></div>
 </header>
 <main class="workspace">
   <nav aria-label="Workbench sections" id="tabs"></nav>
@@ -23,6 +23,7 @@ progress{display:block;width:100%;height:.55rem;accent-color:var(--mint);margin:
   </div>
 </main>
 <script src="/design.js"></script>
+<script src="/auto-work.js"></script>
 <script src="/sprint.js"></script>
 <script src="/property_lab.js"></script>
 <script src="/studio.js"></script>
@@ -50,7 +51,7 @@ if(action==='probe')field(f,'name','Structure',s.unprobed);
 const go=el('button',({new_campaign:'Queue this plan',campaign:'Queue campaign',push:'Queue',step:'Run',test:'Test',structure:'Save',class:'Save',probe:'Measure'})[action]);go.className='primary';f.append(go);p.append(f);
 f.onsubmit=async e=>{e.preventDefault();go.disabled=true;try{const form=new FormData(f);const data=Object.fromEntries(form);if(action==='new_campaign')data.selectors=form.getAll('selectors');const v=await api(action,data);if(action==='test')testRun=v;await refresh();note.textContent=action==='test'?(v.ok?v.tests+' tests passed':'Tests failed; see output'):'Saved'}catch(err){note.textContent=err.message}finally{go.disabled=false}}}
 const navigation = [
- ['Run', ['desk','sprint','experiments','packs','native','strategy_pool','test']],
+ ['Run', ['desk','auto_work','sprint','experiments','packs','native','strategy_pool','test']],
  ['Review', ['repository','insights','frontier']],
  ['Build', ['design','patterns','composites','scripting','graph_editor','studio','builder']],
  ['Reference', ['preferences','interfaces','plugins']]
@@ -89,7 +90,7 @@ renderNavigation();
 body.replaceChildren();
 const title=el('h1',tab.title);title.tabIndex=-1;body.append(title);
 if(active==='experiments'){body.append(el('p',s.completed+' completed · '+s.pending+' queued'));const p=panel('Recent observations');if(!s.recent.length)p.append(el('p','Run a case to record the first observation.'));for(const r of s.recent)raw(p,'#'+r.id+' · '+r.selector+' · '+r.operation,r)}
-if(active==='strategy_pool')strategyLab();else if(active==='design')designStudio();else if(active==='preferences')preferencesDesk();else if(active==='sprint')sprintDesk();else if(active==='scripting'||active==='graph_editor')openPropertyLab(active);else if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(active==='packs')packLab(s);else if(active==='studio')studioLab(s);else if(tab.layout)renderStudioTab(s,tab);else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)if(Object.hasOwn(labels,a))actionForm(a,s);
+if(active==='strategy_pool')strategyLab();else if(active==='design')designStudio();else if(active==='preferences')preferencesDesk();else if(active==='auto_work')autoWorkDesk();else if(active==='sprint')sprintDesk();else if(active==='scripting'||active==='graph_editor')openPropertyLab(active);else if(active==='desk')desk(s,tab);else if(active==='repository')repository(s);else if(active==='native')nativeLab(s,tab.actions);else if(active==='builder')designer(s);else if(active==='patterns')patternLab(s);else if(active==='frontier')frontier();else if(active==='packs')packLab(s);else if(active==='studio')studioLab(s);else if(tab.layout)renderStudioTab(s,tab);else if(tab.custom){const n=tab.actions.filter(a=>a.startsWith('native_'));if(n.length)nativeLab(s,n);for(const a of tab.actions.filter(a=>!a.startsWith('native_'))){if(a==='scan_repository')command(panel('Evidence index'),'Rescan',a);else actionForm(a,s)}}else for(const a of tab.actions)if(Object.hasOwn(labels,a))actionForm(a,s);
 if(active==='interfaces'){
  const p=panel('Reciprocal exchange inspector');
  p.append(el('p','Reference count windows → contextual authority → Prolog answer → returned reference count frame. No execution authority. Imported reports are displayed, not independently verified here.'));
@@ -359,6 +360,7 @@ function patternLab(s){
 function frontier(){
  const intro=panel('Research agenda · December reconciliation');
  intro.append(el('p','Discover physical functions, predict unseen compositions, and revise contracts using measured counterexamples. Run G0 first for a new checkout. Inspect previous receipts before repeating campaigns. Priorities are advisory; this page does not certify local results or automatically start jobs.'));
+ const collect=el('button','Open Auto-work');collect.onclick=()=>openTab('auto_work');intro.append(collect);
  const direction=panel('Current priorities and independent tracks');
  direction.append(el('p','Core: review context switching, establish port margins, predict heterogeneous composition, then investigate wake–sleep consolidation, reconstruction and temporary collective assembly. Reference supervisor exchange and grammar proposals are available under Interfaces; physical neural communication is still open.'));
  direction.append(el('pre','python -m research.context_switch_v1 run runs/context-dev-01\npython -m research.context_switch_v1 pack runs/context-dev-01 --zip context-dev-01.zip'));
@@ -379,6 +381,7 @@ function frontier(){
 
 async function refresh(){try{model=await api('state');render()}catch(err){note.textContent=err.message;throw err}}
 setInterval(()=>{if(active==='desk'&&!guideIsOpen()&&!document.hidden&&!body.querySelector('details[open]')&&![...body.querySelectorAll('input')].some(n=>n.value)&&!body.contains(document.activeElement))refresh().catch(()=>{})},5000);
+document.querySelector('#auto-work-open').onclick=()=>model&&openTab('auto_work');
 document.querySelector('#refresh').onclick=()=>refresh().catch(()=>{});
 document.querySelector('#guide-toggle').onclick=toggleGuide;refresh().catch(()=>{});
 </script>

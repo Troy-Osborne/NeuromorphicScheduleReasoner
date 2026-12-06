@@ -21,6 +21,8 @@
 :- http_handler(root('instrument_ui.js'), workbench_asset('instrument_ui.js'), [method(get)]).
 :- http_handler(root('instrument-guide.md'), workbench_asset('INSTRUMENT_V1.md'), [method(get)]).
 :- http_handler(root('design.js'), workbench_asset('design.js'), [method(get)]).
+:- http_handler(root('auto-work.js'), workbench_asset('auto_work.js'), [method(get)]).
+:- http_handler(root('auto-work-evidence'), auto_work_evidence, [prefix, method(get)]).
 :- http_handler(root('sprint.js'), workbench_asset('sprint.js'), [method(get)]).
 :- http_handler(root('property_lab.js'), workbench_asset('property_lab.js'), [method(get)]).
 :- http_handler(root('studio.js'), workbench_asset('studio.js'), [method(get)]).
@@ -36,6 +38,7 @@
 tab(strategy_pool, 'Strategy laboratory').
 tab(design, 'Object design').
 tab(preferences, 'Preferences').
+tab(auto_work, 'Auto-work').
 tab(sprint, 'Sprint autorun').
 tab(scripting, 'User scripting').
 tab(graph_editor, 'Typed graph editor').
@@ -68,6 +71,9 @@ available(design, _, design_check).
 available(preferences, _, storage_info).
 available(preferences, _, storage_save).
 available(preferences, _, storage_archive).
+available(auto_work, _, auto_work_status).
+available(auto_work, _, auto_work_start).
+available(auto_work, _, auto_work_retry).
 available(sprint, _, sprint_desk).
 available(sprint, _, sprint_start).
 available(sprint, _, sprint_report).
@@ -201,6 +207,15 @@ local_host(Request) :-
     ( memberchk(H,['127.0.0.1',localhost])
     ; atom(H), atomic_list_concat([Base,Port],':',H),
       memberchk(Base,['127.0.0.1',localhost]), atom_number(Port,N), between(1,65535,N) ).
+auto_work_evidence(Request) :-
+    (   memberchk(x_nsr_workbench('1'), Request), local_host(Request)
+    ->  (   memberchk(path_info(Path), Request), atom_concat('/', Id, Path),
+            bridge(auto_work_download, _{id:Id}, Reply), get_dict(file, Reply, Name)
+        ->  http_reply_file(Name, [unsafe(true), cache(false), headers([cache_control('no-store')])], Request)
+        ;   reply_json_dict(_{error:"Evidence ZIP is unavailable"}, [status(404)])
+        )
+    ;   reply_json_dict(_{error:"Missing workbench header"}, [status(403)])
+    ).
 failure_reply(E) :- message_to_string(E, S), reply_json_dict(_{error:S}, [status(400)]).
 dispatch_request(Request) :-
     ( memberchk(content_length(L),Request), L > 3145728 -> throw(error(resource_error(request_size),_)) ; true ),

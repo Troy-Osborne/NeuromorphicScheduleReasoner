@@ -4,11 +4,14 @@ import os
 from pathlib import Path
 import shutil
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
 import time
 import urllib.request
+
+from workbench import auto_work
 
 ROOT = Path(__file__).resolve().parents[1]
 with tempfile.TemporaryDirectory() as tmp:
@@ -32,10 +35,10 @@ with tempfile.TemporaryDirectory() as tmp:
                 time.sleep(0.1)
         else:
             raise RuntimeError("Server did not accept HTTP requests")
-        def post(action, **fields):
+        def post(action, *, timeout=30, **fields):
             req=urllib.request.Request(host+"/api",data=json.dumps(dict(action=action,**fields)).encode(),
                         headers={"Content-Type":"application/json","X-NSR-Workbench":"1"})
-            with urllib.request.urlopen(req,timeout=30) as response:
+            with urllib.request.urlopen(req,timeout=timeout) as response:
                 return json.load(response)
         assert {"native","builder","patterns","frontier","packs","studio"} <= {t["key"] for t in post("state")["tabs"]}
         assert "strategy_pool" in {t["key"] for t in post("state")["tabs"]}
@@ -95,6 +98,26 @@ with tempfile.TemporaryDirectory() as tmp:
         for asset,jobs in (("discovery-goal.json",7),("cascade-goal.json",4)):
             with urllib.request.urlopen(host+"/"+asset,timeout=5) as response:
                 assert post("pack_preview",text=response.read().decode("utf-8"))["jobs"]==jobs
+        assert "auto_work" in {tab["key"] for tab in post("state")["tabs"]}
+        auto_id = post("auto_work_start", selection="both", profile="smoke")["id"]
+        assert post("auto_work_status")["runs"][0]["status"] == "queued"
+        run_folder = folder / ".nsr" / "auto-work" / auto_id
+        run_folder.mkdir(parents=True)
+        auto_work.package(run_folder, {"attempt": 1, "status": "completed"})
+        connection = sqlite3.connect(folder / "test.sqlite")
+        with connection:
+            connection.execute("UPDATE wb_auto_work SET status='completed', attempt=1 WHERE id=?", (auto_id,))
+        connection.close()
+        download_url = host + "/auto-work-evidence/" + auto_id
+        with urllib.request.urlopen(urllib.request.Request(download_url, headers={"X-NSR-Workbench": "1"}),
+                                    timeout=5) as response:
+            assert response.read() == (run_folder / "auto-work.zip").read_bytes()
+        try:
+            urllib.request.urlopen(download_url, timeout=5)
+        except urllib.error.HTTPError as exc:
+            assert exc.code == 403
+        else:
+            raise AssertionError("Evidence ZIP did not require the Workbench header")
         with urllib.request.urlopen(host+"/studio.js",timeout=5) as response:
             assert b"function studioLab" in response.read()
         for asset, marker in (("instrument",b"Signal instrument / output laboratory"),
@@ -149,7 +172,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert post("state")["state"]["probes"][0]["matches"]==["even_at_origin"]
         post("campaign")
         assert "campaign" not in next(t for t in post("state")["tabs"] if t["key"]=="experiments")["actions"]
-        suite = post("test")
+        suite = post("test", timeout=120)
         assert suite["ok"], suite["log"]
         print("HTTP smoke passed")
     finally:

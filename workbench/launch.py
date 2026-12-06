@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from workbench import apparatus as A
+from workbench import apparatus as A, auto_work
 
 
 def tick(db):
@@ -32,7 +32,7 @@ def main(argv=None, *, database=None):
     catalog.scan(db, A.ROOT)
     from workbench.native import Worker
     worker = Worker(db, A.ROOT)
-    server = None
+    server = auto_process = None
     try:
         if not args.worker_only:
             if not shutil.which("swipl"):
@@ -45,6 +45,9 @@ def main(argv=None, *, database=None):
         while server is None or server.poll() is None:
             if stop_file and stop_file.exists():
                 return 0
+            if (auto_process is None or auto_process.poll() is not None) and auto_work.waiting(db):
+                auto_process = subprocess.Popen([sys.executable, "-m", "workbench.auto_work",
+                                                 "--db", str(database)])
             worker.tick()
             A.sprint.tick(db)
             result = tick(db)

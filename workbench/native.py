@@ -9,7 +9,7 @@ import sys
 import time
 import uuid
 
-from workbench import symbolic_queue as Q
+from workbench import auto_work, symbolic_queue as Q
 
 
 def initialize(db):
@@ -27,6 +27,7 @@ def initialize(db):
     ''')
     from workbench import queue_pack, studio_layout
     queue_pack.initialize(db); studio_layout.initialize(db)
+    auto_work.initialize(db)
 
 
 def canonical(x):
@@ -93,6 +94,8 @@ def change(db,key,action,priority=0):
 def claim(db):
     with Q.transaction(db):
         if db.execute('SELECT paused FROM operator').fetchone()[0] or db.execute("SELECT 1 FROM wb_runs WHERE status='running'").fetchone(): return None
+        if auto_work.waiting(db):
+            return None
         from workbench.queue_pack import CLAIM_GUARD
         row=db.execute("SELECT id,plan_id,attempt FROM wb_runs WHERE status='queued' "+CLAIM_GUARD+" ORDER BY priority DESC,created,id LIMIT 1").fetchone()
         if not row: return None
