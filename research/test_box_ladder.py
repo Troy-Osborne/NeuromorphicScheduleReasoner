@@ -27,7 +27,9 @@ class LadderTests(unittest.TestCase):
             result = lab.ladder(folder, context, fixture)
             self.assertEqual(result["status"], "four_input_grid_passed")
             self.assertEqual(result, lab.ladder(folder, context, None))
+            lab.freeze(folder/"manifest.json", {"schema":"nsr.black_box_ladder/1", "contexts":[context]})
             lab.archive(folder)
+            self.assertEqual(lab.verify_return(folder/"return.zip")["completed_contexts"], 1)
             with zipfile.ZipFile(folder/"return.zip") as archive:
                 grid = json.loads(archive.read(result["last"]+"-prediction.json"))
                 self.assertEqual(len(grid), 32)
@@ -43,6 +45,7 @@ class LadderTests(unittest.TestCase):
             data = fixture(width, *args)
             if width == 3:
                 data["measurements"]["111-live"]["output_count"] += 3
+                data["measurements"]["111-live"]["counts"][-1] += 3
             return data
         with tempfile.TemporaryDirectory() as name:
             result = lab.ladder(Path(name), (0,.85,"fixed8"), drift)

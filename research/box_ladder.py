@@ -46,6 +46,8 @@ def evaluate(expected, measures):
     failures = []
     for key, pred in expected.items():
         m = measures[key]
+        if m["counts"][-1] != m["output_count"] or m["output_bit"] != int(m["output_count"] >= THRESHOLD):
+            raise ValueError("Inconsistent output decoder at " + key)
         checks = dict(decoded_output=m["output_bit"] == pred["bit"],
                       recovery=m["recovery"][-1] < THRESHOLD,
                       unclamped=not any(m["clamp_ticks"]))
@@ -185,6 +187,54 @@ def regressions(folder):
     return all(code == 0 for code in status.values())
 
 
+def verify_return(path):
+    """Recompute completed context decisions from the portable package, without Torch."""
+    with zipfile.ZipFile(path) as z:
+        names = z.namelist()
+        hashes = json.loads(z.read("sha256.json"))
+        if len(set(names)) != len(names) or set(names) != set(hashes) | {"sha256.json"}:
+            raise ValueError("Return file inventory differs")
+        for name, expected in hashes.items():
+            if hashlib.sha256(z.read(name)).hexdigest() != expected:
+                raise ValueError("Checksum differs: " + name)
+        manifest = json.loads(z.read("manifest.json"))
+        if manifest["schema"] != "nsr.black_box_ladder/1":
+            raise ValueError("Unsupported return schema")
+        summary = json.loads(z.read("summary.json")) if "summary.json" in hashes else {"outcomes": {}}
+        rebuilt = {}
+        for seed, amp, mode in manifest["contexts"]:
+            parent = primitive = None
+            for width in (2, 3, 4):
+                stem = f"s{seed}-a{amp}-{mode}-{width}in"
+                if stem+".json" not in hashes:
+                    break
+                expected = predictions(width, primitive, parent)
+                if json.loads(z.read(stem+"-prediction.json")) != expected:
+                    raise ValueError("Frozen prediction differs: " + stem)
+                receipt = json.loads(z.read(stem+".json"))
+                payload = receipt["payload"]
+                failures = evaluate(expected, payload["measurements"])
+                if (receipt["sha256"] != hashlib.sha256(encoded(payload)).hexdigest()
+                        or payload["id"] != stem or payload["failures"] != failures
+                        or payload["advance"] != (not failures)):
+                    raise ValueError("Measured result differs: " + stem)
+                if failures:
+                    rebuilt[stem] = dict(last=stem, status="revise_prediction", first=failures[0])
+                    break
+                if width == 4:
+                    rebuilt[stem] = dict(last=stem, status="four_input_grid_passed")
+                parent = payload["measurements"]
+                if width == 2:
+                    primitive = parent
+        # A caught interruption can package a finished grid before summary replacement.
+        for stem, decision in summary["outcomes"].items():
+            if rebuilt.get(stem) != decision:
+                raise ValueError("Summary differs: " + stem)
+        tests = json.loads(z.read("test-status.json")) if "test-status.json" in hashes else {}
+        return dict(completed_contexts=len(rebuilt), planned_contexts=len(manifest["contexts"]),
+                    decisions=rebuilt, test_exit_codes=tests)
+
+
 def run(folder, profile):
     import numpy
     import torch
@@ -226,5 +276,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path)
     parser.add_argument("--profile", choices=("smoke","overnight"), default="overnight")
+    parser.add_argument("--verify", action="store_true", help="verify a returned ZIP without running tests")
     args = parser.parse_args()
-    run(args.folder.resolve(), args.profile)
+    if args.verify:
+        print(json.dumps(verify_return(args.folder), indent=2))
+    else:
+        run(args.folder.resolve(), args.profile)

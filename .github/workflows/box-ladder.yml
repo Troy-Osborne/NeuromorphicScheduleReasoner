@@ -24,3 +24,8 @@ jobs:
       - run: python -B -m unittest research.test_box_ladder -v
       - run: python -B -m research.box_ladder ../box-smoke --profile smoke
       - run: python -B -m research.box_ladder ../box-smoke --profile smoke
+      - run: python -B -m research.box_ladder --verify ../box-smoke/return.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-black-box-smoke
+          path: ../box-smoke/return.zip

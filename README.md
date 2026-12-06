@@ -55,6 +55,10 @@ The ZIP is refreshed after each context and on normal exit or a handled exceptio
 power loss, resume before collecting it. For a short physical trial use a separate folder and
 `--profile smoke` (one context, regression suite skipped).
 
+To recheck a returned ZIP on another machine, use
+`python -m research.box_ladder --verify path/to/return.zip`. This checks file hashes and
+recomputes the recorded decisions from the observed counts with Python's standard library.
+
 The experiment measures all four binary input rows of an isolated two-input spiking candidate,
 including a matched one-wire cut. It freezes a response prediction for a three-input composite
 using the isolated count table. A passing composite supplies the upstream table for a four-input
