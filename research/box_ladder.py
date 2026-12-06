@@ -187,6 +187,39 @@ def regressions(folder):
     return all(code == 0 for code in status.values())
 
 
+def cross_seed_revision(folder, context, result):
+    """Freeze the first discrepancy at seed zero, then check recurrence on later seeds."""
+    seed, amplitude, mode = context
+    key = f"revision-a{amplitude}-{mode}"
+    path = folder/(key+".json")
+    if seed == 0:
+        if result["status"] != "revise_prediction":
+            return
+        width = int(result["last"].split("-")[-1][:-2])
+        row = result["first"]["row"]
+        source = json.loads((folder/(result["last"]+".json")).read_bytes())
+        measured = source["payload"]["measurements"][row]
+        freeze(path, dict(schema="nsr.box_revision/1", source=result["last"], row=row, width=width,
+                          reasons=result["first"]["reasons"], original=result["first"]["prediction"],
+                          hypothesis="same output count and recovery/clamping signature at another seed",
+                          count=measured["output_count"], recovery=measured["recovery"][-1] >= THRESHOLD,
+                          clamped=any(measured["clamp_ticks"]), count_margin=COUNT_MARGIN,
+                          target_seeds=[1,2]))
+    elif path.exists():
+        proposal = json.loads(path.read_bytes())
+        stage = folder/f"s{seed}-a{amplitude}-{mode}-{proposal['width']}in.json"
+        outcome = dict(proposal=path.name, target_seed=seed, status="stage_not_reached")
+        if stage.exists():
+            m = json.loads(stage.read_bytes())["payload"]["measurements"][proposal["row"]]
+            matched = (abs(m["output_count"]-proposal["count"]) <= COUNT_MARGIN
+                       and (m["recovery"][-1] >= THRESHOLD) == proposal["recovery"]
+                       and bool(any(m["clamp_ticks"])) == proposal["clamped"])
+            outcome.update(status="matched" if matched else "counterexample", source=stage.name,
+                           output_count=m["output_count"], recovery_count=m["recovery"][-1],
+                           clamp_ticks=m["clamp_ticks"])
+        freeze(folder/(key+f"-seed{seed}.json"), outcome)
+
+
 def verify_return(path):
     """Recompute completed context decisions from the portable package, without Torch."""
     with zipfile.ZipFile(path) as z:
@@ -261,6 +294,8 @@ def run(folder, profile):
             green = profile == "smoke" or regressions(folder)
             for context in contexts:
                 result = ladder(folder, context)
+                if profile == "overnight":
+                    cross_seed_revision(folder, context, result)
                 summary[result["last"]] = result
                 atomic(folder/"summary.json", encoded(dict(completed=len(summary),
                        planned=len(contexts), outcomes=summary)))

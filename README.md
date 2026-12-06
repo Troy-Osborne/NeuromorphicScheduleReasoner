@@ -66,7 +66,11 @@ composite. Each link carries simulator spikes. Every active input combination is
 each admitted topology, with fresh initial state, fixed frequency and phase, and one amplitude per
 context. The overnight grid crosses three seeds, three amplitudes and two internal coupling modes.
 The isolated component is identical across modes for a given seed/amplitude, so those repetitions
-are controls. Observed counts, recovery, clamp ticks and state receipts accompany each decoded bit.
+are controls. If seed zero produces a counterexample, the runner freezes a revised output-count
+and recovery/clamping prediction for that row before running seeds one and two. Each later seed
+reports a match, a counterexample, or that an earlier gate prevented the test. These revision
+files test recurrence on this development grid and remain separate from component promotion.
+Observed counts, recovery, clamp ticks and state receipts accompany each decoded bit.
 A counterexample stops growth in that context and leaves the other contexts runnable. The
 exploratory gate requires the expected binary output, quiet decoded recovery, zero clamp ticks,
 an unchanged upstream count, and a final count within two spikes of the isolated prediction

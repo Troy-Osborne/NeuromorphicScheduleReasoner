@@ -51,6 +51,13 @@ class LadderTests(unittest.TestCase):
             result = lab.ladder(Path(name), (0,.85,"fixed8"), drift)
             self.assertEqual(result["first"]["reasons"], ["output_count"])
             self.assertFalse(list(Path(name).glob("*4in*")))
+            folder = Path(name)
+            lab.cross_seed_revision(folder, (0,.85,"fixed8"), result)
+            for seed, simulator, status in ((1,drift,"matched"), (2,fixture,"counterexample")):
+                lab.cross_seed_revision(folder, (seed,.85,"fixed8"),
+                                        lab.ladder(folder, (seed,.85,"fixed8"), simulator))
+                record = json.loads((folder/f"revision-a0.85-fixed8-seed{seed}.json").read_bytes())
+                self.assertEqual(record["status"], status)
 
     def test_predicted_response_is_learned(self):
         primitive = {bits+"-live": {"output_count": 9 if bits=="11" else 0}
