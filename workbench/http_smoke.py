@@ -42,6 +42,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 return json.load(response)
         assert {"native","builder","patterns","frontier","packs","studio"} <= {t["key"] for t in post("state")["tabs"]}
         assert "strategy_pool" in {t["key"] for t in post("state")["tabs"]}
+        advice=post("state")["state"]["operator_advice"]
+        assert advice["schema"]=="nsr.operator_advice/1" and advice["auto_execute"] is False
+        assert advice["physical_readiness"]=="unverified" and advice["key"]=="offline"
         pool=post("strategy_pool_example")
         pool["search"]["limit"]=2
         frozen=post("strategy_pool_validate",pool=pool)

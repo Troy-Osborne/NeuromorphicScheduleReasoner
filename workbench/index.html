@@ -107,7 +107,15 @@ if(active==='interfaces'){
  else throw Error('Unsupported report schema');
  }catch(e){result.append(el('p',e.message))}};
 }
-if(active==='test'&&testRun)panel('Last test run').append(el('pre',testRun.log));
+if(active==='test'){
+ const p=panel('What this check establishes');
+ p.append(el('p','Quick checks run in a separate Python process with temporary storage, not your active research database. They do not run physical campaigns or establish scientific readiness.'));
+ p.append(el('p','For all Workbench Python test families, run this in a terminal from the checkout:'),el('pre','python -m workbench.checks --profile all'));
+ if(testRun){
+  const last=panel('Last test run');
+  last.append(el('p',testRun.status+' · '+testRun.tests+' tests'+(testRun.truncated?' · log tail only':'')),el('pre',testRun.log));
+ }
+}
 if(active==='composites'){booleanLibrary();const p=panel('Registered definitions');for(const [name,criteria] of Object.entries(s.classes))p.append(el('p',name+' requires '+criteria.join(' and ')));for(const n of s.structures)p.append(el('p',n+(s.unprobed.includes(n)?' · ready to probe':' · measured')));if(!s.structures.length&&!Object.keys(s.classes).length)p.append(el('p','Save a structure or define a class above.'))}
 for(const x of tab.items)panel(x.name).append(el('p',x.detail));
 if(active==='insights'){body.append(el('p','Integer probes cover −4 through 4. Expand an observation to inspect its rows and counterexamples.'));if(!s.probes.length)panel('No measurements yet').append(el('p','Save and probe a concrete structure in Composite development.'));for(const r of s.probes){const p=panel(r.name+' · probe #'+r.id);p.append(el('p',r.stages.join(' → ')));p.append(el('p','Supported properties: '+Object.keys(r.properties).filter(k=>r.properties[k].holds).join(', ')));p.append(el('p','Matching classes: '+(r.matches.join(', ')||'none')));raw(p,'Observations and derivation',r)}}
@@ -229,6 +237,15 @@ function desk(s,tab){
  if(!d.online)bar.append(el('small','Start the local worker with python -m workbench.launch, or use --worker-only alongside a running server.'));
  const actions=el('div');bar.append(actions);const titles={pause:'Pause after case',resume:'Resume',retry:'Retry blocked work',enable_refill:'Enable continuous refill',disable_refill:'Stop refilling'};
  for(const action of tab.actions)if(titles[action])command(actions,titles[action],action);
+ const advice=s.operator_advice;
+ if(advice){
+  const next=panel('What should I do now?');
+  next.append(el('h3',advice.title),el('p',advice.why),el('p',advice.action),el('small',advice.avoid));
+  if(advice.tab!=='desk'){
+   const go=el('button','Open recommended workspace');go.type='button';go.onclick=()=>openTab(advice.tab);next.append(go);
+  }
+  next.append(el('small','Operational guidance only. Scientific readiness is unverified.'));
+ }
  const agenda = panel('Recommended research now');
  agenda.append(el('p','Start with G0 local verification. Then prioritize G1 function discovery and G2 relay replication; review their evidence before scaling. The agenda is a reviewed recommendation, not a live readiness certificate.'));
  const goalButton = el('button','Open research goals and decision gates'); goalButton.type='button'; goalButton.onclick=()=>openTab('frontier'); agenda.append(goalButton);
