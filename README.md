@@ -77,6 +77,19 @@ an unchanged upstream count, and a final count within two spikes of the isolated
 (the last two apply to composites). These are finite, reset-state simulation claims. Review
 `summary.json` for counterexamples and `test-status.json` for software failures.
 
+## Operator mode: run, return, resume
+
+For a no-decisions test run, first double-click **Run_Dumb_Smoke.cmd** and then
+**Run_Dumb_Tests.cmd**. The latter runs the local regression and golden suites,
+then a frozen balanced OR2 → OR4 → OR8 spiking hierarchy if the software checks
+pass. Each stage measures all binary rows and matched left/right cuts; a
+counterexample stops growth in that context, not the whole campaign. Checkpoints
+and return.zip are saved throughout. Use a separate checkout from active runs.
+
+See the [operator guide](docs/OPERATOR_RUN_V1.md) for multi-day operation and
+return files, and the [shared adapter draft](docs/PROJECT_ADAPTER_DRAFT_V1.md)
+for the first offline project/assistant exchange contract.
+
 ## Open the research workbench
 
 Run `python -m workbench launch` and open `http://127.0.0.1:8080/`. Use **Guided mode**
