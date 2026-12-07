@@ -1,5 +1,7 @@
 # Neuromorphic Schedule Reasoner
 
+For the clarified AI architecture and shared symbolic-module boundaries, see [dual-substrate reciprocal metacircularity and temporal polymorphism](docs/RECIPROCAL_METACIRCULARITY_AND_MODULES.md). This is a planning document, not an implemented capability.
+
 **Founding vision: adaptive, temporally organised, self-assembling computational architecture.** NSR seeks to discover, describe, recursively compile and temporally coordinate functional neural composites when they are needed, inspired by the transient collective formations of fire ants. The long-term objective is to schedule the formation of the architecture itself, not merely computations on a permanently allocated network.
 
 Read the [Founding Vision and Long-Term Architectural Direction](docs/FOUNDING_VISION.md) before selecting a research direction. It is the architectural compass for development, not a claim of current capabilities. The [temporal compilation research track](docs/temporal_compilation_research_track.md) proposes a parallel deterministic reference programme.
