@@ -1,0 +1,29 @@
+[Unit]
+Description=NSR authenticated SWI-Prolog worker status
+
+[Service]
+Type=simple
+User=nsr-fleet
+Group=nsr-fleet
+WorkingDirectory=/opt/nsr-fleet
+LoadCredential=nsr-fleet.sha256:/etc/nsr-fleet.sha256
+ExecStart=/usr/bin/swipl -q -s /opt/nsr-fleet/workbench/frontier_http.pl -g frontier_http:cli -t halt -- /var/lib/nsr-fleet/status.json 8091 %d/nsr-fleet.sha256
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX AF_INET
+MemoryMax=64M
+TasksMax=32
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

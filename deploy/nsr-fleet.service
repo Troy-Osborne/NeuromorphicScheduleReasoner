@@ -1,0 +1,34 @@
+[Unit]
+Description=NSR local research coordinator and worker pool
+
+[Service]
+Type=simple
+User=nsr-fleet
+Group=nsr-fleet
+WorkingDirectory=/opt/nsr-fleet
+Environment=NSR_FLEET_WORKERS=1
+ExecStart=/usr/bin/python3 -B -m research.vps_fleet run /var/lib/nsr-fleet --workers ${NSR_FLEET_WORKERS}
+StateDirectory=nsr-fleet
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+CPUQuota=65%
+MemoryMax=192M
+TasksMax=32
+KillMode=mixed
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
