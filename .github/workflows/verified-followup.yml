@@ -1,0 +1,26 @@
+name: Verified partial research followups
+on:
+  pull_request:
+  push:
+    branches: [main, research/verified-followup-v1]
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -qq && sudo apt-get install -y swi-prolog-nox
+      - run: python -m unittest workbench.test_verified_followup workbench.test_offline_frontier research.test_adaptive_partial_campaign -v
+      - run: python -m workbench.offline_frontier run baseline --max-jobs 18 --seconds 180
+      - run: python -m workbench.verified_followup baseline followups --seconds 180
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-followups
+          path: |
+            baseline/
+            followups/

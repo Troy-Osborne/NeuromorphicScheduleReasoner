@@ -1,0 +1,10 @@
+# Verified follow-up research V1
+
+A narrow bridge from the offline frontier to additional investigations chosen from an actual unresolved model. Independent Python set interpreter reconstructs synthetic fixture, checks selection, branches, observation bits, hashes, budget and terminal conclusions without calling the producer's assess/episode. It shares the trusted deterministic fixture generator and declared exact-completion cap; timing is only checked for validity, not independently measured. It is not a cryptographic attestation or a physical evidence verifier.
+
+Prolog chooses from newly generated unknown entries based on worst-case and heuristic mean ambiguity reduction. A follow-up inherits the source model and observed bits, not an invented fresh trial. Maximum three extra probes per unresolved case; no repeated probe of a known row. Source data and old source code hashes remain unchanged. A resolved case is skipped. Derived records preserve source receipt, alternatives, observed bits and model hashes; terminal summary is machine-readable. The follow-up stops on resolution or budget; STOP checked between cases. No automatic resume or continuous overnight claim. Source manifest must match exact installed V1 code; no arbitrary imported source path from network requests. Source lock excludes concurrent writer. Use a fresh output folder and preserve partial results if a process is interrupted. No physical promotion or reviewed Horn closure update; each result is scoped to its own synthetic fixture. Next: independently verify native worker data via existing discovery registry and extend a reviewed, durable evidence ledger without replacing supervisor.
+
+    python -m workbench.offline_frontier run baseline --max-jobs 18 --seconds 180
+    python -m workbench.verified_followup baseline followups --seconds 180
+
+Both commands require SWI-Prolog and Python stdlib only. Existing offline frontier is Linux-first. Compare the summaries and inspect individual JSON records. No service/network changes.

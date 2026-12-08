@@ -264,3 +264,7 @@ From the repository root run `python -m research.adaptive_partial_campaign ../ad
 ## Offline Prolog frontier (development reference)
 
 See [offline frontier V1](../docs/OFFLINE_FRONTIER_V1.md) for an independent, bounded local research loop and a native loopback-only Prolog HTTP snapshot. It reuses partial-knowledge V2, records decisions and refuses ambiguous interrupted dispatches. No LLM or external API is needed; not yet integrated into the browser workbench or public dashboard.
+
+### Verified follow-up experiments
+
+Run `python -m workbench.verified_followup BASELINE NEW_FOLDER` after an offline frontier run. This independently checks selected synthetic records and asks Prolog to select up to three additional probes per unresolved model. See [verified follow-up V1](../docs/VERIFIED_FOLLOWUP_V1.md). Not a physical evidence verifier or browser panel.
