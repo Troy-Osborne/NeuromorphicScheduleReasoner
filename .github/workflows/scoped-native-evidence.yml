@@ -1,0 +1,27 @@
+name: Scoped native evidence ledger
+on:
+  pull_request:
+  push:
+    branches: [main, research/scoped-native-evidence-v1]
+permissions:
+  contents: read
+jobs:
+  ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -qq && sudo apt-get install -y swi-prolog-nox
+      - run: python -m unittest supervisor.test_evidence_ledger supervisor.test_supervisor -v
+      - run: python -m supervisor.evidence_ledger evidence.sqlite ingest experiments/results/functional_discovery_shadow_c06_v3.json
+      - run: python -m supervisor.evidence_ledger evidence.sqlite snapshot > candidate-observations.json
+      - run: swipl -q -s supervisor/evidence_obligations.pl -g evidence_obligations:cli -t halt < candidate-observations.json > obligations.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scoped-discovery-evidence
+          path: |
+            candidate-observations.json
+            obligations.json

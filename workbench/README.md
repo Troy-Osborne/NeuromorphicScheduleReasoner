@@ -268,3 +268,7 @@ See [offline frontier V1](../docs/OFFLINE_FRONTIER_V1.md) for an independent, bo
 ### Verified follow-up experiments
 
 Run `python -m workbench.verified_followup BASELINE NEW_FOLDER` after an offline frontier run. This independently checks selected synthetic records and asks Prolog to select up to three additional probes per unresolved model. See [verified follow-up V1](../docs/VERIFIED_FOLLOWUP_V1.md). Not a physical evidence verifier or browser panel.
+
+### Native candidate evidence ledger
+
+See [candidate evidence ledger V1](../docs/CANDIDATE_EVIDENCE_LEDGER_V1.md) for importing pinned discovery artifacts into a local SQLite ledger and producing Prolog research obligations. Candidate observations are unreviewed, not physical contracts. No browser integration or deployment yet.
