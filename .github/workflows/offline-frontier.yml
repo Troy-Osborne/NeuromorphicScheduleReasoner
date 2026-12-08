@@ -1,0 +1,23 @@
+name: Offline Prolog research frontier
+on:
+  pull_request:
+  push:
+    branches: [main, research/offline-prolog-frontier-v1]
+permissions:
+  contents: read
+jobs:
+  frontier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -qq && sudo apt-get install -y swi-prolog-nox
+      - run: python -m unittest workbench.test_offline_frontier research.test_adaptive_partial_campaign -v
+      - run: python -m workbench.offline_frontier run offline-results --max-jobs 18 --seconds 180
+      - uses: actions/upload-artifact@v4
+        with:
+          name: offline-frontier-development
+          path: offline-results/
