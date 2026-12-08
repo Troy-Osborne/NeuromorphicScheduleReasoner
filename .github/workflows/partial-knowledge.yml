@@ -1,0 +1,22 @@
+name: Partial knowledge reference
+on:
+  pull_request:
+  push:
+    branches: [main, research/partial-knowledge-vps-v1]
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m unittest modal.test_partial_composite -v
+      - run: python -m research.partial_probe_benchmark benchmark.json --count 12
+      - uses: actions/upload-artifact@v4
+        with:
+          name: partial-probe-development
+          path: benchmark.json
