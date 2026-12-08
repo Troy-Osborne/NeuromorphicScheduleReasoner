@@ -150,3 +150,7 @@ Some historical frequency trials used the wrong timebase, and earlier spectral a
 ## Partial knowledge and Debian VPS research (V1)
 
 The additive [partial-knowledge reference and Debian mailbox guide](docs/PARTIAL_KNOWLEDGE_VPS_V1.md) describes finite incomplete Boolean contracts, targeted probes and an opt-in bounded research worker. Existing physical promotion and source-pin gates are unchanged. No public command endpoint or automatic source update is introduced.
+
+## Persistent VPS research workers
+
+The [VPS fleet runbook](docs/VPS_FLEET_V1.md) covers the local worker pool, verified partial-knowledge jobs, and authenticated native SWI-Prolog status access over SSH.

@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: sudo apt-get update -qq && sudo apt-get install -y swi-prolog-nox
-      - run: python -m unittest workbench.test_offline_frontier research.test_adaptive_partial_campaign -v
+      - run: python -m unittest workbench.test_offline_frontier research.test_adaptive_partial_campaign research.test_vps_fleet -v
       - run: python -m workbench.offline_frontier run offline-results --max-jobs 18 --seconds 180
       - uses: actions/upload-artifact@v4
         with:
