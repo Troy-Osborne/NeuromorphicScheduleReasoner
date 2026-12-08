@@ -19,9 +19,11 @@ def validate(request):
     return {(e["key"], i) for e in request["registry"]
             for i, value in enumerate(e["table"]) if value is None}
 
-def bounds(request):
+def bounds(request, *, exact_limit=EXACT_LIMIT):
+    if type(exact_limit) is not int or not 0 <= exact_limit <= EXACT_LIMIT:
+        raise ValueError("invalid exact completion limit")
     unknown = sorted(validate(request))
-    if len(unknown) <= EXACT_LIMIT:
+    if len(unknown) <= exact_limit:
         possible = [set() for _ in C.DOMAIN]
         for bits in itertools.product((0, 1), repeat=len(unknown)):
             model = copy.deepcopy(request)
@@ -59,14 +61,14 @@ def observe(request, key, row, bit):
     next(e for e in result["registry"] if e["key"] == key)["table"][row] = bit
     return result
 
-def assess(request, target_rows=None, rank=True):
+def assess(request, target_rows=None, rank=True, *, exact_limit=EXACT_LIMIT):
     unknown = sorted(validate(request))
     if target_rows is None:
         target_rows = list(range(len(C.DOMAIN)))
     if (not target_rows or len(set(target_rows)) != len(target_rows) or
             any(type(i) is not int or not 0 <= i < len(C.DOMAIN) for i in target_rows)):
         raise ValueError("invalid target rows")
-    possible, method = bounds(request)
+    possible, method = bounds(request, exact_limit=exact_limit)
     expected = request["expected_table"]
     def unresolved(p):
         return sum(len(p[i]) > 1 for i in target_rows)
@@ -75,7 +77,7 @@ def assess(request, target_rows=None, rank=True):
     if rank and before:
         # Bound work; zero immediate gain can still be a useful joint probe.
         for key, row in unknown[:PROBE_LIMIT]:
-            remaining = [unresolved(bounds(observe(request, key, row, bit))[0])
+            remaining = [unresolved(bounds(observe(request, key, row, bit), exact_limit=exact_limit)[0])
                          for bit in (0, 1)]
             probes.append(dict(key=key, row=row, remaining=remaining,
                                worst_case_gain=before-max(remaining),

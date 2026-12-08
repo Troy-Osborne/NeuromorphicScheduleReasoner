@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = "Troy-Osborne/NeuromorphicScheduleReasoner"
 ISSUE = 87
 JOBS = {"partial-benchmark": 300, "context-smoke": 3600, "context-dev": 21600,
-        "status": 0}
+        "status": 0, "adaptive-partial": 300}
 
 def command(comment, allowed):
     if comment.get("user", {}).get("login") not in allowed:
@@ -118,8 +118,8 @@ def run_child(args, log, timeout):
 
 def execute(db, state, cid, name):
     if name=="status":
-        counts=dict(db.execute("SELECT state,COUNT(*) FROM jobs WHERE id>0 GROUP BY state").fetchall())
-        return "complete",{"counts":counts,"revision":revision()}
+        counts=dict(db.execute("SELECT state,COUNT(*) FROM jobs WHERE id>0 AND id!=? GROUP BY state",(cid,)).fetchall())
+        return "complete",{"counts":counts,"revision":revision(),"supported_jobs":sorted(JOBS)}
     folder=state/"jobs"/str(cid)
     folder.mkdir(parents=True,exist_ok=False)
     if name=="partial-benchmark":
@@ -131,6 +131,15 @@ def execute(db, state, cid, name):
         result=json.loads(output.read_text())
         return "complete",{"scope":result["scope"],"totals":result["totals"],
                            "non_entailed_runs":result["false_entailments"],"revision":revision()}
+    if name=="adaptive-partial":
+        output=folder/"campaign"
+        code=run_child(["research.adaptive_partial_campaign",str(output)],folder/"run.log",JOBS[name])
+        if code:
+            return "failed",{"exit_code":code}
+        result=json.loads((output/"summary.json").read_text())
+        return "complete",{"scope":result["scope"],"totals":result["totals"],
+                           "complete":result["complete"],"manifest_sha256":result["manifest_sha256"],
+                           "revision":revision(),"physical_status":"unknown"}
     split="smoke" if name=="context-smoke" else "dev"
     campaign=folder/"campaign"
     code=run_child(["research.context_switch_v1","run",str(campaign),"--split",split],

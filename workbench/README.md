@@ -256,3 +256,7 @@ ordered examples and training state. Restore rebuilds the topology and repeats
 the deterministic fit. External tools can prepare the same format with normalized
 x/y features and explicit labels. The lab currently takes manual input or file
 imports. Run the focused regression with `node --test workbench/learning_core.test.js`.
+
+## Budgeted adaptive partial knowledge V2
+
+From the repository root run `python -m research.adaptive_partial_campaign ../adaptive-v2-01` (fresh directory). The private VPS mailbox supports `NSR JOB adaptive-partial` after installing V2. See [protocol, limits and operator upgrade](../docs/ADAPTIVE_PARTIAL_V2.md). This is an external workbench-compatible evidence producer, not yet an integrated browser panel or a physical contract.
