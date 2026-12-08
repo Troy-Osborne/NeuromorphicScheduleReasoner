@@ -1,0 +1,77 @@
+{
+  "scope": "Exact four-input Boolean circuits, all 256 downstream gate pairs",
+  "source_codes": {
+    "before_OR": 14,
+    "after_XOR": 6
+  },
+  "browser_export": {
+    "verified_records": 256,
+    "missing_records": 0
+  },
+  "independent_controls": {
+    "masked": 112,
+    "distinguishable": 144,
+    "minimum_probes": [
+      "1100",
+      "1101",
+      "1110",
+      "1111"
+    ],
+    "drop_one_witnesses": {
+      "1100": {
+        "pair_id": 17,
+        "all_changed_rows": [
+          "1100"
+        ]
+      },
+      "1101": {
+        "pair_id": 18,
+        "all_changed_rows": [
+          "1101"
+        ]
+      },
+      "1110": {
+        "pair_id": 33,
+        "all_changed_rows": [
+          "1110"
+        ]
+      },
+      "1111": {
+        "pair_id": 34,
+        "all_changed_rows": [
+          "1111"
+        ]
+      }
+    },
+    "minimum_size_histogram_all_120_rewrites": {
+      "4": 120
+    }
+  },
+  "shared_control": {
+    "masked": 144,
+    "distinguishable": 112,
+    "minimum_probes": [
+      "1100",
+      "1110"
+    ],
+    "drop_one_witnesses": {
+      "1100": {
+        "pair_id": 17,
+        "all_changed_rows": [
+          "1100",
+          "1101"
+        ]
+      },
+      "1110": {
+        "pair_id": 34,
+        "all_changed_rows": [
+          "1110",
+          "1111"
+        ]
+      }
+    },
+    "minimum_size_histogram_all_120_rewrites": {
+      "2": 120
+    }
+  }
+}

@@ -11,3 +11,9 @@ The client enumerates rows and the server independently evaluates bitwise minter
 ## Reproduce offline
 
 From this directory with Node 22 or later, run `node build.mjs` then `node test.mjs`. The tests compare all 256 cases and check duplicate receipts, invalid input, request size limits and JSON export using an in-memory bucket. No dependencies or remote service are required. The generated Worker entry is `dist/server/index.js`.
+
+## Minimum detection probes
+
+Run `python probe_search.py --all-rewrites` in this directory for a bounded offline study with standard Python 3. Add the browser export filename as a positional argument to replay it. Run `python -m unittest -v test_probe_search` for regression checks. The runner prints a JSON report and exits. Partial exports report missing IDs. The experiments always enumerate the full reference catalogue separately.
+
+The search selects a minimum hitting set of input rows over all nonzero before/after difference tables. An omitted probe's witness shows which circuit would then be missed. The fixed rewrite is OR to XOR. The extension compares independent downstream control inputs with feeding the same control to both gates, and optionally enumerates all 120 unordered source rewrites. A minimum set is chosen per rewrite and wiring. In shared mode the fourth input is ignored. The checked-in report records a replay of the completed volunteer export and separately generated reference results.
