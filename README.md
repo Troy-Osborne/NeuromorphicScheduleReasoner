@@ -146,3 +146,7 @@ Some historical frequency trials used the wrong timebase, and earlier spectral a
 | [experiments/](experiments/) | Protocol implementations, plans, validators and versioned results |
 | [tests/](tests/) and [combined runner](run_all_tests.py) | Regression suites alongside legacy root-level tests and component-local tests |
 | [docs/](docs/) | Research decisions, protocols and findings |
+
+## Partial knowledge and Debian VPS research (V1)
+
+The additive [partial-knowledge reference and Debian mailbox guide](docs/PARTIAL_KNOWLEDGE_VPS_V1.md) describes finite incomplete Boolean contracts, targeted probes and an opt-in bounded research worker. Existing physical promotion and source-pin gates are unchanged. No public command endpoint or automatic source update is introduced.

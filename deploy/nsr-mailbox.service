@@ -1,0 +1,35 @@
+[Unit]
+Description=NSR bounded research mailbox
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=nsr
+Group=nsr
+WorkingDirectory=/opt/nsr
+EnvironmentFile=/etc/nsr-mailbox.env
+ExecStart=/opt/nsr/.venv/bin/python -B -m research.vps_mailbox --state /var/lib/nsr-mailbox
+StateDirectory=nsr-mailbox
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+CPUQuota=100%
+MemoryMax=2G
+TasksMax=128
+KillMode=control-group
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target
