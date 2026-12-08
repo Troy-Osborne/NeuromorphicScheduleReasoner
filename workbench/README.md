@@ -235,3 +235,24 @@ tests and log fields; new status, scope and truncation fields clarify results.
 For the complete Workbench Python unittest discovery suite use
 `python -m workbench.checks --profile all`. Both are software checks, not
 the physical campaign or the full cross-language regression programme.
+
+## Network teaching lab
+
+Open **Network teaching lab** on the research desk. A seed grows a sparse
+feed-forward graph with two continuous inputs, tanh hidden units and a binary
+readout. Training adjusts hidden and output weights by backpropagation. This is
+a browser-local exploratory model, independent of the resonate-and-fire simulator.
+
+Try labelling the two left corners A and the two right corners B. Before fitting,
+reserve four nearby interior points using **Checking only**, then compare the
+untrained and trained decision maps. Check agreement reports a numerator and
+denominator alongside a constant predictor learned from teaching labels (A wins
+ties). Choose check points before inspecting predictions for a less biased test.
+A useful disagreement is a candidate for another experiment. No score promotes
+a rule or component contract.
+
+Export before closing the tab. The version-1 JSON records seed, hidden size,
+ordered examples and training state. Restore rebuilds the topology and repeats
+the deterministic fit. External tools can prepare the same format with normalized
+x/y features and explicit labels. The lab currently takes manual input or file
+imports. Run the focused regression with `node --test workbench/learning_core.test.js`.

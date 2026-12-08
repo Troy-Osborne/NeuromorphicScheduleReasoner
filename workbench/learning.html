@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Network teaching lab · NSR</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:62rem;padding:1.5rem;background:#131d24;color:#eef4f7;font:1rem/1.5 system-ui}a{color:#8de4d3}h1,h2{line-height:1.15}h2{font-size:1.1rem}main{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(16rem,1fr);gap:1.4rem}section{padding:1rem;background:#20303b;border-radius:.5rem;margin-bottom:.9rem}canvas{width:100%;aspect-ratio:1;border:1px solid #90a4af;cursor:crosshair;display:block}button,input,select{font:inherit;padding:.35rem;margin:.2rem;color:inherit;background:#16242c;border:1px solid #8398a4;border-radius:.3rem}input[type=number]{width:6rem}button{cursor:pointer}output{display:block}#status{color:#ffc893}small{color:#c4d7de}@media(max-width:42rem){main{display:block}}
+</style>
+<a href="/">← Research desk</a>
+<h1>Network teaching lab</h1>
+<p>Teach a two-input network by marking examples of A and B. The background shows which class the current network predicts.</p>
+<main><div><canvas id="pad" width="400" height="400" aria-label="Input plane. Use the numeric coordinates below for keyboard entry."></canvas>
+<p><small>A is teal · B is orange · squares are check examples. Both axes range from −1 to 1, increasing rightward and upward.</small></p>
+<output id="probe"></output></div><div>
+<section><h2>Grow a network</h2><label>Seed <input id="seed" type="number" min="0" max="4294967295" value="7"></label>
+<label>Hidden units <input id="size" type="number" min="2" max="32" value="8"></label>
+<button id="grow">Grow with these settings</button><small> Keeps your examples.</small></section>
+<section><h2>Record examples</h2><label>Class <select id="label"><option value="0">A</option><option value="1">B</option></select></label>
+<label>Use for <select id="split"><option value="teach">Teaching</option><option value="check">Checking only</option></select></label>
+<p>Click the plane to record, or enter coordinates.</p>
+<label>X <input id="x" type="number" min="-1" max="1" step=".01" value="0"></label>
+<label>Y <input id="y" type="number" min="-1" max="1" step=".01" value="0"></label>
+<button id="record">Record point</button><button id="undo">Undo last point</button></section>
+<section><h2>Compare predictions</h2><button id="train">Train from seed</button>
+<output id="score"></output><p><small>Check examples measure agreement with your labels. Reusing them to tune the network makes them exploratory evidence.</small></p></section>
+<section><h2>Session</h2><button id="save">Export session</button>
+<label>Restore session <input type="file" id="restore" accept=".json"></label>
+<small>Export before closing. Restoring replaces this session.</small></section>
+<output id="status" role="status"></output></div></main>
+<script src="learning_core.js"></script><script src="learning_ui.js"></script></html>
