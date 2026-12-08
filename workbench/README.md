@@ -260,3 +260,7 @@ imports. Run the focused regression with `node --test workbench/learning_core.te
 ## Budgeted adaptive partial knowledge V2
 
 From the repository root run `python -m research.adaptive_partial_campaign ../adaptive-v2-01` (fresh directory). The private VPS mailbox supports `NSR JOB adaptive-partial` after installing V2. See [protocol, limits and operator upgrade](../docs/ADAPTIVE_PARTIAL_V2.md). This is an external workbench-compatible evidence producer, not yet an integrated browser panel or a physical contract.
+
+## Offline Prolog frontier (development reference)
+
+See [offline frontier V1](../docs/OFFLINE_FRONTIER_V1.md) for an independent, bounded local research loop and a native loopback-only Prolog HTTP snapshot. It reuses partial-knowledge V2, records decisions and refuses ambiguous interrupted dispatches. No LLM or external API is needed; not yet integrated into the browser workbench or public dashboard.
