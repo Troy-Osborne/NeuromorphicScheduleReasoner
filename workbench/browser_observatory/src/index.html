@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSR Circuit Observatory</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101d25;color:#f1f5ef;font:17px/1.55 system-ui,sans-serif}main{max-width:780px;margin:auto;padding:clamp(20px,5vw,60px)}header{border-bottom:1px solid #53636b;padding-bottom:20px;letter-spacing:.12em;color:#a7dfc6;font:600 15px monospace}h1{font-size:clamp(32px,7vw,56px);line-height:1.04;letter-spacing:-.044em;margin:36px 0 12px}p{max-width:62ch}figure{margin:28px 0;background:#192d36;padding:20px;border-radius:10px}canvas{display:block;width:min(100%,340px);height:auto;margin:auto;image-rendering:pixelated}figcaption{margin:16px 0 0;color:#d9e5e1}button,a{font:inherit}button{background:#affecc;color:#14251b;border:0;border-radius:6px;padding:12px 20px;cursor:pointer}button:disabled{opacity:.55}a{color:#b9f7d1}#status{min-height:1.55em}small{color:#c5d1cc}
+</style><main><header>NSR / CIRCUIT OBSERVATORY</header>
+<h1>When does a circuit hide a change?</h1>
+<p>Replace an OR gate with XOR, then feed the signal through two more gates. Help check which pairs let that change reach the output.</p>
+<figure><canvas width="256" height="256" id="map" aria-label="Matrix of 256 downstream gate pairs"></canvas><figcaption><strong id="count">Loading campaign…</strong><br><small>Rows select the first gate, columns the second. Green means the change reached the output. Blue means it was masked. Grey cells are open.</small></figcaption></figure>
+<p>Your browser can check up to eight open pairs across all 16 inputs and return their truth tables. You can stop after any pair. No installation, account or sensors required.</p>
+<button id="start" disabled>Contribute a batch</button> <button id="stop" hidden>Stop</button>
+<p id="status" role="status"></p><a href="/api/results" download="nsr-gate-pairs.json">Download verified reference results</a>
+</main><script type="module" src="/ui.mjs"></script></html>
