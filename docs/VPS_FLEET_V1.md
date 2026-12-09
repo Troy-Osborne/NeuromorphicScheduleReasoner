@@ -110,3 +110,43 @@ research.example.org {
 ```
 
 After staging, open `/research` on that hostname with an observer login. Check the freshness and window denominators. Open `/director` in a separate owner browser profile, select a goal, and confirm it in the next checkpoint. Select **Manual campaigns only** to stop additional idle admissions. Login failures return 401, observer access to the director returns 403, and the observer route accepts only GET. Reloading the portal unit refreshes credentials via a restart (`systemctl restart nsr-research-portal`). Existing SSH mailbox commands and local administration remain available.
+
+## Run a single circuit experiment
+
+From a checkout containing the lab, use Python 3.10+ and a writable local Linux directory.
+The CLI runs independently of the fleet, portal and SWI-Prolog.
+
+```sh
+state="$HOME/nsr-lab"
+python3 -B -m research.circuit_lab "$state" status
+python3 -B -m research.circuit_lab "$state" next
+python3 -B -m research.circuit_lab "$state" fit-sum
+```
+
+Each next invocation runs one pending task in recommended order. You can select
+any task by name. To share progress with the portal use its NSR_FLEET_STATE
+directory as the service user. After installing the reviewed portal revision,
+open /director with the owner login. No new proxy route is required.
+Buttons run tiny synchronous checks even when the separate fleet is paused.
+The observer page and mailbox remain unchanged.
+
+| Order | Tasks | Question |
+| --- | --- | --- |
+| 1 | inhibit, select | Does inhibition or selection match its specification? |
+| 2 | carry, sum | Do two half adders and their carry merge implement full addition? |
+| 3 | fit-carry, fit-sum, fit-mixed | Can a supervised threshold readout extrapolate from the middle input counts? |
+
+Each task checks all 16 rows in ascending binary A,B,N,E order. E is a nuisance
+bit. Training uses rows with one or two active signal bits among A,B,N.
+The four held-out rows represent only two distinct signal patterns, 000 and 111.
+Perceptrons start at zero, predict one for a strictly positive score and
+train for up to 32 ordered passes. Weight order is bias,A,B,N,E. The mixed
+sum model appends AB,AN,BN. No held-out labels enter updates. On training rows
+sum equals inverted carry, a shortcut that fails at both extremes. Inspect
+predictions before considering reuse. This is synthetic evidence only.
+
+Each task publishes one immutable JSON receipt in circuit-lab-v1 via local
+hard link. Status recomputes and compares every saved result. A conflict
+preserves the original and is skipped by next. Investigate the file and use a
+fresh state directory for a separate run. A completed task can have zero
+held-out successes. Replays do not count as additional trials.

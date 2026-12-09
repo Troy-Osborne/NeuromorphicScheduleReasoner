@@ -10,7 +10,7 @@ from pathlib import Path
 import time
 from urllib.parse import parse_qs
 
-from research import vps_fleet as fleet
+from research import circuit_lab, vps_fleet as fleet
 
 LABELS = {"off": "Manual campaigns only", "balanced": "Compare all three graph sizes",
           **{f"size-{n}": f"Investigate {n}-component graphs" for n in fleet.episodes.SIZES}}
@@ -85,6 +85,34 @@ def observer(view, now):
     return "".join(body)
 
 
+def lab_panel(state):
+    try:
+        board = circuit_lab.board(state)
+    except (OSError, ValueError):
+        return "<p>Circuit records unavailable. Check local storage and circuit replay.</p>"
+    tasks = board["tasks"]
+    parts = [f"<h2>Circuit lab · {board['completed']} of {len(tasks)} complete</h2>",
+             "<p>Run any synthetic check immediately, independently of fleet pause and scheduling. "
+             "Suggested order starts with single gates. Completion means replay matched, "
+             "even when a trained model fails on withheld examples.</p><ol>"]
+    for row in tasks:
+        task = row["task"]
+        parts.append(f"<li>{circuit_lab.TASKS[task]}")
+        if row["status"] == "conflict":
+            parts.append(" · Receipt mismatch. Inspect locally.")
+        elif row["status"] == "complete":
+            parts.append(" · Replayed")
+            if "train" in row:
+                parts.append(f" · Training {row['train']}/12 · Held out {row['held_out']}/4")
+            else:
+                parts.append(" · 16/16 rows")
+        else:
+            label = "Run next" if task == board["next_task"] else "Run"
+            parts.append(f"<form method=post><button name=task value='{task}'>{label}</button></form>")
+        parts.append("</li>")
+    return "".join(parts) + "</ol>"
+
+
 def make_app(state, credential_file, origin):
     if not origin.startswith("https://") or origin.endswith("/"):
         raise ValueError("Set an exact public HTTPS origin without a trailing slash")
@@ -122,7 +150,7 @@ def make_app(state, credential_file, origin):
             return reply("200 OK", "<h1>Direct idle research</h1><p>Choose which fresh composites to "
                          "investigate when the fleet is idle. Queued work runs first.</p>"
                          f"<form method=post><label>Research goal <select name=goal>{options}</select></label> "
-                         "<button>Save goal</button></form><p><a href='/research'>View research</a></p>")
+                         "<button>Save goal</button></form><p><a href='/research'>View research</a></p>" + lab_panel(state))
         if path == "/director" and method == "POST":
             if env.get("HTTP_ORIGIN") != origin:
                 return reply("403 Forbidden", "Open the director page to change the goal.")
@@ -131,12 +159,20 @@ def make_app(state, credential_file, origin):
                     not length.isascii() or not length.isdigit() or len(length) > 3 or int(length) > 128):
                 return reply("400 Bad Request", "Invalid goal form.")
             try:
-                fields = parse_qs(env["wsgi.input"].read(int(length)).decode("ascii"), strict_parsing=True)
+                fields = parse_qs(env["wsgi.input"].read(int(length)).decode("ascii"), strict_parsing=True, keep_blank_values=True, errors="strict")
+                if set(fields) == {"task"} and len(fields["task"]) == 1 and fields["task"][0] in circuit_lab.TASKS:
+                    try:
+                        circuit_lab.run(state, fields["task"][0])
+                    except ValueError:
+                        return reply("409 Conflict", "Circuit replay failed. Check local records.")
+                    except OSError:
+                        return reply("503 Service Unavailable", "Circuit storage unavailable.")
+                    return reply("303 See Other", "Circuit checked.", [("Location", "/director")])
                 if set(fields) != {"goal"} or len(fields["goal"]) != 1:
                     raise ValueError()
                 fleet.set_practice_goal(state, fields["goal"][0])
             except ValueError:
-                return reply("400 Bad Request", "Unknown goal.")
+                return reply("400 Bad Request", "Unknown director request.")
             return reply("303 See Other", "Goal saved.", [("Location", "/director")])
         return reply("405 Method Not Allowed", "Unsupported method.",
                      [("Allow", "GET" if path == "/research" else "GET, POST")])
