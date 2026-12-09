@@ -150,3 +150,15 @@ hard link. Status recomputes and compares every saved result. A conflict
 preserves the original and is skipped by next. Investigate the file and use a
 fresh state directory for a separate run. A completed task can have zero
 held-out successes. Replays do not count as additional trials.
+
+### Director menu
+
+Sign in as owner at /director. **Run suggested task** runs one pending experiment.
+To choose your own order, open **Microcircuits**, **Composite circuits** or
+**Supervised training**. Each section expands independently. After a run the
+page returns to that section. Use **Back to menu** to see the next suggestion.
+A low held-out score remains visible even after every task has finished.
+
+**Idle research** controls future fleet work. **Fleet status** opens the
+read-only checkpoint view. Owners can return to the director from that view.
+The menus use ordinary links and HTML disclosure controls without JavaScript.
