@@ -1,0 +1,31 @@
+name: Reusable controller assets
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m unittest research.test_controller_assets research.test_adapter_contract -v
+      - run: node build.mjs && node test.mjs
+        working-directory: workbench/browser_observatory
+      - run: |
+          node --input-type=module -e "import {tune} from './workbench/browser_observatory/src/controller.mjs'; console.log(JSON.stringify({campaign:'nsr-scalar-controller-v1',scope:'synthetic scalar control only',results:Array.from({length:64},(_,id)=>({id,scores:tune(id)}))}))" > controllers.json
+          python -m research.controller_assets controllers.json skill-assets
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reusable-controller-development-asset
+          path: |
+            controllers.json
+            skill-assets/

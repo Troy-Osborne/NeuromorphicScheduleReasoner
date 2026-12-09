@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import server,{reference} from './dist/server/index.js';
+import server,{reference,controllerReference} from './dist/server/index.js';
 import {evaluate} from './src/client.mjs';
 const ledger = new Map();
 const env = {BUCKET:{
@@ -27,3 +27,19 @@ for (const [body,code] of [['x',400],['{}',422],['x'.repeat(129),413],[JSON.stri
 const result=await server.fetch(new Request('https://test/api/results'),env);
 assert.equal((await result.json()).results.length,256);
 console.log('Verified every circuit, duplicate submissions, bounded ingress and export.');
+
+const {tune}=await import('./src/controller.mjs');
+const postController=body=>server.fetch(new Request('https://test/api/controller',{method:'POST',headers:{'Content-Type':'application/json'},body}),env);
+for(let id=0;id<64;id++){
+  const scores=tune(id);
+  assert.deepEqual(scores,controllerReference(id));
+  const body=JSON.stringify({id,scores});
+  const replies=await Promise.all([postController(body),postController(body)]);
+  assert.deepEqual((await Promise.all(replies.map(r=>r.json()))).map(r=>r.added).sort(),[false,true]);
+}
+assert.equal((await postController(JSON.stringify({id:0,scores:Array(8).fill(0)}))).status,422);
+assert.equal((await postController(JSON.stringify({id:64,scores:tune(0)}))).status,422);
+const controllers=await server.fetch(new Request('https://test/api/controllers'),env);
+assert.equal((await controllers.json()).results.length,64);
+assert.equal((await (await server.fetch(new Request('https://test/api/results'),env)).json()).results.length,256);
+console.log('64 training policies independently replayed, deduplicated, and exported.');
