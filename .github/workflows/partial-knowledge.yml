@@ -14,12 +14,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m unittest modal.test_partial_composite research.test_vps_mailbox research.test_adaptive_partial_campaign -v
+      - run: python -m unittest modal.test_partial_composite research.test_vps_mailbox research.test_adaptive_partial_campaign modal.test_correlated_worlds -v
       - run: python -m research.partial_probe_benchmark benchmark.json --count 12
       - run: python -m research.adaptive_partial_campaign adaptive-results
+      - run: python -m research.correlated_worlds_campaign worlds-results
       - uses: actions/upload-artifact@v4
         with:
           name: partial-probe-development
           path: |
             benchmark.json
             adaptive-results/
+            worlds-results/
