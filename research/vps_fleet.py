@@ -34,6 +34,65 @@ HEARTBEAT_SECONDS = 2
 MIN_FREE_BYTES = 128 * 1024 * 1024
 SOURCES = (Path(__file__), Path(verified_partial.__file__), *frontier.SOURCES)
 
+GOALS = {"off": (), "balanced": episodes.SIZES,
+         **{f"size-{size}": (size,) for size in episodes.SIZES}}
+PRACTICE_INTERVAL = 60
+
+
+def practice_goal(state):
+    try:
+        value = (state / "practice-goal").read_text(encoding="ascii")
+    except FileNotFoundError:
+        return "off"
+    return value if value in GOALS else "off"
+
+
+def set_practice_goal(state, goal):
+    if goal not in GOALS:
+        raise ValueError("Unknown practice goal")
+    with tempfile.NamedTemporaryFile(mode="w", dir=state, delete=False) as stream:
+        temporary = Path(stream.name)
+        try:
+            stream.write(goal)
+            stream.flush()
+            os.fsync(stream.fileno())
+            stream.close()
+            os.replace(temporary, state / "practice-goal")
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+def schedule_practice(db, goal, now):
+    """Admit one fresh development case when the fleet has spare capacity."""
+    sizes = GOALS[goal]
+    if not sizes or db.execute("SELECT 1 FROM jobs WHERE state IN ('queued','running') LIMIT 1").fetchone():
+        return
+    last = db.execute("SELECT size,queued_at,state,finished FROM jobs WHERE submission GLOB 'practice-*' "
+                      "ORDER BY id DESC LIMIT 1").fetchone()
+    if last and now - last["queued_at"] < PRACTICE_INTERVAL:
+        return
+    if last and last["state"] == "failed" and not db.execute(
+            "SELECT 1 FROM jobs WHERE state='verified' AND finished > ? LIMIT 1",
+            (last["finished"],)).fetchone():
+        return
+    start = (sizes.index(last["size"]) + 1) % len(sizes) if last and last["size"] in sizes else 0
+    for size in sizes[start:] + sizes[:start]:
+        # Reserve upper-half seeds for idle work by convention. Skip any manual reservations.
+        previous = db.execute("SELECT MAX(seed) FROM jobs WHERE size=? AND submission GLOB 'practice-*'",
+                              (size,)).fetchone()[0]
+        seed = (previous or 49999) + 1
+        while seed <= 100000 and db.execute("SELECT 1 FROM jobs WHERE size=? AND seed=?",
+                                            (size, seed)).fetchone():
+            seed += 1
+        if seed <= 100000:
+            ident = f"practice-{size}-{seed}"
+            with db:
+                db.execute("INSERT INTO submissions VALUES (?, 'accepted', ?, ?)", (ident, goal, now))
+                db.execute("INSERT INTO jobs(submission,size,seed,state,queued_at) VALUES (?,?,?,'queued',?)",
+                           (ident, size, seed, now))
+            return
+
+
 DDL = """
 CREATE TABLE IF NOT EXISTS submissions (
     id TEXT PRIMARY KEY, outcome TEXT NOT NULL, detail TEXT NOT NULL, submitted REAL NOT NULL
@@ -270,6 +329,19 @@ def collect(db, running):
     return True
 
 
+def resolution_history(db):
+    """Two disjoint windows of independently verified cases for each graph size."""
+    history = {}
+    for size in episodes.SIZES:
+        rows = db.execute("""SELECT json_extract(result,'$.terminal') FROM jobs
+                             WHERE size=? AND state='verified'
+                             ORDER BY finished DESC,id DESC LIMIT 16""", (size,)).fetchall()
+        history[str(size)] = [{"cases": len(window),
+                               "resolved": sum(row[0] in ("entailed", "contradicted") for row in window)}
+                              for window in (rows[8:], rows[:8])]
+    return history
+
+
 def snapshot(db, state, slots, workers, stage, manifest):
     counts = {name: 0 for name in ("queued", "running", "verified", "failed")}
     counts.update(dict(db.execute("SELECT state,count(*) FROM jobs GROUP BY state")))
@@ -288,6 +360,7 @@ def snapshot(db, state, slots, workers, stage, manifest):
                 physical_status="unknown", revision=manifest["revision"],
                 manifest_sha256=episodes.digest(manifest),
                 counts=counts, workers=[], recent_jobs=recent, recent_submissions=requests,
+                resolution_history=resolution_history(db), practice_goal=practice_goal(state),
                 pending_submissions=sum(1 for _ in (state / "inbox").glob("*.json")))
     for slot in range(1, slots + 1):
         job = workers.get(slot)
@@ -334,6 +407,8 @@ def run(state, slots, timeout, stopping):
                     ingest(db, inbox)
                 paused = pause.exists()
                 if not paused and not disk_low:
+                    if not workers and not stopping() and not any(inbox.glob("*.json")):
+                        schedule_practice(db, practice_goal(state), time.time())
                     busy_sizes = {item.size for item in workers.values()}
                     for slot in range(1, slots + 1):
                         if slot in workers or pause.exists() or stopping():

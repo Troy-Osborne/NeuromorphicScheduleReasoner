@@ -68,3 +68,45 @@ The automated test submits 20 episodes, sees two live worker slots through the a
 ```sh
 python3 -B -m unittest research.test_vps_fleet workbench.test_offline_frontier research.test_adaptive_partial_campaign workbench.test_verified_followup -v
 ```
+
+## Passive research and the two sign-in pages
+
+This increment builds on the same-host fleet. Physical context-switch evidence, spectral/SNR validation (see the open P0 audit), independently measured induction (#17) and cross-boundary transfer (#18) remain research priorities. Idle practice addresses a narrower question that can run independently: given incomplete component truth tables, which observations decide a target on a newly generated graph? Reviewed physical evidence and the existing campaign queue keep their own gates.
+
+Idle practice starts off. The owner can choose balanced rotation or concentrate on graphs of 6, 16 or 32 components. After manual work drains, the coordinator admits at most one new case per minute, beginning at development seed 50000 per size. It skips registered cases, respects fleet pause and low-disk suspension, and stops at seed 100000. Changing a goal applies to future admissions. If a practice case exhausts retries, inspect its attempts and complete a verified manual case to release the hold. A fresh ledger is required when revision or source pins change. Plan capacity for the retained evidence.
+
+On each case Prolog uses the verified history for its size to choose a probe policy. The worker records both possible consequences before each observation, then an independent evaluator replays the result. The observer sees which policy and graph size are running, fleet totals, and replayed outcomes in two successive windows of up to eight cases per size. A contradicted target is informative. Windows use different cases. Calibrated prediction accuracy, superiority over matched baselines and transfer to physical composites need separate tests.
+
+### Configure access on the existing HTTPS server
+
+Use an owner-controlled HTTPS hostname. The examples below use `research.example.org` as a placeholder. Keep the existing Workbench and private detailed status outside the proxy. Install the reviewed checkout and fleet as above, using a fresh state directory for this revision. The optional portal also requires Debian's `gunicorn` package and a reverse proxy on the same host. The fleet can continue operating when the portal is offline.
+
+1. Install Gunicorn and the unit with `sudo apt install gunicorn` and `sudo install -m 644 deploy/nsr-research-portal.service /etc/systemd/system/`. Set `NSR_PORTAL_ORIGIN=https://research.example.org` in `/etc/nsr-portal.env`, substituting your actual origin without a trailing slash.
+2. Create credentials with the command below on the VPS. It creates a new root-only JSON file and prints two generated passwords once. Save each in a password manager and share only the observer login with viewers. For individual accounts, add a unique name mapped to the observer role and the SHA-256 digest of a separately generated high-entropy password. Remove the entry and restart the portal to revoke it.
+3. Run `sudo systemctl daemon-reload` and `sudo systemctl enable --now nsr-research-portal`. On the selected hostname, forward only the two exact paths to loopback port 8092. The application verifies credentials and the owner's form origin. An example for an existing Caddy HTTPS configuration follows.
+
+```sh
+sudo python3 - <<'PY'
+import hashlib, json, os, secrets
+accounts = {}
+passwords = {}
+for role in ("observer", "owner"):
+    password = secrets.token_hex(32)
+    accounts[role] = [role, hashlib.sha256(password.encode()).hexdigest()]
+    passwords[role] = password
+with os.fdopen(os.open("/etc/nsr-portal-accounts.json", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
+    json.dump(accounts, f)
+for name, password in passwords.items():
+    print(name, password)
+PY
+```
+
+```caddyfile
+research.example.org {
+    @portal path /research /director
+    reverse_proxy @portal 127.0.0.1:8092
+    respond 404
+}
+```
+
+After staging, open `/research` on that hostname with an observer login. Check the freshness and window denominators. Open `/director` in a separate owner browser profile, select a goal, and confirm it in the next checkpoint. Select **Manual campaigns only** to stop additional idle admissions. Login failures return 401, observer access to the director returns 403, and the observer route accepts only GET. Reloading the portal unit refreshes credentials via a restart (`systemctl restart nsr-research-portal`). Existing SSH mailbox commands and local administration remain available.
