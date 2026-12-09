@@ -17,3 +17,7 @@ From this directory with Node 22 or later, run `node build.mjs` then `node test.
 Run `python probe_search.py --all-rewrites` in this directory for a bounded offline study with standard Python 3. Add the browser export filename as a positional argument to replay it. Run `python -m unittest -v test_probe_search` for regression checks. The runner prints a JSON report and exits. Partial exports report missing IDs. The experiments always enumerate the full reference catalogue separately.
 
 The search selects a minimum hitting set of input rows over all nonzero before/after difference tables. An omitted probe's witness shows which circuit would then be missed. The fixed rewrite is OR to XOR. The extension compares independent downstream control inputs with feeding the same control to both gates, and optionally enumerates all 120 unordered source rewrites. A minimum set is chosen per rewrite and wiring. In shared mode the fourth input is ignored. The checked-in report records a replay of the completed volunteer export and separately generated reference results.
+
+## Reusable controller campaign
+
+The source now includes an opt-in second campaign for scalar control policies. See [asset import and capability injection](../../docs/REUSABLE_CAPABILITIES_V1.md). Deployment is separate from source changes.

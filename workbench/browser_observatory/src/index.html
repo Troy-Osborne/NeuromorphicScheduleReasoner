@@ -9,4 +9,10 @@
 <p>Your browser can check up to eight open pairs across all 16 inputs and return their truth tables. You can stop after any pair. No installation, account or sensors required.</p>
 <button id="start" disabled>Contribute a batch</button> <button id="stop" hidden>Stop</button>
 <p id="status" role="status"></p><a href="/api/results" download="nsr-gate-pairs.json">Download verified reference results</a>
-</main><script type="module" src="/ui.mjs"></script></html>
+<section><h2>Train a reusable controller</h2>
+<p>Help NSR evaluate small motion-control policies in a simulated scalar environment. These are development candidates for future animation and flight adapters, not actual autopilots.</p>
+<p><strong id="train-count">Loading training campaign…</strong></p>
+<p>One opt-in batch evaluates at most eight candidates in a browser worker. No sensors, background execution after leaving, or installation. The coordinator independently replays each result.</p>
+<button id="train-start" disabled>Contribute training compute</button> <button id="train-stop" hidden>Stop</button>
+<p id="train-status" role="status"></p><a href="/api/controllers" download="nsr-controller-results.json">Download controller training results</a></section>
+</main><script type="module" src="/controller-ui.mjs"></script><script type="module" src="/ui.mjs"></script></html>
