@@ -44,3 +44,7 @@ RF cells and ports against frozen ANN/SNN teacher outputs, evaluate raw
 measurements and matched interventions, and reject transfer when performance
 does not survive. Larger vector/sequence tasks and supervised native training
 are separate milestones.
+
+## Measured RF transfer
+
+See [RF teacher transfer V1](../docs/RF_TEACHER_TRANSFER_V1.md) for the first bounded teacher-guided weight search, separate intervention checks and fresh reconstruction. No automatic promotion.
