@@ -10,7 +10,7 @@ import time
 SCHEMA="nsr.fleet_brief/1"
 STATES={"working","idle","paused","disk_space_low","stopped"}
 GOALS={"off","balanced","size-6","size-16","size-32"}
-SHA=re.compile(r"[0-9a-f]{64}\\Z")
+SHA=re.compile(r"[0-9a-f]{64}")
 
 
 def summarize(view,now):
