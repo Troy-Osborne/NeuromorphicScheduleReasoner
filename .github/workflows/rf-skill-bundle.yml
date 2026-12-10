@@ -1,0 +1,73 @@
+name: Portable RF skill composition
+on:
+  pull_request:
+    paths:
+      - 'research/rf_skill_bundle.py'
+      - 'research/test_rf_skill_bundle.py'
+      - 'research/rf_teacher_transfer.py'
+      - '.github/workflows/rf-skill-bundle.yml'
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m unittest research.test_rf_skill_bundle research.test_rf_teacher_transfer -v
+      - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
+      - run: |
+          node -e 'const U=require("./workbench/userbench_core.js");require("fs").writeFileSync("teacher.json",JSON.stringify(U.build(U.preset("or"),32,"or-teacher")));'
+          python -m research.pretrained_network import teacher.json teachers
+          python -m compiler.goal_compile compile compiled-or --goal or4 --capacity 2
+      - run: python -m pip install numpy
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: |
+          teacher=$(find teachers -name '*.json' -type f)
+          python -m research.rf_teacher_transfer run "$teacher" rf-fit
+          python -m research.rf_teacher_transfer verify "$teacher" rf-fit
+          if python -c 'import json,sys;sys.exit(not json.load(open("rf-fit/status.json"))["confirmation"]["scoped_recipe_eligible"])'; then
+            python -m research.rf_skill_bundle pack "$teacher" rf-fit bundles
+            bundle=$(find bundles -name '*.json' -type f)
+            compiled=$(python -c 'import json;print("compiled-or/"+json.load(open("compiled-or/summary.json"))["asset_id"]+".json")')
+            mv rf-fit original-fit
+            mv teachers original-teachers
+            python -m research.rf_skill_bundle inspect "$bundle"
+            python -m research.rf_skill_bundle reconstruct "$bundle" fresh.json
+            python -m research.rf_skill_bundle compose "$bundle" "$compiled" composed.json
+            python -m research.rf_skill_bundle verify-composite "$bundle" "$compiled" composed.json
+            python - "$bundle" "$compiled" <<'PY'
+          import sys,copy
+          from pathlib import Path
+          from research import rf_skill_bundle as L,adapter_contract as A
+          from modal import composite_contract as C
+          b=L.read(Path(sys.argv[1]));c=C.read(Path(sys.argv[2]))
+          bad=copy.deepcopy(b);bad["confirmation"]["weights"]=[0,0]
+          try:L.verify(bad)
+          except ValueError:pass
+          else:raise AssertionError("Tampered bundle accepted")
+          raw=A.read(Path("composed.json"));raw["trials"][0]["output"]^=1
+          try:L.verify_composite(b,c,raw)
+          except ValueError:pass
+          else:raise AssertionError("Tampered composite accepted")
+          PY
+          else
+            echo "Transfer did not qualify in this environment; retain negative evidence."
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: portable-rf-composition
+          path: |
+            bundles/
+            original-fit/
+            rf-fit/
+            compiled-or/
+            fresh.json
+            composed.json
