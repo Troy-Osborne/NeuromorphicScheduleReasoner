@@ -48,3 +48,7 @@ are separate milestones.
 ## Measured RF transfer
 
 See [RF teacher transfer V1](../docs/RF_TEACHER_TRANSFER_V1.md) for the first bounded teacher-guided weight search, separate intervention checks and fresh reconstruction. No automatic promotion.
+
+## Portable learned RF skills
+
+[Bundle and compose an acquired specialist](../docs/RF_SKILL_BUNDLE_V1.md). Inspect evidence without Torch; reconstruct and test explicitly on the simulator.
