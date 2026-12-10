@@ -14,6 +14,6 @@ assert.throws(()=>S.patch({...p,graph:[{id:"bad",op:"channel",inputs:[],param:10
 for(const name of ["motion","threshold","neural"])assert.equal(S.run(S.recipe(name,stream.channels),stream).frames.length,2);
 const native={...stream,scope:"substrate_simulation",channels:["root_x","root_spike"]};
 assert.equal(S.run(S.recipe("neural",native.channels),native).scope,"substrate_simulation");
-assert.ok(L.search("song").some(x=>x.id==="song"));assert.equal(L.search("","Explore").length,3);
+assert.ok(L.search("song").some(x=>x.id==="song"));assert.ok(["switchboard","instrument","learning","userbench"].every(id=>L.search("","Explore").some(x=>x.id===id)));assert.ok(L.search("","Explore").every(x=>x.group==="Explore"));
 assert.equal(new Set(L.items.map(x=>x.id)).size,L.items.length);
 console.log("Switchboard routes, state, provenance, rejection and launcher search passed.");

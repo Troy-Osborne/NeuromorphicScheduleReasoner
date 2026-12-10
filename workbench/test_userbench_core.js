@@ -1,0 +1,13 @@
+const assert=require("node:assert/strict"),U=require("./userbench_core.js");
+const a=U.build(U.preset("xor"),32,"xor");
+assert.deepEqual(U.validate(JSON.parse(JSON.stringify(a))),a);
+assert.deepEqual(U.build(U.preset("xor"),32,"xor"),a);
+const t=U.spike(a.nodes,.5,-.5,32,true);
+assert.equal(t.streams.length,a.nodes.length+2);
+assert.ok(t.streams.every(r=>r.length===32&&r.every(v=>[-1,0,1].includes(v))));
+const bad=JSON.parse(JSON.stringify(a));bad.metrics.check.snn++;assert.throws(()=>U.validate(bad));
+const invalid=JSON.parse(JSON.stringify(a));invalid.nodes[0].parents[0]=99;assert.throws(()=>U.validate(invalid));
+const unsafe=JSON.parse(JSON.stringify(a));unsafe.execution_authority="live";assert.throws(()=>U.validate(unsafe));
+const rows=U.preset("xor");rows.rows.push({...rows.rows[0],label:1-rows.rows[0].label});assert.throws(()=>U.build(rows,32,"bad"));
+if(process.argv[2])require("node:fs").writeFileSync(process.argv[2],JSON.stringify(a));
+console.log("Userbench train, frozen reload, spike events, metric replay and invalid asset rejection passed.");
