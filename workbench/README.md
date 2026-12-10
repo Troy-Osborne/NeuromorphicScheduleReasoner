@@ -285,3 +285,7 @@ Open http://127.0.0.1:8080/query after starting the local Workbench. See [query 
 ## Evidence-guided native follow-up
 
 Use the launcher recipe and [native follow-through guide](../docs/NATIVE_FOLLOWTHROUGH_V1.md) to prepare an operator-approved round, run the existing batch and re-import verified observations.
+
+## Compile computational objectives
+
+See [goal-directed compilation](../docs/GOAL_COMPILE_V1.md) or the launcher recipe for synthesis, Prolog scheduling, reusable reference assets and an optional static RF screen.
