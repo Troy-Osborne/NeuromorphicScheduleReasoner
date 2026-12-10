@@ -289,3 +289,7 @@ Use the launcher recipe and [native follow-through guide](../docs/NATIVE_FOLLOWT
 ## Compile computational objectives
 
 See [goal-directed compilation](../docs/GOAL_COMPILE_V1.md) or the launcher recipe for synthesis, Prolog scheduling, reusable reference assets and an optional static RF screen.
+
+## Overnight compiler research
+
+See [overnight compiler and RF reuse](../docs/COMPILER_OVERNIGHT_V1.md) for a lightweight resumable VPS campaign and optional neural measurement.
