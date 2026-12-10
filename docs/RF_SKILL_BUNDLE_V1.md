@@ -62,3 +62,9 @@ PR 110 merged after nine workflows passed. Workflow 48632284156: OR teacher
 endpoint table [0,1,1,1], selected weights [1.5,1.5]; all four arms 8/8
 confirmation and 8/8 reconstruction. These are simulated 45 Hz held-carrier
 observations under the registered contexts, not physical hardware results.
+
+## Measured composition result — 11 December 2026
+
+[PR #111](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/pull/111) merged after all ten triggered workflows passed. [CI run 48667201732](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/actions/runs/48667201732) ran seven unit tests, fit eleven RF candidates to an OR teacher, verified 32/32 confirmation/cut rows and reconstructed 32/32 rows after moving the original fit and teacher directories. The portable bundle SHA was `f59fb06865ad086167ba9d3b3b26486800b24d5abca6c279e94501c1bf3b99ab`. Compiled OR4 returned all sixteen rows correctly in each reset/persistent arm with zero decoded stage errors, seed 1950, amplitude 0.6. Independent receipt verification agreed and tamper tests passed. Only one registered composite context was measured in this CI run; no analog timing or hardware inference follows. The same reconstruction panel is a repeat of the V1 protocol, not additional fresh-to-V1 contexts.
+
+See the [command-line cheatsheet](../CHEATSHEET.md#portable-rf-skills) for operational examples.
