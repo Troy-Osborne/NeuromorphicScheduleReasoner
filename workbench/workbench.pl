@@ -12,10 +12,14 @@
 :- use_module(design_triage).
 :- use_module(research_goals).
 :- use_module(reduction_patterns).
+:- use_module(query_console,[]).
 :- dynamic root_directory/1.
 :- prolog_load_context(directory, Dir), file_directory_name(Dir, Root), assertz(root_directory(Root)).
 :- http_handler(root(.), home, [method(get)]).
 :- http_handler(root(api), api, [method(post)]).
+:- http_handler(root('query'), workbench_asset('query_console.html'), [method(get)]).
+:- http_handler(root('query_console_ui.js'), workbench_asset('query_console_ui.js'), [method(get)]).
+:- http_handler(root('api/query'), query_api, [method(post)]).
 :- http_handler(root('learning'), workbench_asset('learning.html'), [method(get)]).
 :- http_handler(root('learning_core.js'), workbench_asset('learning_core.js'), [method(get)]).
 :- http_handler(root('learning_ui.js'), workbench_asset('learning_ui.js'), [method(get)]).
@@ -226,6 +230,17 @@ auto_work_evidence(Request) :-
         )
     ;   reply_json_dict(_{error:"Missing workbench header"}, [status(403)])
     ).
+% Same loopback/Host/custom-header boundary as the Workbench.
+query_api(Request) :-
+    ( memberchk(x_nsr_workbench('1'),Request), local_host(Request)
+    -> ( memberchk(content_length(L),Request), integer(L),between(1,8192,L)
+       -> catch((http_read_json_dict(Request,D),
+                 (query_console:query(D.query,D.offset,R)
+                  -> reply_json_dict(R)
+                  ; reply_json_dict(_{error:"Query rejected: check the permitted predicate grammar and limits."},[status(400)]))),
+                _,reply_json_dict(_{error:"Query failed, was malformed, or exceeded its resource budget."},[status(400)]))
+       ; reply_json_dict(_{error:"Bounded JSON body required."},[status(413)]) )
+    ; reply_json_dict(_{error:"Missing workbench header or nonlocal Host."},[status(403)]) ).
 failure_reply(E) :- message_to_string(E, S), reply_json_dict(_{error:S}, [status(400)]).
 dispatch_request(Request) :-
     ( memberchk(content_length(L),Request), L > 3145728 -> throw(error(resource_error(request_size),_)) ; true ),

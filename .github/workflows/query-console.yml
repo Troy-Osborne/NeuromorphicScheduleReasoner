@@ -1,0 +1,28 @@
+name: Prolog console and autonomous briefing
+on:
+  pull_request:
+    paths:
+      - 'workbench/query_console*'
+      - 'workbench/test_query_console.pl'
+      - 'workbench/workbench.pl'
+      - 'research/*fleet_brief.py'
+      - '.github/workflows/query-console.yml'
+permissions:
+  contents: read
+jobs:
+  console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --check workbench/query_console_ui.js
+      - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
+      - run: swipl -q -g run_tests -t halt workbench/test_query_console.pl
+      - run: python -m unittest research.test_fleet_brief -v
+      - run: python -m workbench.http_smoke

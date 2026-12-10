@@ -277,3 +277,7 @@ See [candidate evidence ledger V1](../docs/CANDIDATE_EVIDENCE_LEDGER_V1.md) for 
 ## Capability launcher and visual switchboard
 
 Open [local launcher](http://127.0.0.1:8080/capabilities) after starting the Workbench, or select Capability launcher in its header. See [the guide](CAPABILITY_SWITCHBOARD_V1.md) for guided recipes and scalar signal patching.
+
+## Interactive Prolog and autonomous briefing
+
+Open http://127.0.0.1:8080/query after starting the local Workbench. See [query console and catch-up](QUERY_CONSOLE_V1.md).
