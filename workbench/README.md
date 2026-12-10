@@ -293,3 +293,7 @@ See [goal-directed compilation](../docs/GOAL_COMPILE_V1.md) or the launcher reci
 ## Overnight compiler research
 
 See [overnight compiler and RF reuse](../docs/COMPILER_OVERNIGHT_V1.md) for a lightweight resumable VPS campaign and optional neural measurement.
+
+## Network training userbench
+
+Open /userbench to teach, compare spike-rate approximation and retain exact pretrained weights. See [the guide](USERBENCH_V1.md).

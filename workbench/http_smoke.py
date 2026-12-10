@@ -46,6 +46,9 @@ with tempfile.TemporaryDirectory() as tmp:
                 assert marker in response.read(), asset
         with urllib.request.urlopen(host+"/query",timeout=5) as response:
             assert b"SWI-Prolog query console" in response.read()
+        for asset,marker in (("userbench",b"Network training userbench"),("userbench_core.js",b"NSRUserbench"),("userbench_ui.js",b"Frozen weights restored")):
+            with urllib.request.urlopen(host+"/"+asset,timeout=5) as response:
+                assert marker in response.read(),asset
         def ask(q, offset=0, header=True):
             headers={"Content-Type":"application/json"}
             if header: headers["X-NSR-Workbench"]="1"
