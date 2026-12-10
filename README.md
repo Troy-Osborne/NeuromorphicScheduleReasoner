@@ -1,5 +1,48 @@
 # Neuromorphic Schedule Reasoner
 
+## Start here — 11 December 2026
+
+**[Command-line cheatsheet](CHEATSHEET.md)** · [Workbench guide](workbench/README.md) · [Founding vision](docs/FOUNDING_VISION.md) · [Current research priorities](#current-research-goals)
+
+NSR investigates how a computational system can acquire functional components, retain the knowledge needed to reconstruct them, and assemble or reuse them on demand. It combines exact symbolic reasoning in SWI-Prolog with Python/PyTorch resonate-and-fire (RF) neural simulation. The two operate under separate evidence and authority boundaries.
+
+Choose a starting point:
+
+| I want to… | Start with | Requirements |
+| --- | --- | --- |
+| Explore the interactive research desk | `python -m workbench launch`, then open [localhost:8080](http://127.0.0.1:8080/) | Python, SWI-Prolog; simulator dependencies for native tasks |
+| Teach and save a network | Open [Userbench](http://127.0.0.1:8080/userbench) after launch | Browser, local Workbench |
+| Compile a computational objective | `python -m compiler.goal_compile compile goal-or --goal or4 --capacity 2` | Python, SWI-Prolog |
+| Run autonomous research on a small VPS | `python -B -m research.generational_research run ../generations-demo --generations 4` | Python, SWI-Prolog; no LLM/Torch |
+| Reconstruct a learned specialist | [Teacher transfer](docs/RF_TEACHER_TRANSFER_V1.md) → [portable skill bundle](docs/RF_SKILL_BUNDLE_V1.md) | CPU Torch, NumPy for simulation |
+| Check experiments and retain evidence | [Cheatsheet: verification and evidence](CHEATSHEET.md#verification-and-evidence) | Depends on protocol |
+
+Use fresh output paths for new experiments. Resume a campaign only with its original source pins, configuration and compatible environment. The Workbench is local-only and is not an authenticated public service.
+
+## Latest measured results
+
+Status checked against main at `e1a8ef475be3376386fa788c98e4535901b08a71` (11 December 2026, Australia). These are finite development experiments, not general intelligence or hardware results.
+
+| Research track | Result and limit |
+| --- | --- |
+| Generational research ([PR #109](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/pull/109)) | Owner-reported VPS replay: 64/64 generations, seed 0; final synthetic objective 0.4101545345 vs initial 0.3258982488 (+25.85%). Adaptive and fixed-generator lineages tied, so no advantage from adaptive method selection was demonstrated. |
+| Learned RF transfer ([PR #110](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/pull/110)) | Pretrained OR teacher reproduced by a three-node RF simulator with weights [1.5, 1.5]. 32/32 confirmation and matched intervention trials, then 32/32 fresh reconstruction trials. |
+| Portable RF composition ([PR #111](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/pull/111)) | Self-contained evidence bundle inspected and reconstructed without the original teacher/training directory paths. Compiled OR4 route: 16/16 output rows in reset mode and 16/16 in persistent-state mode; zero decoded stage errors in either arm, in one registered development context. |
+| Temporal compiler ([PR #107](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/pull/107)) | Exact finite schedules and a bounded 288-case symbolic study; separate measured sequential RF reuse. Logical schedule ticks are not measured simulator latency. |
+
+CI evidence: [generational replay](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/actions/runs/48632045430), [teacher transfer](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/actions/runs/48632284156), [portable composition](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/actions/runs/48667201732). All ten triggered workflows passed for PR #111 before merging. The owner-reported VPS result is separate from CI evidence; the full owner campaign receipts are not included here.
+
+The learned-skill pathway is now implemented for one narrow finite case:
+
+```text
+Teach ANN → signed-rate endpoint teacher → measured RF candidate search
+          → confirmation and cut controls → portable evidence-backed recipe
+          → reconstruct → bind to compatible Prolog-compiled route
+          → execute measured stages → verify recorded output and state chain
+```
+
+The composite uses measured, decoded bits re-encoded as carrier inputs. It is not continuous analog propagation, general ANN-to-SNN conversion, or autonomous architectural self-improvement. No recipe grants execution authority or automatic registry admission.
+
 For the clarified AI architecture and shared symbolic-module boundaries, see [dual-substrate reciprocal metacircularity and temporal polymorphism](docs/RECIPROCAL_METACIRCULARITY_AND_MODULES.md). This is a planning document, not an implemented capability.
 
 **Founding vision: adaptive, temporally organised, self-assembling computational architecture.** NSR seeks to discover, describe, recursively compile and temporally coordinate functional neural composites when they are needed, inspired by the transient collective formations of fire ants. The long-term objective is to schedule the formation of the architecture itself, not merely computations on a permanently allocated network.
@@ -14,9 +57,9 @@ The repository pairs a Python/PyTorch resonate-and-fire simulator with a SWI-Pro
 
 ## What exists today
 
-The repository contains an executable neural simulator, scoped discovery and evidence verification, exact symbolic composition and temporal scheduling references, a Prolog supervisor with reference reciprocal communication, and a local Workbench. The optional Signal instrument renders neural traces through lattices, geometry, audio and bytes. The separate PrismPulse adapter has been tested offline but is not included in this checkout. None of these establishes general autonomous neural assembly or learned control.
+The repository contains an executable RF neural simulator, scoped discovery and evidence verification, exact symbolic composition and temporal scheduling references, a Prolog supervisor with reference reciprocal communication, and a local Workbench. The new Userbench can train, export and reload small ANN networks and compare their signed-rate spike-code approximations. The measured RF transfer and portable skill bundle workflows connect a frozen teacher to a compatible compiled composite. A separate bounded generational research experiment improves research policies without an LLM, but has not demonstrated an adaptive-method advantage over its fixed-method control. The optional Signal instrument renders neural traces through lattices, geometry, audio and bytes. The separate PrismPulse adapter has been tested offline but is not included in this checkout. General autonomous assembly, heterogeneous analog composition and open-ended self-improvement remain research goals.
 
-Read the [current status and priorities](docs/RESEARCH_STATUS_2026-12-03.md) for the evidence, implemented boundaries and ordered next work. The [original development DAG](docs/NSR_Development_Plan.md) remains the long-term dependency model.
+Read the [10 December reassessment](docs/REASSESSMENT_2026-12-10.md) and the [3 December historical evidence review](docs/RESEARCH_STATUS_2026-12-03.md) for the preceding evidence, implemented boundaries and ordered next work. The [original development DAG](docs/NSR_Development_Plan.md) remains the long-term dependency model.
 
 ## Run a first experiment
 
@@ -112,7 +155,7 @@ For the incremental maintenance sequence, see [refactor roadmap](docs/REFACTOR_A
 
 Distinguish the architectural scheduler (constructs and schedules computational structures) from the research scheduler (chooses experiments). The latter supports the former. The physical evidence track and the proposed temporal reference track can advance in parallel; physical promotion remains gated by evidence.
 
-Start with the [current reconciliation](docs/RESEARCH_STATUS_2026-12-03.md) and Workbench **Research frontier**. The [November agenda](docs/research_agenda_2026-11-29.md) is the historical G0–G7 baseline. After local verification, inspect existing discovery, relay and OR records before repeating them. The immediate new discriminator is the [context-switch campaign](docs/CONTEXT_SWITCH_V1.md); preserve source pins and output folders. Execution success does not certify a scientific claim.
+Prioritize measured heterogeneous composition, scoped specialist selection, and reconstruction/release/reuse with matched controls. Expand teacher transfer beyond OR and retain failures; test conditional research procedures on partial-knowledge discovery rather than simply repeating the tiny three-weight optimization benchmark. Strengthen the durable question lifecycle and review spectral calibration and hidden cross-boundary interference (issues #9, #17, #18). Keep the [context-switch campaign](docs/CONTEXT_SWITCH_V1.md) and historical G0–G7 gates ([November agenda](docs/research_agenda_2026-11-29.md)) intact. Confirm fleet deployment separately (issues #89, #90); the successful owner-run VPS experiment does not prove a continuous service is online. Preserve source pins and output folders. Execution success does not certify a scientific claim.
 
 The [long-term research roadmap](docs/research_roadmap_v1.md) sequences 29 proposed experiments through evidence-based release gates. Its [design catalogue](docs/research_roadmap_v1.json) is planning data, not a runnable queue.
 
@@ -143,6 +186,10 @@ Some historical frequency trials used the wrong timebase, and earlier spectral a
 | [Simulator](symplectic_rf.py) and [maze entry point](benchmark_maze.py) | Oscillator dynamics and an executable navigation benchmark |
 | [Inducer](meta_inducer.pl), [contracts](subnetwork_contracts.pl) and [discovery](functional_discovery.pl) | Symbolic hypotheses, component boundaries and experimental reasoning |
 | [modal/](modal/) and [mobile/](mobile/) | Kripke models and graph execution; sensor capture and replay |
+| [compiler/](compiler/) | Goal-directed synthesis, temporal scheduling, independent verification and reuse studies |
+| [research/](research/) | Bounded campaigns, pretrained skills, measured transfer, portable bundles and fleet operation |
+| [supervisor/](supervisor/) | Scoped symbolic evidence, obligations and reciprocal exchange |
+| [workbench/](workbench/) | Local research UI, userbench, query console and launcher |
 | [experiments/](experiments/) | Protocol implementations, plans, validators and versioned results |
 | [tests/](tests/) and [combined runner](run_all_tests.py) | Regression suites alongside legacy root-level tests and component-local tests |
 | [docs/](docs/) | Research decisions, protocols and findings |
@@ -157,4 +204,4 @@ The [VPS fleet runbook](docs/VPS_FLEET_V1.md) covers the local worker pool, veri
 
 ## Current consolidation
 
-[10 December reassessment](docs/REASSESSMENT_2026-12-10.md) · [Native evidence follow-through](docs/NATIVE_FOLLOWTHROUGH_V1.md).
+[Command-line cheatsheet](CHEATSHEET.md) · [Portable RF skills](docs/RF_SKILL_BUNDLE_V1.md) · [Generational research](docs/GENERATIONAL_RESEARCH_V1.md) · [10 December reassessment](docs/REASSESSMENT_2026-12-10.md) · [Native evidence follow-through](docs/NATIVE_FOLLOWTHROUGH_V1.md).

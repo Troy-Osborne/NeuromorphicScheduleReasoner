@@ -1,5 +1,7 @@
 # NSR integrated research workbench (v0.3)
 
+**[Command-line cheatsheet](../CHEATSHEET.md)** · [Root README](../README.md) · [Portable learned RF skills](../docs/RF_SKILL_BUNDLE_V1.md)
+
 For signed-in research observation and owner goal selection on the VPS, see the [fleet portal setup](../docs/VPS_FLEET_V1.md#passive-research-and-the-two-sign-in-pages).
 Install by extracting the archive **into the existing NSR repository root**. It adds
 only `workbench/` and `docs/workbench_v0_3.md`; it does not replace `modal/`,
@@ -301,3 +303,7 @@ Open /userbench to teach, compare spike-rate approximation and retain exact pret
 ## Generational research strategies
 
 See [Generational research V1](../docs/GENERATIONAL_RESEARCH_V1.md) for the bounded, independently replayed adaptive search-method experiment.
+
+## Portable learned skills and compiled reuse
+
+The [portable skill guide](../docs/RF_SKILL_BUNDLE_V1.md) closes the teacher-transfer-to-reconstruction-to-compiled-OR4 path in a bounded decoded-bit RF simulation. Use the capability launcher or the [command-line cheatsheet](../CHEATSHEET.md#portable-rf-skills). The main branch includes PRs #109–111; no automatic execution or registry promotion.
