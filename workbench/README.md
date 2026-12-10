@@ -281,3 +281,7 @@ Open [local launcher](http://127.0.0.1:8080/capabilities) after starting the Wor
 ## Interactive Prolog and autonomous briefing
 
 Open http://127.0.0.1:8080/query after starting the local Workbench. See [query console and catch-up](QUERY_CONSOLE_V1.md).
+
+## Evidence-guided native follow-up
+
+Use the launcher recipe and [native follow-through guide](../docs/NATIVE_FOLLOWTHROUGH_V1.md) to prepare an operator-approved round, run the existing batch and re-import verified observations.

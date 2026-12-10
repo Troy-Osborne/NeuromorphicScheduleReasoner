@@ -154,3 +154,7 @@ The additive [partial-knowledge reference and Debian mailbox guide](docs/PARTIAL
 ## Persistent VPS research workers
 
 The [VPS fleet runbook](docs/VPS_FLEET_V1.md) covers the local worker pool, verified partial-knowledge jobs, and authenticated native SWI-Prolog status access over SSH. It also covers opt-in idle composite practice and the separate observer and owner sign-in pages.
+
+## Current consolidation
+
+[10 December reassessment](docs/REASSESSMENT_2026-12-10.md) · [Native evidence follow-through](docs/NATIVE_FOLLOWTHROUGH_V1.md).

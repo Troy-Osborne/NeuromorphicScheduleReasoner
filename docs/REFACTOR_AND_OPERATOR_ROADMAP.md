@@ -41,3 +41,7 @@ separately; regression success is not a physical claim. Never silently
 rewrite prior manifests or classify a scientific counterexample as a crash.
 The Workbench should progressively expose intent-level decisions while
 retaining raw expert controls, explicit budgets and reproducible exports.
+
+## 10 December reconciliation
+
+See [current reassessment](REASSESSMENT_2026-12-10.md) and [native follow-through](NATIVE_FOLLOWTHROUGH_V1.md). These reuse existing machinery; no deletion or source-pin migration.
