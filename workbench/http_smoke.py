@@ -44,6 +44,19 @@ with tempfile.TemporaryDirectory() as tmp:
                               ("capability.css", b"color-scheme")):
             with urllib.request.urlopen(host+"/"+asset,timeout=5) as response:
                 assert marker in response.read(), asset
+        with urllib.request.urlopen(host+"/query",timeout=5) as response:
+            assert b"SWI-Prolog query console" in response.read()
+        def ask(q, offset=0, header=True):
+            headers={"Content-Type":"application/json"}
+            if header: headers["X-NSR-Workbench"]="1"
+            req=urllib.request.Request(host+"/api/query",data=json.dumps(dict(query=q,offset=offset)).encode(),headers=headers)
+            with urllib.request.urlopen(req,timeout=5) as response: return json.load(response)
+        assert ask("or_summary(16,G,D,S).")["answers"][0][0]["value"]=="15"
+        assert ask("between(1,45,X).",20)["answers"][0][0]["value"]=="21"
+        for q, header, code in (("halt.",True,400),("system:halt.",True,400),("true.",False,403)):
+            try: ask(q,header=header)
+            except urllib.error.HTTPError as exc: assert exc.code==code,(q,exc.code)
+            else: raise AssertionError("Unsafe query accepted: "+q)
         def post(action, *, timeout=30, **fields):
             req=urllib.request.Request(host+"/api",data=json.dumps(dict(action=action,**fields)).encode(),
                         headers={"Content-Type":"application/json","X-NSR-Workbench":"1"})
