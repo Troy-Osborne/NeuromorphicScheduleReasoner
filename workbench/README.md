@@ -293,3 +293,7 @@ See [goal-directed compilation](../docs/GOAL_COMPILE_V1.md) or the launcher reci
 ## Overnight compiler research
 
 See [overnight compiler and RF reuse](../docs/COMPILER_OVERNIGHT_V1.md) for a lightweight resumable VPS campaign and optional neural measurement.
+
+## Generational research strategies
+
+See [Generational research V1](../docs/GENERATIONAL_RESEARCH_V1.md) for the bounded, independently replayed adaptive search-method experiment.

@@ -1,0 +1,26 @@
+name: Generational research strategies
+on:
+  pull_request:
+    paths:
+      - 'research/generation*'
+      - 'research/test_generational_research.py'
+      - '.github/workflows/generational-research.yml'
+permissions:
+  contents: read
+jobs:
+  generations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
+      - run: python -m unittest research.test_generational_research -v
+      - run: python -m research.generational_research run generation-study --generations 24 --hours 0.1
+      - run: python -m research.generational_research verify generation-study
+      - uses: actions/upload-artifact@v4
+        with:
+          name: generational-research
+          path: generation-study/
