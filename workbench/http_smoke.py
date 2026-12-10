@@ -35,6 +35,15 @@ with tempfile.TemporaryDirectory() as tmp:
                 time.sleep(0.1)
         else:
             raise RuntimeError("Server did not accept HTTP requests")
+        for asset, marker in (("capabilities", b"What would you like NSR to do?"),
+                              ("switchboard", b"Signal switchboard"),
+                              ("capability_catalog.js", b"NSRLauncher"),
+                              ("switchboard_core.js", b"NSRSwitchboard"),
+                              ("switchboard_ui.js", b"Preview calculated"),
+                              ("capability_ui.js", b"Show me how"),
+                              ("capability.css", b"color-scheme")):
+            with urllib.request.urlopen(host+"/"+asset,timeout=5) as response:
+                assert marker in response.read(), asset
         def post(action, *, timeout=30, **fields):
             req=urllib.request.Request(host+"/api",data=json.dumps(dict(action=action,**fields)).encode(),
                         headers={"Content-Type":"application/json","X-NSR-Workbench":"1"})

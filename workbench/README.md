@@ -273,3 +273,7 @@ Run `python -m workbench.verified_followup BASELINE NEW_FOLDER` after an offline
 ### Native candidate evidence ledger
 
 See [candidate evidence ledger V1](../docs/CANDIDATE_EVIDENCE_LEDGER_V1.md) for importing pinned discovery artifacts into a local SQLite ledger and producing Prolog research obligations. Candidate observations are unreviewed, not physical contracts. No browser integration or deployment yet.
+
+## Capability launcher and visual switchboard
+
+Open [local launcher](http://127.0.0.1:8080/capabilities) after starting the Workbench, or select Capability launcher in its header. See [the guide](CAPABILITY_SWITCHBOARD_V1.md) for guided recipes and scalar signal patching.

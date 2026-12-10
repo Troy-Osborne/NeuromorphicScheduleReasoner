@@ -1,0 +1,31 @@
+name: Capability launcher and switchboard
+on:
+  pull_request:
+    paths:
+      - 'workbench/capabilit*'
+      - 'workbench/switchboard*'
+      - 'workbench/test_switchboard_core.js'
+      - 'workbench/workbench.pl'
+      - 'workbench/http_smoke.py'
+      - '.github/workflows/switchboard.yml'
+permissions:
+  contents: read
+jobs:
+  ux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node --check workbench/capability_ui.js
+          node --check workbench/switchboard_ui.js
+          node workbench/test_switchboard_core.js
+          node workbench/test_instrument_core.js
+      - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
+      - run: python -m workbench.http_smoke
