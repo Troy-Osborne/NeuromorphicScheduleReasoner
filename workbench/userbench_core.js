@@ -3,22 +3,22 @@ const NSRUserbench=(()=>{
 const LearningCore=typeof module!=="undefined"?require("./learning_core.js"):Learning;
 const SCHEMA="nsr.pretrained_network/1";
 const TICKS=[16,32,64,128];
-function require(ok,msg){if(!ok)throw Error(msg);}
+function ensure(ok,msg){if(!ok)throw Error(msg);}
 function fields(o,keys){return o&&typeof o==="object"&&!Array.isArray(o)&&Object.keys(o).sort().join(",")===keys.split(" ").sort().join(",");}
 function finite(v,bound=100){return typeof v==="number"&&Number.isFinite(v)&&Math.abs(v)<=bound;}
 function validateSession(s){
-require(fields(s,"version seed size rows"),"Invalid training data fields");
+ensure(fields(s,"version seed size rows"),"Invalid training data fields");
 LearningCore.validate(s);
 const points=new Map();
 for(const r of s.rows){
- require(fields(r,"x y label split"),"Invalid example fields");
- const key=JSON.stringify([r.x,r.y]);require(!points.has(key)||points.get(key)===r.label,"Conflicting labels at same point");points.set(key,r.label);
+ ensure(fields(r,"x y label split"),"Invalid example fields");
+ const key=JSON.stringify([r.x,r.y]);ensure(!points.has(key)||points.get(key)===r.label,"Conflicting labels at same point");points.set(key,r.label);
 }
-require(new Set(s.rows.filter(r=>r.split==="teach").map(r=>r.label)).size===2,"Teach both classes.");
+ensure(new Set(s.rows.filter(r=>r.split==="teach").map(r=>r.label)).size===2,"Teach both classes.");
 return s;
 }
 function preset(name,seed=7,size=12){
-require(["xor","or","and","circle"].includes(name),"Unknown preset");
+ensure(["xor","or","and","circle"].includes(name),"Unknown preset");
 const rows=[];
 for(let i=0;i<9;i++)for(let j=0;j<9;j++){
  const x=(i-4)/4,y=(j-4)/4;
@@ -29,9 +29,9 @@ for(let i=0;i<9;i++)for(let j=0;j<9;j++){
 return validateSession({version:1,seed,size,rows});
 }
 function validateNodes(nodes,size){
-require(Array.isArray(nodes)&&nodes.length===size+1,"Network size mismatch");
+ensure(Array.isArray(nodes)&&nodes.length===size+1,"Network size mismatch");
 for(const [i,n] of nodes.entries()){
- require(fields(n,"parents weights bias")&&Array.isArray(n.parents)&&n.parents.length>0&&n.parents.length<=34&&
+ ensure(fields(n,"parents weights bias")&&Array.isArray(n.parents)&&n.parents.length>0&&n.parents.length<=34&&
    new Set(n.parents).size===n.parents.length&&n.parents.every(p=>Number.isInteger(p)&&p>=0&&p<i+2)&&
    Array.isArray(n.weights)&&n.weights.length===n.parents.length&&n.weights.every(w=>finite(w))&&finite(n.bias),"Invalid network node");
 }
@@ -48,7 +48,7 @@ function events(n,ticks){
  return out;
 }
 function spike(nodes,x,y,ticks,trace=false){
- require(TICKS.includes(ticks),"Unsupported coding window");
+ ensure(TICKS.includes(ticks),"Unsupported coding window");
  // Layerwise spike-count communication: each DAG node gets its own window.
  // Synaptic drive is the integrated weighted signed events plus bias.
  const streams=[events(counts(x,ticks),ticks),events(counts(y,ticks),ticks)];
@@ -68,18 +68,18 @@ function report(s,nodes,ticks){
  return splits;
 }
 function build(session,ticks,name){
- validateSession(session);require(TICKS.includes(ticks),"Unsupported coding window");
- require(typeof name==="string"&&name.trim().length>0&&name.length<=80,"Enter a name up to 80 characters");
+ validateSession(session);ensure(TICKS.includes(ticks),"Unsupported coding window");
+ ensure(typeof name==="string"&&name.trim().length>0&&name.length<=80,"Enter a name up to 80 characters");
  const nodes=validateNodes(LearningCore.train(session),session.size);
  return {schema:SCHEMA,kind:"ann_signed_rate_network",scope:"learned_development_only",name,session:JSON.parse(JSON.stringify(session)),nodes,ticks,metrics:report(session,nodes,ticks),physical_status:"unknown",execution_authority:"none"};
 }
 function validate(a){
- require(fields(a,"schema kind scope name session nodes ticks metrics physical_status execution_authority")&&a.schema===SCHEMA&&a.kind==="ann_signed_rate_network"&&a.scope==="learned_development_only"&&a.physical_status==="unknown"&&a.execution_authority==="none","Invalid asset scope");
- require(typeof a.name==="string"&&a.name.trim().length>0&&a.name.length<=80,"Invalid name");
- validateSession(a.session);validateNodes(a.nodes,a.session.size);require(TICKS.includes(a.ticks),"Invalid ticks");
+ ensure(fields(a,"schema kind scope name session nodes ticks metrics physical_status execution_authority")&&a.schema===SCHEMA&&a.kind==="ann_signed_rate_network"&&a.scope==="learned_development_only"&&a.physical_status==="unknown"&&a.execution_authority==="none","Invalid asset scope");
+ ensure(typeof a.name==="string"&&a.name.trim().length>0&&a.name.length<=80,"Invalid name");
+ validateSession(a.session);validateNodes(a.nodes,a.session.size);ensure(TICKS.includes(a.ticks),"Invalid ticks");
  const r=report(a.session,a.nodes,a.ticks);
- for(const k of ["teach","check"]){require(fields(a.metrics[k],"total ann snn agreement")&&Object.keys(r[k]).every(v=>r[k][v]===a.metrics[k][v]),"Metric replay mismatch");}
- require(fields(a.metrics,"teach check"),"Invalid metrics");
+ for(const k of ["teach","check"]){ensure(fields(a.metrics[k],"total ann snn agreement")&&Object.keys(r[k]).every(v=>r[k][v]===a.metrics[k][v]),"Metric replay mismatch");}
+ ensure(fields(a.metrics,"teach check"),"Invalid metrics");
  return a;
 }
 return {TICKS,preset,validateSession,build,validate,spike,report,predict:LearningCore.predict};
