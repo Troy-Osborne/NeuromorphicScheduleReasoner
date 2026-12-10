@@ -1,0 +1,37 @@
+name: Pretrained network userbench
+on:
+  pull_request:
+    paths:
+      - 'workbench/userbench*'
+      - 'workbench/test_userbench_core.js'
+      - 'research/*pretrained_network.py'
+      - 'workbench/workbench.pl'
+      - '.github/workflows/userbench.yml'
+permissions:
+  contents: read
+jobs:
+  userbench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          node --check workbench/userbench_ui.js
+          node workbench/test_userbench_core.js my-network.json
+          python -m unittest research.test_pretrained_network -v
+          python -m research.pretrained_network verify my-network.json
+          python -m research.pretrained_network import my-network.json nsr-assets
+      - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
+      - run: python -m workbench.http_smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pretrained-network-example
+          path: |
+            my-network.json
+            nsr-assets/
