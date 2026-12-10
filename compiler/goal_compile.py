@@ -56,7 +56,8 @@ def prolog_compile(spec):
         sources=M.source_pins(),graph=graph,stages=result["stages"],result_at=result["result_at"],
         policy="swipl_clpfd_bounded_minimum_makespan")
     manifest=dict(id=M.digest(body),**body)
-    return result,V.verify(manifest) and manifest
+    V.verify(manifest)
+    return result,manifest
 
 
 def pins():
@@ -66,8 +67,14 @@ def pins():
 
 def asset_body(request,route,manifest):
     result=V.verify(manifest)
-    if route!=manifest["spec"]["route"] or route["expected_table"]!=request["target"]:
+    if (route!=manifest["spec"]["route"] or route["expected_table"]!=request["target"]
+        or route["registry"]!=request["registry"] or route["id"]!=request["id"]
+        or route["context"]!=request["context"] or len(route["nodes"])>request["max_nodes"]):
         raise ValueError("Goal/route mismatch")
+    wires=[route["output"]]+[w for n in route["nodes"] for w in n["args"]]
+    if any(("input" in w and w["input"] not in request["inputs"])
+           or ("const" in w and not request["allow_constants"]) for w in wires):
+        raise ValueError("Route exceeds goal input policy")
     return dict(schema="nsr.compiled_goal_asset/1",scope="exact_boolean_temporal_reference_only",
         physical_status="unknown",execution_authority="none",goal=request,route=route,
         schedule=manifest,verification=result,source_sha256=pins())
@@ -130,10 +137,16 @@ def native_screen(folder):
     summary=C.read(folder/"summary.json")
     if summary.get("status")!="compiled" or summary.get("goal")!="or4":
         raise ValueError("Only the compiled OR4 route has a supported native backend")
-    asset=C.read(folder/(summary["asset_id"]+".json"))
+    ident=summary["asset_id"]
+    if not isinstance(ident,str) or len(ident)!=64 or any(c not in "0123456789abcdef" for c in ident):
+        raise ValueError("Invalid asset ID")
+    asset=C.read(folder/(ident+".json"))
     verify_asset(asset)
     if C.read(folder/"route.json")!=asset["route"]:raise ValueError("Route drift")
+    if asset["id"]!=ident or asset["goal"]["id"]!="or4":raise ValueError("Asset identity mismatch")
+    cut=next(( (node["id"],i) for node in asset["route"]["nodes"] for i,w in enumerate(node["args"]) if "out" in w),None)
     n=summary["native_screen"]
+    if cut!=(n["cut_target"],n["cut_port"]):raise ValueError("Cut selection changed")
     out=folder/"native.json"
     if not out.exists():
         subprocess.run([sys.executable,str(ROOT/"research/physical_or_v1.py"),
