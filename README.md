@@ -32,6 +32,10 @@ git show FETCH_HEAD:scripts/nsr-vps-sync.sh > /tmp/nsr-vps-sync.sh
 NSR_PROFILE=smoke NSR_WORKERS=2 bash /tmp/nsr-vps-sync.sh
 ~~~
 
+## Private device participation
+
+[Private device workers V1](docs/DEVICE_WORKERS_V1.md) enables owner-controlled Windows/Linux/Android Python clients to pull bounded, verified partial-knowledge jobs through a private SSH tunnel. Each device can choose one to four slots, opt out, and download a minimal source package; no arbitrary executable dispatch, sensors, payments or public service. This advances issue #90 without changing the original fleet or prioritising constitutional modal reasoning.
+
 ## Latest measured results
 
 Status checked against main at `e1a8ef475be3376386fa788c98e4535901b08a71` (11 December 2026, Australia). These are finite development experiments, not general intelligence or hardware results.
