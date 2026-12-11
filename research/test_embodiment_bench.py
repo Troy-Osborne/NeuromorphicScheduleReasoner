@@ -1,4 +1,7 @@
 import math
+import os
+from pathlib import Path
+import time
 import unittest
 from research import embodiment_bench as B
 
@@ -47,6 +50,16 @@ class BenchTests(unittest.TestCase):
         c["probes"][0]["after"] = c["probes"][0]["before"]
         self.assertIsNone(B.infer_steering(c["probes"]))
         self.assertEqual(B.choose({"distance":4,"bearing":1},None),"stop")
+
+    @unittest.skipUnless(os.environ.get("NSR_LUANTI_TEST_SOURCE"), "Actual public Luanti peer not selected")
+    def test_actual_lua_peer(self):
+        source = Path(os.environ["NSR_LUANTI_TEST_SOURCE"]).resolve()
+        body = B.Body(source, "lua5.4", time.monotonic()+30)
+        for sign in (1,-1):
+            c = B.calibrate(body,sign)
+            self.assertEqual(c["learned_sign"],sign)
+            self.assertTrue(B.episode(body,1,1,sign,c,"adaptive")["reached"])
+            self.assertEqual(B.episode(body,1,1,sign,c,"fixed")["reached"],sign==1)
 
     def test_threshold(self):
         training = [{"intended_side":-1,"receptor_mean":.1},

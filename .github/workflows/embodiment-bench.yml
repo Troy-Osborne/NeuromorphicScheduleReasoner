@@ -25,5 +25,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/checkout@v4
+        with:
+          repository: Troy-Osborne/Luanti_IDE_Composites
+          ref: e1f0118c1f292b0784563ffa8b2f56cfe083ba7a
+          path: .peer-luanti
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y lua5.4
       - run: python -B -m unittest research.test_embodiment_bench research.test_adapter_contract -v
+        env:
+          NSR_LUANTI_TEST_SOURCE: .peer-luanti
       - run: bash -n deploy/run-embodiment-bench.sh

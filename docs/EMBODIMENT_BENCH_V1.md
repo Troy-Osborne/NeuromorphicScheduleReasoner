@@ -70,9 +70,9 @@ timeout. A failed run can be inspected in its printed run directory. Keep or
 archive evidence; delete unneeded dedicated run folders manually after review.
 
 The CI workflow tests the reference policy using an independent synthetic
-fixture, plus the existing envelope validator and shell syntax. Actual pinned
-peer integration must be run by the operator; CI has no cross-private-repo
-credentials. A successful execution does not require all held-out cues to
+fixture and the actual pinned public Luanti Lua drive, plus the existing envelope
+validator and shell syntax. Full pinned peer integration must be run by the
+operator; CI has no private PrismPulse checkout credentials. A successful execution does not require all held-out cues to
 classify correctly: report the measured results, including failures.
 
 ## Next gates

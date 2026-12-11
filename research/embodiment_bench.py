@@ -58,7 +58,8 @@ def command(args, cwd, deadline, limit=15):
     remaining = deadline - time.monotonic()
     require(remaining > 0, "Bench deadline exceeded")
     return subprocess.check_output(args, cwd=cwd, text=True,
-                                   timeout=min(limit, remaining))
+                                   timeout=min(limit, remaining),
+                                   env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
 
 
 def finite(x):
