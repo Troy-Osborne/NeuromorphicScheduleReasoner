@@ -1,0 +1,21 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NSR Volunteer Research Session</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101d25;color:#f1f5ef;font:17px/1.55 system-ui,sans-serif}main{max-width:740px;margin:auto;padding:clamp(20px,5vw,55px)}header{color:#a7dfc6;font:600 15px monospace;border-bottom:1px solid #53636b;padding-bottom:18px}h1{font-size:clamp(30px,6vw,48px);line-height:1.08}h2{font-size:24px}section{background:#192d36;padding:20px;border-radius:10px;margin:20px 0}label{display:block;margin:12px 0}select,button{font:inherit;padding:8px;border-radius:6px}button{background:#affecc;color:#14251b;border:0;padding:12px 18px;cursor:pointer}button:disabled{opacity:.5}select{background:#101d25;color:white;border:1px solid #82959c}a{color:#b9f7d1}progress{width:100%;height:18px}small{color:#c5d1cc}canvas{display:block;width:100%;height:auto;background:#101d25;border-radius:5px}#state{min-height:3em}fieldset{border:1px solid #53636b;border-radius:6px;margin-bottom:12px}#choice-a,#choice-b,#skip,#export,#reset{margin:5px}
+</style><main><header>NSR / VOLUNTEER RESEARCH</header>
+<h1>Contribute to circuit discovery</h1>
+<p>Investigate whether replacing OR with XOR remains observable after three downstream gates. Each shard covers 16 final gates, all 32 input rows. Independent controls and shared controls are compared. This is exact Boolean research, not physical neural certification.</p>
+<section><h2>Research session</h2><p id="campaign">Campaign status not loaded. Starting a session requests open shards.</p><progress id="progress" max="512" value="0"></progress>
+<fieldset id="options"><legend>Choose your limits</legend>
+<label>Target fraction of one logical core <select id="duty"><option value="5">5% — minimal</option><option value="15">15% — moderate</option><option value="30">30% — extended</option></select></label>
+<label>Maximum shards per session <select id="shards"><option>8</option><option>16</option><option>32</option><option>64</option></select></label>
+<label>Maximum session minutes <select id="minutes"><option>1</option><option>5</option><option>15</option></select></label></fieldset>
+<p><small>One dedicated worker. Duty cycle is an approximate scheduling target, not an OS CPU limit. No sensors, personal files, background work or ads. Network submissions already sent may be recorded after stopping. Switch away or close this window to stop. No automatic restart.</small></p>
+<button id="begin">Start my research session</button> <button id="end" disabled>Stop</button><p id="state" role="status">Stopped. Nothing is running.</p><a href="/api/compositions" download="nsr-three-stage-compositions.json">Download verified difference masks</a></section>
+<section><h2>Optional motion preference lab</h2><p>Choose which of two simulated controller responses feels more natural. Your choices update a local ranking of four policies. This is explicit preference feedback, not personality inference or neural training. Nothing is sent to the coordinator; export only if you choose.</p>
+<button id="preview">Show a comparison</button><canvas id="motion" width="620" height="250" aria-label="Two simulated position trajectories toward a target"></canvas>
+<p id="preference" role="status">No preferences recorded.</p>
+<button id="choice-a" disabled>Prefer A</button><button id="choice-b" disabled>Prefer B</button><button id="skip" disabled>Skip</button><button id="reset">Clear choices</button><button id="export" disabled>Export choices</button>
+<small>Blue = A; green = B. Horizontal axis is simulation time; dashed line is the target.</small></section>
+<p><a href="/">Return to observatory</a></p></main>
+<script type="module" src="/session-ui.mjs"></script><script type="module" src="/preference-ui.mjs"></script></html>

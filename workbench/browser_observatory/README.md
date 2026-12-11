@@ -21,3 +21,42 @@ The search selects a minimum hitting set of input rows over all nonzero before/a
 ## Reusable controller campaign
 
 The source now includes an opt-in second campaign for scalar control policies. See [asset import and capability injection](../../docs/REUSABLE_CAPABILITIES_V1.md). Deployment is separate from source changes.
+
+## Three-stage composition and bounded volunteer sessions
+
+The new /research page opens from an explicit link in a separate tab/window.
+Opening it does not start research. Select 5/15/30% approximate duty-cycle
+target for one worker, 8/16/32/64 shards, and 1/5/15 minutes. It stops on
+hidden/pagehide, explicit stop, deadline, exhausted catalogue or error; no
+auto-resume. The worker is terminated and pending fetches aborted, though
+already-submitted requests may be committed. Limits are cooperative and
+local, not OS CPU quotas. No arbitrary scripts, personal data or sensors.
+
+The exact campaign tests H3(H2(H1(a OR b,n),z),q) versus the XOR source.
+Shared mode uses n at all three downstream stages. Shard IDs 0..255
+select first two gate codes in independent mode, 256..511 in shared mode.
+Each shard contains 16 unsigned 32-bit difference masks for the final
+gate codes, rows abnzq. Zero masks mean exact equivalence under this
+finite wiring. A separate bitwise reference replays every submission.
+512 versioned conditional creates cover 8192 cases; duplicates do not
+add knowledge. This is a finite experiment, not physical composition,
+proof of speedup, or an endless autonomous campaign. Existing campaigns
+retain their keys. No credentials or private task access.
+
+The optional preference lab presents six explicit pair comparisons among
+four scalar control policies and updates a local win/loss ranking. The
+choices stay in page memory until the user explicitly exports them; no
+upload, tracking, profiling, sensor input, neural model mutation or
+automatic admission. Reset clears local choices; exported files remain
+under user control.
+
+Public pages must be kept independent of private product development and
+human training data. Only public, synthetic allowlisted jobs are exposed.
+Future helpers are reviewed optional downloads, capability scoped and
+source/hash pinned; no automatic installation, arbitrary downloaded code
+or access to LAN resources. Trusted private product experiments use
+separate restricted queues, credentials and artifact stores; trust does
+not guarantee confidentiality. No AdSense in the research window:
+do not ask contributors to watch/refresh/click ads to fund research, or
+link contribution rewards to impressions. Any monetised editorial pages
+require separate policy and privacy review.

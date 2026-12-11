@@ -36,6 +36,10 @@ NSR_PROFILE=smoke NSR_WORKERS=2 bash /tmp/nsr-vps-sync.sh
 
 [Private device workers V1](docs/DEVICE_WORKERS_V1.md) enables owner-controlled Windows/Linux/Android Python clients to pull bounded, verified partial-knowledge jobs through a private SSH tunnel. Each device can choose one to four slots, opt out, and download a minimal source package; no arbitrary executable dispatch, sensors, payments or public service. This advances issue #90 without changing the original fleet or prioritising constitutional modal reasoning.
 
+## Browser volunteer research
+
+[Browser observatory guide](workbench/browser_observatory/README.md) · [Issue #90](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/90). A dedicated opt-in research window provides bounded three-stage Boolean composition sessions: 512 shards, 8192 contexts, approximate duty-cycle target and explicit time/work limits. Optional local motion-preference feedback stays in memory unless explicitly exported. This is source code pending deployment; no personal data, ads, private queue access or autonomous promotion. The public reference campaign supports existing composition research (#18); native physical composition remains separate.
+
 ## Latest measured results
 
 Status checked against main at `e1a8ef475be3376386fa788c98e4535901b08a71` (11 December 2026, Australia). These are finite development experiments, not general intelligence or hardware results.
