@@ -151,6 +151,19 @@ python -m workbench issues run batches/rapid-issue-check-01
 
 For the incremental maintenance sequence, see [refactor roadmap](docs/REFACTOR_AND_OPERATOR_ROADMAP.md).
 
+## Open issue status — 11 December 2026
+
+[Issue sweep guide](docs/ISSUE_SWEEP_2026-12-11.md) · [Open issues](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues)
+
+| Issue | Implemented boundary / remaining gate |
+| --- | --- |
+| [#9](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/9) Spectral gates | Independent numerical audit and measured synaptic calibration panel; developmental fork/maze calibration still required. |
+| [#17](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/17) Knowledge induction | Native follow-through and evidence-backed learned recipes exist; repeated measured causal motif induction and reviewed rollback remain. |
+| [#18](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/18) Composition | Compartment regressions and measured decoded-bit reuse; heterogeneous native propagation and broader isolation remain. |
+| [#89](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/89) Public observation | Opt-in, allowlisted static local export; no public deployment, live projection or sensor collection. |
+| [#90](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/90) Distributed research | Same-host fleet and LLM-free generational research; remote worker lease/dropout acceptance and deployment remain. |
+| [#87](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/87) Mailbox | Existing transport; recent response and actual service status unconfirmed. |
+
 ## Current research goals
 
 Distinguish the architectural scheduler (constructs and schedules computational structures) from the research scheduler (chooses experiments). The latter supports the former. The physical evidence track and the proposed temporal reference track can advance in parallel; physical promotion remains gated by evidence.

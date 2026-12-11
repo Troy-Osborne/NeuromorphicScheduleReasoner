@@ -386,3 +386,21 @@ tar -czf ../generations-02-results.tar.gz -C .. generations-02
 
 For further commands use each module's `--help`. The cheatsheet is a curated
 starting point, not a complete catalogue of every legacy script.
+
+## Issue diagnostics and public observation
+
+CPU Torch/NumPy (one process; preserve raw traces):
+
+~~~sh
+python -m experiments.projection_audit run projection-smoke.json
+python -m experiments.projection_audit verify projection-smoke.json
+python -m unittest research.test_partitioned_substrate -v
+~~~
+
+Offline replay and explicit local shareable export (no network/deployment):
+
+~~~sh
+python -m research.public_snapshot /var/lib/nsr-fleet/status.json public-preview --allow-public-export
+~~~
+
+Use the actual private fleet checkpoint path. Inspect the two generated files before publishing anything. It is a static, redacted snapshot, not a live connection. [Issue sweep guide](docs/ISSUE_SWEEP_2026-12-11.md).
