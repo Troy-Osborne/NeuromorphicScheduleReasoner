@@ -404,3 +404,15 @@ python -m research.public_snapshot /var/lib/nsr-fleet/status.json public-preview
 ~~~
 
 Use the actual private fleet checkpoint path. Inspect the two generated files before publishing anything. It is a static, redacted snapshot, not a live connection. [Issue sweep guide](docs/ISSUE_SWEEP_2026-12-11.md).
+
+## Staged VPS update and concurrent symbolic research
+
+See [VPS parallel guide](docs/VPS_PARALLEL_V1.md). From an existing checkout:
+
+~~~sh
+git fetch origin main
+git show FETCH_HEAD:scripts/nsr-vps-sync.sh > /tmp/nsr-vps-sync.sh
+NSR_PROFILE=smoke NSR_WORKERS=2 bash /tmp/nsr-vps-sync.sh
+~~~
+
+For the full session use NSR_PROFILE=full. The script prints the staged checkout, session, log and exact status/stop commands. Never run a second supervisor against active campaign folders. No automatic service deployment.

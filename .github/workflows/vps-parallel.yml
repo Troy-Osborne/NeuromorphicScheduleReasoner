@@ -1,0 +1,30 @@
+name: Lightweight VPS staged parallel session
+on:
+  pull_request:
+    paths:
+      - 'research/vps_parallel.py'
+      - 'research/test_vps_parallel.py'
+      - 'scripts/nsr-vps-sync.sh'
+      - '.github/workflows/vps-parallel.yml'
+permissions:
+  contents: read
+jobs:
+  session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: sudo apt-get update && sudo apt-get install -y swi-prolog-nox
+      - run: bash -n scripts/nsr-vps-sync.sh
+      - run: python -B -m unittest research.test_vps_parallel -v
+      - run: |
+          python -B -m research.vps_parallel run "$RUNNER_TEMP/nsr-session" --workers 2 --profile smoke --hours 0.1
+          python -B -m research.vps_parallel status "$RUNNER_TEMP/nsr-session"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vps-parallel-smoke
+          path: ${{ runner.temp }}/nsr-session/

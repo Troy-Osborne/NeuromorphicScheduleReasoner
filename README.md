@@ -19,6 +19,19 @@ Choose a starting point:
 
 Use fresh output paths for new experiments. Resume a campaign only with its original source pins, configuration and compatible environment. The Workbench is local-only and is not an authenticated public service.
 
+## Run a staged VPS update
+
+The [staged VPS sync and parallel session guide](docs/VPS_PARALLEL_V1.md)
+provides a safe fresh-worktree update, bounded parallel lightweight research,
+separate logs and verification. Start with a smoke profile on constrained
+machines; no Torch, service restart or existing-checkout overwrite.
+
+~~~sh
+git fetch origin main
+git show FETCH_HEAD:scripts/nsr-vps-sync.sh > /tmp/nsr-vps-sync.sh
+NSR_PROFILE=smoke NSR_WORKERS=2 bash /tmp/nsr-vps-sync.sh
+~~~
+
 ## Latest measured results
 
 Status checked against main at `e1a8ef475be3376386fa788c98e4535901b08a71` (11 December 2026, Australia). These are finite development experiments, not general intelligence or hardware results.
