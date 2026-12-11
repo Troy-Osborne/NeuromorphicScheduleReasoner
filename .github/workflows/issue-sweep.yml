@@ -1,0 +1,29 @@
+name: Projection audit and redacted public export
+on:
+  pull_request:
+    paths:
+      - 'experiments/projection_audit.py'
+      - 'research/public_snapshot.py'
+      - 'research/test_issue_sweep.py'
+      - '.github/workflows/issue-sweep.yml'
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest research.test_issue_sweep -v
+      - run: python -m pip install numpy
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -m unittest research.test_partitioned_substrate -v
+      - run: python -m experiments.projection_audit run projection-audit.json --profile full
+      - run: python -m experiments.projection_audit verify projection-audit.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: projection-audit
+          path: projection-audit.json
