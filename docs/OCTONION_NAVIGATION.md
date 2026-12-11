@@ -1,0 +1,8 @@
+# Native 8D navigation experiment
+Companion: https://github.com/Troy-Osborne/Octonion_Spaceflight/pull/3
+Pin the reviewed Octonion checkout to its full Git commit; it needs the JSONL lab in that PR. From NSR root:
+```sh
+python3 -m unittest research.test_octo_navigation
+python3 -m research.octo_navigation --octonion ../Octonion_Spaceflight --revision FULL_COMMIT_SHA --output octo-evidence.json
+```
+Uses a separate Node child per episode, no network, no captain/guest token, no live pilot, one episode at a time. Observations derive from actual Game.step in the flight engine. One action per 12 simulation ticks; seven right multiplication axes with signs plus thrust/coast/brake. Scalar sensors are encoded as quantized signed rates; train a small 17-output linear ANN from the teacher on four fixed development seeds. Freeze weights and run three disjoint public evaluation seeds against teacher and neutral baselines. Existing supervisor/neural_bridge.py validates spike-count windows; ambiguous outputs brake. This is a reference signed-rate simulation, not a trained native resonant/spiking substrate. The episode callback is the extension point for actual NSR organisms. No inference about learned skill before examining evidence. The raw trace records action/counts/abstentions and next observations; keep failures. No claims of blind evaluation or full-world generalization. Use a trusted reviewed checkout; pinning a Git revision is not sandboxing arbitrary code. Node child line-response timeout 5s, episode <=256 steps, sequential jobs; not hard CPU/memory enforcement. Not a complete nsr.adapter_result/1 bundle yet.
