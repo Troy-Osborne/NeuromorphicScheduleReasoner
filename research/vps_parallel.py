@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from research import campaign_checkoff as H
 
 ROOT=Path(__file__).resolve().parents[1]
 SCHEMA="nsr.vps_parallel_session/1"
@@ -43,13 +44,14 @@ def capacity(requested,mib,free):
     if free<MIN_DISK or mib<MIN_AVAILABLE[0]:return 0
     return min(requested,2 if mib>=MIN_AVAILABLE[1] else 1)
 
-def jobs(profile):
+def jobs(profile,first_seed=11):
     if profile not in ("smoke","full"):raise ValueError("Unknown profile")
+    if type(first_seed) is not int or not 0<=first_seed<=997:raise ValueError("First seed must be 0..997")
     gen=4 if profile=="smoke" else 64
     spec=[("compiler","compiler.overnight_compile",["--profile","smoke" if profile=="smoke" else "vps","--hours","8"]),
-          ("generation-11","research.generational_research",["--generations",str(gen),"--seed","11","--hours","1"])]
+          (f"generation-{first_seed}","research.generational_research",["--generations",str(gen),"--seed",str(first_seed),"--hours","1"])]
     if profile=="full":
-        for seed in (12,13):
+        for seed in (first_seed+1,first_seed+2):
             spec.append((f"generation-{seed}","research.generational_research",["--generations","64","--seed",str(seed),"--hours","1"]))
     return spec
 
@@ -72,7 +74,8 @@ def stop_children(active,folder):
         if entry["phase"]=="run" and (target/"manifest.json").is_file():
             (target/"STOP").touch(exist_ok=True)
 
-def run(folder,profile,workers,hours):
+def run(folder,profile,workers,hours,first_seed=11,repeat_reason=None):
+    if repeat_reason is not None and not 12<=len(repeat_reason.strip())<=400:raise ValueError('Repeat reason must contain 12–400 characters')
     if sys.platform!="linux":raise ValueError("Linux VPS only")
     if workers not in (1,2) or not 0<hours<=8:raise ValueError("Workers 1–2 and hours >0 to 8")
     if not shutil.which("swipl"):raise ValueError("SWI-Prolog required")
@@ -87,11 +90,19 @@ def run(folder,profile,workers,hours):
         folder.mkdir(exist_ok=False)
         (folder/"runs").mkdir();(folder/"logs").mkdir()
         table={}
-        for name,module,options in jobs(profile):
+        for name,module,options in jobs(profile,first_seed):
             target=folder/"runs"/name
             table[name]=dict(module=module,run_command=command(module,"run",target,options),
                 verify_command=command(module,"verify",target),state="queued",exit_code=None,verification_exit_code=None)
-        manifest=dict(schema=SCHEMA,revision=rev,profile=profile,requested_workers=workers,hours=hours,
+            cfg=H.configuration(module,options)
+            history=H.prior(folder.parent,folder,cfg,name)
+            if history["state"]=="already_verified" and repeat_reason is not None:
+                table[name].update(repeat_reason=repeat_reason,prior=history["prior"])
+            else:
+                table[name].update(history)
+                if history["state"]=="already_verified":
+                    table[name].update(completed=history["prior"]["completed"],planned=history["prior"]["completed"])
+        manifest=dict(schema=SCHEMA,revision=rev,profile=profile,requested_workers=workers,hours=hours,first_seed=first_seed,repeat_reason=repeat_reason,
             scope="synthetic_and_exact_reference_only",physical_status="unknown",execution_authority="none",
             checkout=str(ROOT),jobs=table)
         atomic(folder/"manifest.json",manifest)
@@ -132,7 +143,15 @@ def run(folder,profile,workers,hours):
                     del active[name]
                     row=table[name];row.pop("pid",None)
                     if entry["phase"]=="verify":
-                        row["verification_exit_code"]=rc;row["state"]="verified" if rc==0 else "verification_failed"
+                        row["verification_exit_code"]=rc;row["state"]="verification_failed"
+                        if rc==0:
+                            try:
+                                target=folder/"runs"/name;cfg=H.read(target/"manifest.json")
+                                H.verification_log(folder/"logs"/(name+"-verify.log"),cfg)
+                                row["evidence_sha256"]=H.fingerprint(target,cfg)
+                                row["state"]="verified"
+                            except (OSError,ValueError,KeyError,TypeError) as exc:
+                                row["checkoff_error"]=str(exc)
                         continue
                     row["exit_code"]=rc
                     if rc!=0:row["state"]="failed";continue
@@ -161,7 +180,7 @@ def run(folder,profile,workers,hours):
                     else:blocked_since=None
                 waiting=any(r["state"] in ("queued","awaiting_verification") for r in table.values())
                 if not active and (reason is not None or not waiting):
-                    result=snapshot("complete" if all(r["state"]=="verified" for r in table.values()) else "incomplete")
+                    result=snapshot("complete" if all(r["state"] in ("verified","already_verified") for r in table.values()) else "incomplete")
                     return result
                 snapshot("stopping" if reason else "working")
                 time.sleep(1)
@@ -177,10 +196,12 @@ def main():
     q.add_argument("--profile",choices=["smoke","full"],default="full")
     q.add_argument("--workers",type=int,choices=[1,2],default=2)
     q.add_argument("--hours",type=float,default=8)
+    q.add_argument("--first-seed",type=int,default=11)
+    q.add_argument("--repeat-reason")
     for name in ("status","stop"):
         s.add_parser(name).add_argument("folder",type=Path)
     a=p.parse_args()
-    if a.action=="run":result=run(a.folder,a.profile,a.workers,a.hours)
+    if a.action=="run":result=run(a.folder,a.profile,a.workers,a.hours,a.first_seed,a.repeat_reason)
     else:
         if a.action=="stop":
             if not (a.folder/"manifest.json").is_file():p.error("No initialized session")

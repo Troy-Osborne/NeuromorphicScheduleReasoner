@@ -42,6 +42,10 @@ NSR_PROFILE=smoke NSR_WORKERS=2 bash /tmp/nsr-vps-sync.sh
 
 [CI evidence](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/actions/runs/48862357184): 512/512 exact shards, 8192 contexts, independently replayed; independent downstream controls masked 2368/4096, shared control masked 3136/4096. CI enumeration is complete; a separate volunteer ledger may independently reproduce these results, not discover unknown truth tables. No deployment or physical-equivalence claim.
 
+## Research completion and follow-up
+
+Staged VPS sessions now check prior locally verified campaign evidence in the same session parent before dispatch. Completed negative results count as completed; partial/conflicting evidence requires review. Choose a new seed range for a justified variant, or record an explicit replication reason. See [VPS parallel guide](docs/VPS_PARALLEL_V1.md). This does not yet deduplicate standalone/remote runs or overlapping profiles.
+
 ## Latest measured results
 
 Status checked against main at `e1a8ef475be3376386fa788c98e4535901b08a71` (11 December 2026, Australia). These are finite development experiments, not general intelligence or hardware results.

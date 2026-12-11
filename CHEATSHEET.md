@@ -436,3 +436,14 @@ python -m research.device_workers worker /path/to/credential.json --workers 2 --
 ~~~
 
 Use a unique credential per device; inspect and explicitly start each release. No owner SSH access for friends, no public HTTP or automatic code execution.
+
+## Avoid repeated staged campaigns
+
+The staged sync script skips checked-off campaigns in the same session parent. Use a justified variant or deliberate replication:
+
+~~~sh
+NSR_FIRST_SEED=21 bash /tmp/nsr-vps-sync.sh
+NSR_REPEAT_REASON="Independent runtime replication after platform change" bash /tmp/nsr-vps-sync.sh
+~~~
+
+Inspect review_required records and resume original pinned runs instead of duplicating interrupted work. [Details](docs/VPS_PARALLEL_V1.md).

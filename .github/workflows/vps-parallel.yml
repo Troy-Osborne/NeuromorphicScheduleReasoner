@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'research/vps_parallel.py'
+      - 'research/campaign_checkoff.py'
       - 'research/test_vps_parallel.py'
       - 'scripts/nsr-vps-sync.sh'
       - '.github/workflows/vps-parallel.yml'
@@ -23,6 +24,10 @@ jobs:
       - run: |
           python -B -m research.vps_parallel run "$RUNNER_TEMP/nsr-session" --workers 2 --profile smoke --hours 0.1
           python -B -m research.vps_parallel status "$RUNNER_TEMP/nsr-session"
+          python -B -m research.vps_parallel run "$RUNNER_TEMP/nsr-repeat" --workers 2 --profile smoke --hours 0.1
+          python -c 'import json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"nsr-repeat"; s=json.load(open(p/"status.json")); assert s["state"]=="complete"; assert all(r["state"]=="already_verified" for r in s["jobs"].values()); assert not list((p/"runs").iterdir())'
+          python -B -m research.vps_parallel run "$RUNNER_TEMP/nsr-variant" --workers 2 --profile smoke --hours 0.1 --first-seed 21
+          python -c 'import json,os,pathlib; p=pathlib.Path(os.environ["RUNNER_TEMP"])/"nsr-variant"; s=json.load(open(p/"status.json")); assert s["jobs"]["compiler"]["state"]=="already_verified"; assert s["jobs"]["generation-21"]["state"]=="verified"'
       - uses: actions/upload-artifact@v4
         if: always()
         with:
