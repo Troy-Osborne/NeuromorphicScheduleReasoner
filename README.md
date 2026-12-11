@@ -46,6 +46,10 @@ NSR_PROFILE=smoke NSR_WORKERS=2 bash /tmp/nsr-vps-sync.sh
 
 Staged VPS sessions now check prior locally verified campaign evidence in the same session parent before dispatch. Completed negative results count as completed; partial/conflicting evidence requires review. Choose a new seed range for a justified variant, or record an explicit replication reason. See [VPS parallel guide](docs/VPS_PARALLEL_V1.md). This does not yet deduplicate standalone/remote runs or overlapping profiles.
 
+## Finite legacy milestone acceptance
+
+[Issue #9 onset/action screen and closure criteria](docs/ISSUE_9_ONSET_ACTION.md) · [Issue #17 induction evidence grades](docs/INDUCTION_EVIDENCE_GRADES.md). Preserve negative evidence and separate numerical correction, developmental feasibility and task success. Induction grades I0–I8 describe scoped evidence; original #17 targets one real repeated-motif I3–I5 path, not open-ended cognition.
+
 ## Latest measured results
 
 Status checked against main at `e1a8ef475be3376386fa788c98e4535901b08a71` (11 December 2026, Australia). These are finite development experiments, not general intelligence or hardware results.
