@@ -1,0 +1,28 @@
+name: Onset and action-pool diagnostic
+on:
+  pull_request:
+    paths:
+      - 'experiments/onset_action_screen.py'
+      - 'research/test_onset_action_screen.py'
+      - '.github/workflows/onset-action-screen.yml'
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy
+      - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python -B -m unittest research.test_onset_action_screen -v
+      - run: python -B -m experiments.onset_action_screen run "$RUNNER_TEMP/onset-action"
+      - run: python -B -m experiments.onset_action_screen verify "$RUNNER_TEMP/onset-action"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: onset-action-evidence
+          path: ${{ runner.temp }}/onset-action/
