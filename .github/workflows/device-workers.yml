@@ -1,0 +1,55 @@
+name: Private multi-device research
+on:
+  pull_request:
+    paths:
+      - 'research/device_workers.py'
+      - 'research/test_device_workers.py'
+      - '.github/workflows/device-workers.yml'
+permissions:
+  contents: read
+jobs:
+  loopback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -B -m unittest research.test_device_workers -v
+      - run: |
+          set -e
+          d="$RUNNER_TEMP/nsr-devices"
+          python -m research.device_workers init "$d"
+          python -m research.device_workers enroll "$d" one "$RUNNER_TEMP/one.json"
+          python -m research.device_workers enroll "$d" two "$RUNNER_TEMP/two.json"
+          python -m research.device_workers submit "$d" --first-seed 2001 --seeds 3
+          python -m research.device_workers serve "$d" --port 18093 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          sleep 1
+          python -m research.device_workers download "$RUNNER_TEMP/one.json" "$RUNNER_TEMP/worker.zip" --port 18093
+          mkdir "$RUNNER_TEMP/worker"
+          python -m zipfile -e "$RUNNER_TEMP/worker.zip" "$RUNNER_TEMP/worker"
+          (cd "$RUNNER_TEMP/worker"; python -m research.device_workers worker "$RUNNER_TEMP/one.json" --port 18093 --workers 2 --jobs 27 --idle-seconds 3 --cooldown 1) &
+          a=$!
+          (cd "$RUNNER_TEMP/worker"; python -m research.device_workers worker "$RUNNER_TEMP/two.json" --port 18093 --workers 2 --jobs 27 --idle-seconds 3 --cooldown 1) &
+          b=$!
+          wait "$a"
+          wait "$b"
+          python -m research.device_workers status "$d" > result.json
+          cat result.json
+          python -c 'import json;r=json.load(open("result.json"));assert r["counts"]["verified"]==27 and r["counts"]["failed"]==0;assert all(d["verified"]>0 for d in r["devices"])'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: two-client-smoke
+          path: result.json
+  windows-unit:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -B -m unittest research.test_device_workers -v

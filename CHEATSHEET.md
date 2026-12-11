@@ -416,3 +416,23 @@ NSR_PROFILE=smoke NSR_WORKERS=2 bash /tmp/nsr-vps-sync.sh
 ~~~
 
 For the full session use NSR_PROFILE=full. The script prints the staged checkout, session, log and exact status/stop commands. Never run a second supervisor against active campaign folders. No automatic service deployment.
+
+## Private multi-device pool
+
+See [device setup and downloads](docs/DEVICE_WORKERS_V1.md). On the VPS:
+
+~~~sh
+python3 -m research.device_workers init ~/nsr-devices-v1
+python3 -m research.device_workers enroll ~/nsr-devices-v1 laptop ~/nsr-laptop.json
+python3 -m research.device_workers submit ~/nsr-devices-v1 --first-seed 2000 --seeds 4
+python3 -m research.device_workers package ~/nsr-worker-v1.zip
+python3 -m research.device_workers serve ~/nsr-devices-v1
+~~~
+
+On a device after extracting the package and establishing an SSH tunnel:
+
+~~~sh
+python -m research.device_workers worker /path/to/credential.json --workers 2 --jobs 24
+~~~
+
+Use a unique credential per device; inspect and explicitly start each release. No owner SSH access for friends, no public HTTP or automatic code execution.
