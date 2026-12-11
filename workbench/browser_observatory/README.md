@@ -60,3 +60,29 @@ not guarantee confidentiality. No AdSense in the research window:
 do not ask contributors to watch/refresh/click ads to fund research, or
 link contribution rewards to impressions. Any monetised editorial pages
 require separate policy and privacy review.
+
+## Private VPS/browser preview (Node 22)
+
+From a fresh checkout:
+
+    cd workbench/browser_observatory
+    node build.mjs
+    node preview.mjs ~/nsr-browser-ledger 8094
+
+The preview uses the same API and separate local immutable receipt files,
+replays stored receipts at startup and refuses malformed or unexpected
+files. It binds only to 127.0.0.1. One process per ledger; do not remove
+the .owner directory while the process is active. After a crash inspect
+the state, pending files and process before explicitly recovering. No
+public deployment, nginx changes or internet exposure.
+
+On your own device use an existing SSH tunnel:
+
+    ssh -N -L 127.0.0.1:8094:127.0.0.1:8094 OWNER@VPS
+
+Then open http://127.0.0.1:8094/research . No research starts until you
+choose Start. The file ledger is separate from the public hosted R2
+campaign and private native queue; no automatic transfer. This is a
+bounded private preview, not a hardened public service. Public ingress
+needs reviewed HTTPS, rate limits, privacy policy and operator consent.
+The unit/integration test is node preview-test.mjs after node build.mjs.
