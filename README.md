@@ -40,6 +40,8 @@ NSR_PROFILE=smoke NSR_WORKERS=2 bash /tmp/nsr-vps-sync.sh
 
 [Browser observatory guide](workbench/browser_observatory/README.md) · [Issue #90](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/90). A dedicated opt-in research window provides bounded three-stage Boolean composition sessions: 512 shards, 8192 contexts, approximate duty-cycle target and explicit time/work limits. Optional local motion-preference feedback stays in memory unless explicitly exported. This is source code pending deployment; no personal data, ads, private queue access or autonomous promotion. The public reference campaign supports existing composition research (#18); native physical composition remains separate.
 
+[CI evidence](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/actions/runs/48862357184): 512/512 exact shards, 8192 contexts, independently replayed; independent downstream controls masked 2368/4096, shared control masked 3136/4096. CI enumeration is complete; a separate volunteer ledger may independently reproduce these results, not discover unknown truth tables. No deployment or physical-equivalence claim.
+
 ## Latest measured results
 
 Status checked against main at `e1a8ef475be3376386fa788c98e4535901b08a71` (11 December 2026, Australia). These are finite development experiments, not general intelligence or hardware results.
@@ -171,6 +173,10 @@ python -m workbench issues run batches/rapid-issue-check-01
 [Workbench guide and verification commands](workbench/README.md)
 
 For the incremental maintenance sequence, see [refactor roadmap](docs/REFACTOR_AND_OPERATOR_ROADMAP.md).
+
+## Full spectral follow-up
+
+[Role-specific gate follow-up](docs/ROLE_GATE_FOLLOWUP_V1.md). [CI evidence](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/actions/runs/48862862644): 960 anchor and 800 synaptic cases completed; the full anchor evaluation passed 480/480 and the 100 ms local contrast passed 200/200 (raw projection failed to separate development classes); both synaptic metrics passed at 333 ms. Four matched developmental runs (seeds 7,11) produced zero offspring and zero gate-pass node-ticks in both arms. Each had 1540 onset/shape first failures and 35 SNR first failures over 1575 recorded node-ticks. Calibration improved discrimination, not demonstrated growth. No threshold installed; issue #9 remains open for onset/shape and maze/task-quality diagnosis.
 
 ## Open issue status — 11 December 2026
 
