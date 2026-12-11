@@ -164,6 +164,8 @@ For the incremental maintenance sequence, see [refactor roadmap](docs/REFACTOR_A
 | [#90](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/90) Distributed research | Same-host fleet and LLM-free generational research; remote worker lease/dropout acceptance and deployment remain. |
 | [#87](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/issues/87) Mailbox | Existing transport; recent response and actual service status unconfirmed. |
 
+CI run [48703010091](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/actions/runs/48703010091): all 108 synthetic cases and 160 measured synaptic cases completed and passed independent numerical replay. Maximum synthetic discrepancy 3.55e-15. The raw target-projection metric did not separate the 100 ms development classes. Local contrast separated both windows and classified 40/40 evaluation rows at each window; raw projection also classified 40/40 at 333 ms. These finite controlled-spike findings do not certify developmental gates. Five new unit tests and three existing partition regressions passed. All six triggered workflows succeeded; PR #113 merged.
+
 ## Current research goals
 
 Distinguish the architectural scheduler (constructs and schedules computational structures) from the research scheduler (chooses experiments). The latter supports the former. The physical evidence track and the proposed temporal reference track can advance in parallel; physical promotion remains gated by evidence.

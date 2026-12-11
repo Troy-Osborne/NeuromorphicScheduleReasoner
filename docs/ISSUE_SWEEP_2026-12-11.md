@@ -67,3 +67,9 @@ The opt-in phone sensor track remains separate and unimplemented.
 CI tests the numerical reference, redaction/consent, native compartment
 regressions and full measured calibration. A green workflow establishes
 protocol execution and replay, not scientific separation.
+
+## Completed CI evidence
+
+CI run [48703010091](https://github.com/Troy-Osborne/NeuromorphicScheduleReasoner/actions/runs/48703010091): all 108 synthetic cases and 160 measured synaptic cases completed and passed independent numerical replay. Maximum synthetic discrepancy 3.55e-15. The raw target-projection metric did not separate the 100 ms development classes. Local contrast separated both windows and classified 40/40 evaluation rows at each window; raw projection also classified 40/40 at 333 ms. These finite controlled-spike findings do not certify developmental gates. Five new unit tests and three existing partition regressions passed. All six triggered workflows succeeded; PR #113 merged.
+
+No threshold or deployment was changed. The positive local-contrast result motivates a role-specific developmental follow-up with independently checked provenance; the short-window projection failure must remain visible.
