@@ -57,3 +57,37 @@ if installed; this wrapper is not a replacement for the fleet.
 
 Return the session manifest/status, individual run status and raw receipts
 for research review. The full session may exhaust all jobs quickly.
+
+## Persistent experiment checkoff
+
+New sessions in the same NSR_RUN_BASE automatically consult earlier session
+receipts before dispatch. Exact campaign identity is the versioned module,
+case grid or generation count/seed; source/config mismatch for the same
+identity triggers review. A previously checked-off campaign is
+already_verified, including a valid negative outcome. It is not launched or
+replayed. A prior partial, missing, changed, or unverified record for the
+same identity becomes review_required rather than a new experiment. Resume
+or verify the original folder using its pinned checkout. The previous
+verifier's successful log and full receipt inventory must exist; newer
+sessions also record a SHA-256 fingerprint of the raw receipts and manifest.
+Legacy sessions without fingerprints rely on their local status and
+verification log (not independent re-verification). Trust the local operator
+and keep all evidence; never fabricate checkoff records.
+
+To request a seed variant (compiler remains checked off if already completed):
+
+    NSR_FIRST_SEED=21 bash /tmp/nsr-vps-sync.sh
+
+Choose a seed range for a scientific reason, not endless practice. To repeat
+a completed exact campaign intentionally, document the reason (12–400
+characters); this applies to all already-verified jobs selected in the session:
+
+    NSR_REPEAT_REASON="Independent runtime replication after platform change" bash /tmp/nsr-vps-sync.sh
+
+An incomplete or conflicting previous session still requires review; this
+flag does not bypass it. Exact duplicate detection is scoped to the same
+session parent and named catalogue jobs; it does not yet import unrelated
+standalone campaigns, identify overlap between smoke/full grids or reconcile
+other coordinators. A solver budget-exhausted outcome is an executed case,
+not a proof of infeasibility. Verification failure remains a blocker.
+No change to pinned experimental producers or the existing fleet ledger.
