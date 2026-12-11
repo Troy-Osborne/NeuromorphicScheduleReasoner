@@ -1,0 +1,21 @@
+name: Browser preview HTTP and persistence
+on:
+  pull_request:
+    paths:
+      - 'workbench/browser_observatory/preview*.mjs'
+      - '.github/workflows/browser-preview.yml'
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    defaults:
+      run:
+        working-directory: workbench/browser_observatory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node build.mjs && node test.mjs && node preview-test.mjs
