@@ -1,0 +1,23 @@
+name: Browser composition and volunteer session
+on:
+  pull_request:
+    paths:
+      - 'workbench/browser_observatory/**'
+      - '.github/workflows/browser-composition.yml'
+permissions:
+  contents: read
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: workbench/browser_observatory
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node build.mjs && node test.mjs
+      - run: node --check src/session-ui.mjs && node --check src/preference-ui.mjs && node --check src/composition-worker.mjs
+      - run: python -m unittest -v test_probe_search
