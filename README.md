@@ -255,3 +255,7 @@ The [VPS fleet runbook](docs/VPS_FLEET_V1.md) covers the local worker pool, veri
 ## Current consolidation
 
 [Command-line cheatsheet](CHEATSHEET.md) · [Portable RF skills](docs/RF_SKILL_BUNDLE_V1.md) · [Generational research](docs/GENERATIONAL_RESEARCH_V1.md) · [10 December reassessment](docs/REASSESSMENT_2026-12-10.md) · [Native evidence follow-through](docs/NATIVE_FOLLOWTHROUGH_V1.md).
+
+## Prolog vicarious learning workbench
+
+[Learning workbench](docs/VICARIOUS_LEARNING.md) compares direct experiments with borrowed NSR circuit observations, retains conflicting witnesses, and proposes the next discriminating input. Offline exact two-input reference demo and scoped evidence-ledger adapter; no physical claims or automatic controller admission.
